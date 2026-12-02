@@ -1,0 +1,297 @@
+# Brief do portfólio
+
+Este arquivo guarda o briefing original, o que foi extraído das imagens de
+referência (que não estão no repositório) e o status de cada fase. Uma sessão
+nova deve conseguir continuar o trabalho só com este documento e o código.
+
+## Status das fases
+
+| Fase | Entrega | Status |
+| --- | --- | --- |
+| 1 | Fundação: projeto, tokens, grid, content.ts, seções 00 a 05 no lugar | Concluída, aguardando aprovação |
+| 2 | Motor de tinta em pontos (/lab) | Pendente |
+| 3 | Hero e navegação | Pendente |
+| 4 | Sobre e Projetos | Pendente |
+| 5 | Fotografia | Pendente |
+| 6 | Contato e coreografia de scroll | Pendente |
+| 7 | Acabamento | Pendente |
+
+## Como rodar
+
+```powershell
+npm install
+npm run dev
+```
+
+Abra http://localhost:5173. Os textos ficam em `src/content.ts`.
+
+## Decisões tomadas na fase 1
+
+- **Stack:** Vite 8 + TypeScript, sem framework de UI. O HTML é montado em
+  `src/render.ts` a partir de `src/content.ts`; `index.html` só tem o esqueleto.
+- **Fontes:** Instrument Serif (só a itálica) e JetBrains Mono (400 e 500),
+  auto-hospedadas via Fontsource, sem chamada ao Google Fonts.
+- **Scroll (a instalar quando for usado, fase 3 em diante):** GSAP ScrollTrigger
+  + Lenis. ScrollTrigger dá scrub e pin confiáveis para ligar o progresso do
+  scroll à simulação; Lenis suaviza o scroll sem sequestrar o scroll nativo.
+- **Tokens** (`src/styles/tokens.css`): `--black #0A0A0A`, `--paper #F2F0EA`,
+  três cinzas (`#C9C7C1`, `#8C8A85`, `#5C5B57`) e duas cores de linha
+  (`#2A2A28` no escuro, `#CFCCC4` no claro). O tema é trocado por seção com
+  `data-theme="light"`, que redefine `--bg`, `--fg`, `--fg-2`, `--fg-3`, `--line`.
+- **Escala tipográfica:** rótulos 11px mono caixa alta com tracking 0.08em;
+  corpo 15px mono; frase do hero 18px mono caixa alta com recuo de 3ch na
+  primeira linha (eco do parágrafo da referência); títulos de seção em
+  `clamp(44px, 1.5rem + 5.5vw, 104px)`; cargo do hero em
+  `clamp(64px, 1rem + 13vw, 224px)`. Display com line-height 0.9 e tracking
+  -0.02em.
+- **Grid:** 12 colunas, gutter `clamp(20px, 4vw, 72px)`, gap `clamp(16px, 1.5vw, 24px)`,
+  largura máxima 1760px. Toda seção começa com uma linha de 1px de borda a borda.
+  Cabeça de seção: número (col. 1–2) sobre o título (col. 1–8), lead alinhado à
+  base do título nas colunas 9–12.
+- **Sem:** border-radius, sombra, gradiente, cor. Foco por teclado é um
+  contorno de 1px na cor do texto.
+- **Modo claro:** a seção 04 Fotografia já renderiza no tema claro para validar
+  os tokens dos dois modos. A transição animada é da fase 5.
+
+## Verificação da fase 1 (01/12/2026)
+
+- `npx tsc --noEmit` e `npx vite build` passam.
+- O Claude in Chrome não estava conectado nesta sessão. A conferência visual foi
+  feita com o Chromium do Playwright (screenshots em 1440 px e 390 px, console
+  sem erros). Nas próximas fases, conectar a extensão do Chrome antes de começar.
+- Teste do conteúdo: trocar `about.title` em `src/content.ts` mudou o h2 da
+  seção 02 na página; o valor foi revertido depois.
+
+## O que foi extraído das imagens de referência
+
+Sete imagens foram anexadas (o briefing cita seis; a sétima é um frame de vídeo).
+Nenhuma é usada como asset. Descrição do que importa em cada uma:
+
+1. **Site escuro "Constellations and Absence" (referência principal de layout).**
+   Fundo quase preto. Nav mínima em mono pequena: marca à esquerda, âncoras ao
+   centro, botão retangular claro ("contacts") à direita. Microtexto em mono
+   caixa alta nos cantos do hero (um bloco de 3 linhas à esquerda, outro à
+   direita). Título em serifada condensada itálica, duas linhas, ocupando cerca
+   de 60% da largura, com uma figura humana luminosa atrás. À direita, na base
+   do título, data em mono e botão claro "buy ticket". Abaixo, parágrafo de
+   abertura em mono caixa alta, grande, com recuo na primeira linha. Uma faixa
+   horizontal de "galáxia" feita de pontos cruza a página: densa no centro,
+   dispersa nas bordas, com alguns pontos maiores soltos. Seções com título em
+   itálica serifada ("Structure", "Dome experience", "Other programs") e
+   sub-blocos numerados 01 e 02, cada um com linha fina de 1px acima e texto
+   curto em coluna estreita. Imagem quadrada em p&b. Setas de navegação e um
+   ícone de link externo em mono. Grade final de quatro miniaturas com legenda
+   em mono. Tudo sem cor.
+
+2. **Site escuro com duas figuras e dunas de pontos (como os pontos devem parecer).**
+   Fundo preto. Duas silhuetas humanas de mãos dadas e um terreno de ondas, tudo
+   feito de pontos brancos pequenos e nítidos. A densidade dos pontos desenha o
+   volume e a luz; nas bordas das formas os pontos ficam esparsos e soltos, como
+   poeira. Abaixo, frase grande em cinza claro com uma palavra mais clara, botão
+   retangular branco à direita. Rodapé em quatro colunas de links com título
+   pequeno em caixa alta, e linha de copyright com uma régua de 1px acima.
+
+3. **Pôster com vórtice em malha de pontos.** Fundo escuro com leve vinheta. Uma
+   moldura retangular vertical feita de várias linhas brancas finas aninhadas,
+   em perspectiva. Dentro, uma malha de pontos e linhas forma um funil/vórtice
+   drapeado que se desfaz em pontos e poeira na parte de baixo. Microtexto
+   técnico em blocos pequenos nos cantos superiores e na base; colunas de
+   pontinhos nas laterais, como réguas. O reflexo colorido do meio é ignorado.
+
+4. **Tinta preta sobre branco, marmorizado horizontal.** Faixas longas e
+   alternadas de tinta e água, como suminagashi soprado. No centro, um
+   redemoinho onde as faixas se enrolam em espiral. À esquerda, estrias finas e
+   paralelas; nas bordas, grão fino e respingos. Massas pretas que afinam em
+   fios. Movimento: fluxo horizontal laminar com um vórtice.
+
+5. **Tinta preta sobre branco, pincelada vertical.** Massa densa de tinta com
+   bordas rasgadas e penugentas, traços diagonais que afinam até virar
+   manchas cinza, gotas e respingos soltos na base. Movimento: um gesto longo,
+   de cima para baixo, com arrasto.
+
+6. **Tinta preta sobre branco, curva em S.** Uma faixa de estrias paralelas
+   (como um pente passado na tinta) descreve uma curva longa e sinuosa. No
+   topo, manchas redondas e respingos; na base, fios finos se dissolvendo.
+   Movimento: uma única curva contínua com textura interna de linhas.
+
+7. **Frame de vídeo, terreno de pontos.** Fundo preto, céu vazio. Colinas e
+   ondas feitas só de pontos brancos; a densidade varia com a inclinação da
+   superfície e desenha o volume. Referência direta da faixa de pontos e do
+   divisor entre seções.
+
+**Síntese para o motor de tinta (fase 2):** campo escalar animado (gotas em
+anéis concêntricos + curl noise/domain warping) convertido em faixas alternadas;
+pontos de 1 a 2px só onde há tinta, densos no miolo e esparsos nas bordas,
+carregados pelo fluxo; respingos soltos; cursor como sopro. As formas a buscar
+são as das imagens 4, 5 e 6; o aspecto dos pontos é o das imagens 2 e 7.
+
+## Briefing original
+
+```
+Crie um site de portfólio pessoal em página única (landing page de scroll vertical).
+Quero o design e as animações funcionando, com todos os textos e fotos como
+placeholders que vou preencher depois.
+
+O trabalho é dividido em FASES. Execute uma fase por vez e pare ao final de cada
+uma para eu aprovar (regras na seção FASES). Nesta mensagem, execute só a Fase 1.
+
+Anexei 6 imagens de referência. Olhe todas antes de escrever código. Elas são
+referência de linguagem visual: não copie layout, textos ou marcas delas e não use
+nenhuma como asset do site.
+
+== REFERÊNCIAS (identifique pelo conteúdo) ==
+- Site escuro "Constellations and Absence": referência principal de layout. Título
+  enorme em serifada condensada itálica, corpo em monoespaçada caixa alta, seções
+  numeradas (01, 02), linhas finas de 1px, botões retangulares claros e a faixa
+  horizontal de "galáxia" feita de pontos.
+- Site escuro com duas figuras e dunas feitas de pontos brancos: referência de como
+  os pontos devem parecer. Densidade variável formando volume, pontos soltos nas
+  bordas. Também é referência do rodapé em colunas de links.
+- Pôster com vórtice em malha de pontos dentro de uma moldura de linhas: referência
+  de microtexto técnico nos cantos e de pontos se desfazendo. Ignore o reflexo
+  colorido dele.
+- Três imagens de tinta preta sobre branco (marmorizado e pinceladas): referência
+  do MOVIMENTO e das formas. Faixas alternadas de tinta e água, curvas longas,
+  redemoinhos, respingos. As animações devem ter esse desenho, só que feito de pontos.
+
+== DIREÇÃO VISUAL ==
+- Só preto e branco: escuro #0A0A0A, claro #F2F0EA e cinzas para texto secundário.
+  Nenhuma cor, nem em hover, link ou foco.
+- Minimalista com traços brutalistas: grid visível, linhas de 1px, cantos retos,
+  sem sombra, sem gradiente, sem border-radius, tipografia grande, muito espaço
+  vazio, rótulos pequenos em monoespaçada caixa alta, seções numeradas.
+- Tipografia: display serifada itálica (sugestão: Instrument Serif) e monoespaçada
+  para todo o resto (sugestão: JetBrains Mono).
+- A página alterna modo escuro (pontos brancos no preto) e modo claro (tinta preta
+  no branco).
+
+== REGRAS DA TINTA ==
+Suminagashi é a técnica japonesa de tinta flutuando na água: gotas formam anéis
+concêntricos que são deformados por sopro e viram faixas marmorizadas. Quero esse
+comportamento, renderizado inteiramente com pontos.
+- 100% procedural em canvas (WebGL de preferência, pelo volume de pontos). Proibido
+  usar imagem, vídeo, SVG pronto ou imagem gerada por IA para a tinta.
+- Como fazer: calcule um campo escalar animado (anéis concêntricos a partir de
+  "gotas", distorcidos por curl noise / domain warping), transforme-o em faixas
+  alternadas de tinta e água e desenhe pontos só onde há tinta. Densidade alta no
+  miolo da faixa, pontos esparsos nas bordas, alguns respingos soltos. Os pontos
+  devem ser carregados pelo fluxo, não piscar parados no lugar.
+- Pontos pequenos e nítidos (1 a 2px), sem blur e sem glow. De longe se lê a mancha
+  de tinta; de perto se veem os pontos.
+- Movimento lento e contínuo, como líquido. O cursor funciona como o sopro: empurra
+  a tinta ao passar.
+
+== ESTRUTURA DA PÁGINA ==
+00 Nav fixa mínima: [NOME] à esquerda, âncoras, link de contato.
+01 Hero, "Engenheiro de Software": nome, cargo em destaque, uma frase de
+   apresentação, microtexto nos cantos (local, ano, disponibilidade), indicador
+   de scroll.
+02 Sobre: 2 a 3 blocos de texto, lista de stack/ferramentas, dados curtos.
+03 Projetos: 3 a 4 itens numerados, cada um com título, descrição curta, stack,
+   ano, links (repositório/demo) e área para imagem.
+04 Fotografia: aparição breve. 5 a 6 fotos em composição editorial assimétrica,
+   título curto, uma linha de texto, legenda mono por foto (local, ano) e link
+   "ver mais". Fotos exibidas em preto e branco (filtro grayscale).
+05 Contato/rodapé: frase grande, e-mail, colunas de links (GitHub, LinkedIn,
+   Instagram, currículo).
+
+== CONTEÚDO ==
+- Todos os textos, links e caminhos de imagem em um único arquivo (src/content.ts).
+  Nenhum texto fixo no markup.
+- Placeholders explícitos entre colchetes e com tamanho realista, por exemplo
+  [SEU NOME] e [FRASE DE APRESENTAÇÃO, ATÉ 20 PALAVRAS].
+- Fotos e imagens de projeto: blocos cinza com a proporção e a dimensão recomendada
+  escritas dentro. Não use banco de imagens nem imagem gerada.
+- Site em português.
+
+== TÉCNICA ==
+- Vite + TypeScript, sem framework de UI. HTML semântico, CSS com variáveis.
+- Scroll suave e animações de scroll com GSAP ScrollTrigger + Lenis, ou equivalente
+  (escolha e justifique em uma linha).
+- Limite o devicePixelRatio, pause o canvas fora da tela e mire 60fps em notebook comum.
+- Canvas decorativo com aria-hidden; foco visível por teclado.
+
+== FERRAMENTAS ==
+Use estas ferramentas se estiverem instaladas. Se alguma não estiver, me avise e
+siga sem ela.
+- frontend-design: carregue antes de definir a base visual (Fase 1) e antes de
+  desenhar cada seção nova (Fases 3 a 6). A direção visual deste briefing manda;
+  a skill serve para refinar tipografia, espaçamento e detalhe, não para trocar
+  o estilo.
+- superpowers: este briefing e as fases abaixo já são a especificação e o plano.
+  Não refaça o brainstorming do zero nem escreva outro plano; pergunte só o que
+  estiver faltando. Não aplique TDD ao trabalho visual (canvas, layout, animação):
+  nele a verificação é olhar o resultado no navegador. Use
+  verification-before-completion antes de declarar uma fase concluída e
+  systematic-debugging quando algo quebrar.
+- Navegador (Claude in Chrome): ao fim de cada fase, abra o localhost, tire
+  screenshot, leia o console e compare com as referências antes de me entregar.
+  Se o navegador não estiver conectado, me avise em vez de entregar sem ver.
+- design (accessibility-review): rode na Fase 7 e corrija o que encontrar.
+
+== FASES ==
+Regras, válidas para todas as fases:
+- Execute só a fase pedida. Não adiante nada das fases seguintes, mesmo que pareça rápido.
+- Tudo o que está acima (direção visual, regras da tinta, estrutura, conteúdo,
+  técnica, ferramentas) vale em todas as fases.
+- Ao terminar uma fase: rode o projeto e confira o resultado no navegador, como
+  descrito em FERRAMENTAS. Faça um commit "fase N: ...". Me diga em poucas linhas
+  o que foi feito, como ver e o que ficou em aberto. Depois pare e espere meu ok.
+- Se eu pedir ajustes, continue na mesma fase até eu aprovar.
+- Mantenha docs/brief.md com este briefing, a descrição em texto do que você
+  extraiu das imagens e a lista de fases com o status de cada uma, para uma sessão
+  nova conseguir continuar sem os anexos.
+
+Fase 1: Fundação
+  Entrega: projeto criado e rodando; variáveis de cor, tipografia e grid;
+  src/content.ts com todos os placeholders; página com as seções 00 a 05 já no
+  lugar, só com títulos, numeração e linhas, sem animação e sem tinta; docs/brief.md.
+  Pronto quando: tipografia, grid e proporções lembram a referência principal, e
+  mudar um texto no content.ts muda a página.
+
+Fase 2: Motor de tinta em pontos (a parte mais importante do projeto)
+  Entrega: a animação de suminagashi em pontos, sozinha, em tela cheia numa página
+  de teste (/lab). Dois modos (pontos brancos no preto, tinta preta no branco),
+  cursor como sopro e um painel simples para ajustar densidade, tamanho do ponto,
+  largura das faixas e velocidade. Comece me dizendo em 3 ou 4 linhas a abordagem
+  escolhida.
+  Pronto quando: de longe parece tinta marmorizada como nas três imagens de tinta,
+  de perto se veem os pontos, e roda fluido.
+
+Fase 3: Hero e navegação
+  Entrega: nav fixa; hero com a tinta em tela cheia atrás do título, uma gota se
+  abrindo em anéis ao carregar, microtexto nos cantos e indicador de scroll.
+  Pronto quando: o título continua legível sobre a tinta em qualquer momento da
+  animação.
+
+Fase 4: Sobre e Projetos
+  Entrega: layout das duas seções com placeholders; faixa horizontal de pontos
+  fluindo como divisor; textos entrando por máscara de linha, sem bounce; hover de
+  projeto invertendo as cores do item.
+  Pronto quando: fica claro onde entra cada texto e imagem, e 3 ou 4 projetos cabem
+  sem quebrar o grid.
+
+Fase 5: Fotografia
+  Entrega: transição escuro -> claro com a tinta se espalhando até inverter as
+  cores da página; grade editorial de 5 a 6 fotos; cada foto surge como pontos
+  (amostrando a luminância da imagem) e se resolve na foto real ao entrar na tela.
+  Pronto quando: a revelação funciona com qualquer imagem que eu colocar, em
+  qualquer proporção.
+
+Fase 6: Contato e coreografia de scroll
+  Entrega: seção de contato/rodapé com a tinta se desfazendo em pontos soltos;
+  scroll suave; o progresso do scroll avançando a simulação e mudando a composição
+  de uma seção para outra ao longo da página inteira.
+  Pronto quando: rolar do topo ao fim parece um movimento contínuo, sem cortes
+  entre as seções.
+
+Fase 7: Acabamento
+  Entrega: responsivo (no mobile, menos pontos); ajuste de desempenho;
+  prefers-reduced-motion (tinta vira quadro estático, conteúdo aparece sem
+  animação); auditoria de acessibilidade com as correções aplicadas; página /lab
+  e painel de ajuste fora da versão final; README curto com como rodar, onde
+  editar os textos e como trocar as fotos.
+  Pronto quando: a página inteira rola sem travar em notebook e celular, toda a
+  tinta é feita de pontos gerados em código, não existe nenhuma cor além de preto,
+  branco e cinza, e eu troco qualquer texto ou foto editando só o src/content.ts.
+```

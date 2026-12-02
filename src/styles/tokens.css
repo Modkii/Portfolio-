@@ -1,0 +1,66 @@
+/* ------------------------------------------------------------
+   Tokens globais. Só preto, branco e cinzas. Nenhuma cor.
+   ------------------------------------------------------------ */
+:root {
+  /* Paleta */
+  --black: #0a0a0a;
+  --paper: #f2f0ea;
+  --gray-80: #c9c7c1; /* texto secundário sobre o escuro */
+  --gray-60: #8c8a85; /* texto apagado, nos dois modos */
+  --gray-40: #5c5b57; /* texto secundário sobre o claro */
+  --line-on-dark: #2a2a28;
+  --line-on-light: #cfccc4;
+
+  /* Tema padrão: escuro (pontos brancos no preto) */
+  --bg: var(--black);
+  --fg: var(--paper);
+  --fg-2: var(--gray-80);
+  --fg-3: var(--gray-60);
+  --line: var(--line-on-dark);
+
+  /* Tipografia */
+  --font-display: 'Instrument Serif', 'Times New Roman', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  --text-2xs: 0.625rem;   /* 10px  microtexto dos cantos */
+  --text-xs: 0.6875rem;   /* 11px  rótulos em caixa alta */
+  --text-sm: 0.8125rem;   /* 13px  legendas, leads */
+  --text-md: 0.9375rem;   /* 15px  corpo */
+  --text-lg: 1.125rem;    /* 18px  frase de apresentação */
+  --display-md: clamp(2.75rem, 1.5rem + 5.5vw, 6.5rem); /* títulos de seção */
+  --display-xl: clamp(4rem, 1rem + 13vw, 14rem);        /* cargo no hero */
+
+  --leading-display: 0.9;
+  --leading-tight: 1.25;
+  --leading-body: 1.6;
+  --tracking-label: 0.08em;
+  --tracking-display: -0.02em;
+
+  /* Grid: 12 colunas, linhas de 1px, cantos retos */
+  --cols: 12;
+  --gutter: clamp(1.25rem, 4vw, 4.5rem);
+  --gap: clamp(1rem, 1.5vw, 1.5rem);
+  --max: 1760px;
+  --line-w: 1px;
+  --nav-h: 3.5rem;
+
+  /* Espaço (base 8px) */
+  --s-1: 0.5rem;
+  --s-2: 1rem;
+  --s-3: 1.5rem;
+  --s-4: 2rem;
+  --s-6: 3rem;
+  --s-8: 4rem;
+  --s-12: 6rem;
+  --s-16: 8rem;
+  --section-pad: clamp(5rem, 12vh, 10rem);
+}
+
+/* Modo claro: tinta preta no branco. Aplicável por seção. */
+[data-theme='light'] {
+  --bg: var(--paper);
+  --fg: var(--black);
+  --fg-2: var(--gray-40);
+  --fg-3: var(--gray-60);
+  --line: var(--line-on-light);
+}

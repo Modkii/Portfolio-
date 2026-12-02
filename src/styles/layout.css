@@ -1,0 +1,167 @@
+/* ------------------------------------------------------------
+   Contêiner, grid de 12 colunas e as seções 00 a 05.
+   ------------------------------------------------------------ */
+.wrap {
+  max-width: var(--max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  column-gap: var(--gap);
+}
+
+/* 00 Navegação ------------------------------------------------ */
+.nav {
+  border-bottom: var(--line-w) solid var(--line);
+}
+
+.nav__row {
+  min-height: var(--nav-h);
+  align-items: center;
+}
+
+.nav__name {
+  grid-column: 1 / span 3;
+}
+
+.nav__links {
+  grid-column: 4 / span 6;
+  display: flex;
+  gap: var(--s-4);
+}
+
+.nav__contact {
+  grid-column: 10 / span 3;
+  justify-self: end;
+}
+
+/* 01 Hero ------------------------------------------------------ */
+.hero__grid {
+  grid-template-rows: 1fr auto auto;
+  min-height: calc(100svh - var(--nav-h));
+  padding-block: var(--s-4) var(--s-8);
+}
+
+.hero__role {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  align-self: end;
+  font-size: var(--display-xl);
+}
+
+/* Linha de assinatura: número, nome e frase, alinhados sob o cargo */
+.hero__num {
+  grid-column: 1 / span 2;
+  grid-row: 3;
+  margin-top: var(--s-6);
+  color: var(--fg-3);
+}
+
+.hero__name {
+  grid-column: 3 / span 4;
+  grid-row: 3;
+  margin-top: var(--s-6);
+  font-weight: 500;
+}
+
+.hero__intro {
+  grid-column: 7 / span 5;
+  grid-row: 3;
+  margin-top: var(--s-6);
+  max-width: 44ch;
+  font-size: var(--text-lg);
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-indent: 3ch;
+  color: var(--fg-2);
+}
+
+/* 02 a 05 Seções --------------------------------------------- */
+.section {
+  border-top: var(--line-w) solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  padding-block: var(--section-pad);
+}
+
+.section__head {
+  row-gap: var(--s-3);
+  align-items: start;
+}
+
+.section__num {
+  grid-column: 1 / span 2;
+  grid-row: 1;
+  color: var(--fg-3);
+}
+
+.section__title {
+  grid-column: 1 / span 8;
+  grid-row: 2;
+  font-size: var(--display-md);
+}
+
+.section__lead {
+  grid-column: 9 / span 4;
+  grid-row: 1 / span 2;
+  align-self: end;
+  max-width: 38ch;
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+}
+
+/* Espaço reservado para o conteúdo das fases seguintes */
+.section__body {
+  min-height: 28vh;
+}
+
+/* Responsivo básico (acabamento na fase 7) -------------------- */
+@media (max-width: 47.9375em) {
+  .nav__row {
+    grid-template-rows: auto auto;
+    row-gap: var(--s-2);
+    padding-block: var(--s-2);
+  }
+
+  .nav__name {
+    grid-column: 1 / span 8;
+    grid-row: 1;
+  }
+
+  .nav__contact {
+    grid-column: 9 / span 4;
+    grid-row: 1;
+  }
+
+  .nav__links {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    gap: var(--s-3);
+    flex-wrap: wrap;
+  }
+
+  .hero__name {
+    grid-column: 3 / -1;
+  }
+
+  .hero__intro {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    margin-top: var(--s-4);
+    text-indent: 0;
+  }
+
+  .section__title {
+    grid-column: 1 / -1;
+  }
+
+  .section__lead {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    align-self: start;
+  }
+}
