@@ -1,16 +1,27 @@
 /**
  * Cada foto surge como pontos, amostrando a luminância da imagem, e se
- * resolve na foto real ao entrar na tela. Funciona com qualquer imagem e
- * proporção: a amostragem recorta como object-fit: cover. Sem imagem (bloco
- * cinza) os pontos são uniformes. Com prefers-reduced-motion a foto aparece.
+ * resolve na foto real ao entrar na tela. Ao sair da tela ela faz o caminho
+ * de volta: a foto vira pontos e os pontos se apagam. Voltando, surge de
+ * novo. Funciona com qualquer imagem e proporção: a amostragem recorta como
+ * object-fit: cover. Sem imagem (bloco cinza) os pontos são uniformes.
+ * Com prefers-reduced-motion a foto aparece uma vez e fica.
  */
 
 const CELL = 3; // px CSS por célula de amostragem
-const APPEAR_MS = 900;
+const DOTS_MS = 900; // pontos se formando (ou se apagando)
+const FADE_MS = 900; // cruzamento pontos <-> foto, igual ao CSS
+const VISIBLE_RATIO = 0.35; // fração da foto na tela para aparecer / sumir
 
 interface Dot {
   x: number;
   y: number;
+}
+
+type Phase = 'hidden' | 'appearing' | 'shown' | 'hiding';
+
+interface State {
+  phase: Phase;
+  token: number;
 }
 
 function luminanceOf(media: HTMLImageElement | null, cols: number, rows: number): Float32Array | null {
@@ -68,13 +79,9 @@ async function waitImage(img: HTMLImageElement): Promise<void> {
   }
 }
 
-async function reveal(frame: HTMLElement, reduced: boolean): Promise<void> {
+/** Pontos da foto no tamanho atual do quadro, prontos para desenhar. */
+async function prepareDots(frame: HTMLElement): Promise<{ dots: Dot[]; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null> {
   const img = frame.querySelector<HTMLImageElement>('img');
-  if (reduced) {
-    frame.classList.add('is-resolved');
-    return;
-  }
-
   const rect = frame.getBoundingClientRect();
   const cols = Math.max(1, Math.ceil(rect.width / CELL));
   const rows = Math.max(1, Math.ceil(rect.height / CELL));
@@ -87,50 +94,145 @@ async function reveal(frame: HTMLElement, reduced: boolean): Promise<void> {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(rect.width * dpr);
   canvas.height = Math.round(rect.height * dpr);
-  frame.append(canvas);
   const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    frame.classList.add('is-resolved');
-    return;
-  }
+  if (!ctx) return null;
   ctx.scale(dpr, dpr);
   ctx.fillStyle = getComputedStyle(frame).color;
-  const size = 1.5;
+  return { dots, canvas, ctx };
+}
+
+const DOT = 1.5;
+
+function clearDots(frame: HTMLElement): void {
+  for (const c of frame.querySelectorAll('.photo__dots')) c.remove();
+}
+
+/** Anima de 0 a 1 em `ms`, chamando `draw(t)`; para se o token mudar. */
+function animate(state: State, token: number, ms: number, draw: (t: number) => void): Promise<boolean> {
+  return new Promise((resolve) => {
+    const t0 = performance.now();
+    const step = (now: number): void => {
+      if (state.token !== token) {
+        resolve(false);
+        return;
+      }
+      const t = Math.min((now - t0) / ms, 1);
+      draw(t);
+      if (t < 1) requestAnimationFrame(step);
+      else resolve(true);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+const wait = (state: State, token: number, ms: number): Promise<boolean> =>
+  new Promise((resolve) => window.setTimeout(() => resolve(state.token === token), ms));
+
+/** Pontos se formam e depois cruzam para a foto. */
+async function appear(frame: HTMLElement, state: State): Promise<void> {
+  const token = ++state.token;
+  state.phase = 'appearing';
+  clearDots(frame);
+  frame.classList.remove('is-resolved');
+
+  const prep = await prepareDots(frame);
+  if (state.token !== token) return;
+  if (!prep) {
+    frame.classList.add('is-resolved');
+    state.phase = 'shown';
+    return;
+  }
+  const { dots, canvas, ctx } = prep;
+  frame.append(canvas);
 
   let drawn = 0;
-  const t0 = performance.now();
-  const step = (now: number): void => {
-    const t = Math.min((now - t0) / APPEAR_MS, 1);
-    const eased = 1 - (1 - t) ** 3;
-    const target = Math.floor(dots.length * eased);
-    for (; drawn < target; drawn++) {
-      const d = dots[drawn];
-      ctx.fillRect(d.x, d.y, size, size);
-    }
-    if (t < 1) {
-      requestAnimationFrame(step);
-      return;
-    }
-    frame.classList.add('is-resolved');
-    canvas.addEventListener('transitionend', () => canvas.remove(), { once: true });
-    window.setTimeout(() => canvas.remove(), 1600);
-  };
-  requestAnimationFrame(step);
+  const ok = await animate(state, token, DOTS_MS, (t) => {
+    const target = Math.floor(dots.length * (1 - (1 - t) ** 3));
+    for (; drawn < target; drawn++) ctx.fillRect(dots[drawn].x, dots[drawn].y, DOT, DOT);
+  });
+  if (!ok) return;
+
+  frame.classList.add('is-resolved'); // CSS: foto entra, pontos saem
+  if (!(await wait(state, token, FADE_MS + 100))) return;
+  canvas.remove();
+  state.phase = 'shown';
+}
+
+/** O caminho de volta: a foto cruza para os pontos e os pontos se apagam. */
+async function hide(frame: HTMLElement, state: State): Promise<void> {
+  const token = ++state.token;
+  const wasShown = state.phase === 'shown';
+  state.phase = 'hiding';
+  clearDots(frame);
+
+  if (!wasShown) {
+    // Ainda se formando: só interrompe.
+    frame.classList.remove('is-resolved');
+    state.phase = 'hidden';
+    return;
+  }
+
+  const prep = await prepareDots(frame);
+  if (state.token !== token) return;
+  if (!prep) {
+    frame.classList.remove('is-resolved');
+    state.phase = 'hidden';
+    return;
+  }
+  const { dots, canvas, ctx } = prep;
+  for (const d of dots) ctx.fillRect(d.x, d.y, DOT, DOT);
+  frame.append(canvas); // nasce invisível (is-resolved) e cruza ao tirar a classe
+  void canvas.offsetWidth;
+  frame.classList.remove('is-resolved');
+  if (!(await wait(state, token, FADE_MS))) return;
+
+  let erased = 0;
+  const ok = await animate(state, token, DOTS_MS, (t) => {
+    const target = Math.floor(dots.length * (t * t * t));
+    for (; erased < target; erased++) ctx.clearRect(dots[erased].x - 0.5, dots[erased].y - 0.5, DOT + 1, DOT + 1);
+  });
+  if (!ok) return;
+  canvas.remove();
+  state.phase = 'hidden';
 }
 
 export function initPhotoReveals(): void {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const frames = document.querySelectorAll<HTMLElement>('.photo__frame');
   if (frames.length === 0) return;
+
+  if (reduced) {
+    // Aparece uma vez e fica.
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          io.unobserve(e.target);
+          e.target.classList.add('is-resolved');
+        }
+      },
+      { threshold: 0.1 },
+    );
+    for (const f of frames) io.observe(f);
+    return;
+  }
+
+  const states = new WeakMap<Element, State>();
   const io = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        io.unobserve(e.target);
-        void reveal(e.target as HTMLElement, reduced);
+        const frame = e.target as HTMLElement;
+        let state = states.get(frame);
+        if (!state) {
+          state = { phase: 'hidden', token: 0 };
+          states.set(frame, state);
+        }
+        const visible = e.isIntersecting && e.intersectionRatio >= VISIBLE_RATIO;
+        if (visible && (state.phase === 'hidden' || state.phase === 'hiding')) void appear(frame, state);
+        else if (!visible && (state.phase === 'shown' || state.phase === 'appearing')) void hide(frame, state);
       }
     },
-    { rootMargin: '0px 0px -10% 0px', threshold: 0.2 },
+    { threshold: [0, VISIBLE_RATIO] },
   );
   for (const f of frames) io.observe(f);
 }
