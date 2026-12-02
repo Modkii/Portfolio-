@@ -80,9 +80,9 @@ function hero(c: SiteContent['hero'], scrollTarget: string): string {
   <div class="wrap grid hero__grid">
     <p class="hero__corner hero__corner--tl micro" data-quiet>${esc(c.corners.location)}</p>
     <p class="hero__corner hero__corner--tr micro" data-quiet>${esc(c.corners.year)}</p>
-    <h1 class="hero__role display" id="hero-title">${lines(c.role)}</h1>
+    <h1 class="hero__title display" id="hero-title">${lines(c.name)}</h1>
     <span class="hero__num label" data-quiet>${esc(c.number)}</span>
-    <p class="hero__name label" data-quiet>${esc(c.name)}</p>
+    <p class="hero__sub label" data-quiet>${esc(c.role)}</p>
     <p class="hero__intro" data-quiet>${esc(c.intro)}</p>
     ${scrollHint(scrollTarget, c.scrollHint, { className: 'hero__scroll' })}
     <p class="hero__avail micro" data-quiet>${esc(c.corners.availability)}</p>

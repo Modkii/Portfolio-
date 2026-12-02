@@ -33,6 +33,8 @@ Ainda entre colchetes, porque o CV não informa: cidade e UF (hero, fatos e roda
 
 Verificação: tsc e build limpos, console sem erros, capturas em 1440 px das seções 01, 02, 03 e 05 pelo Playwright (`.playwright-mcp/dados-*.jpg`); a página aberta no Chrome do usuário e no painel do app recarregou pelo HMR do Vite.
 
+Ajuste pedido em seguida: "inverta o Engenheiro de Software e o Gabriel Matias Simoes de local". O nome virou o título grande do hero ("Gabriel Matias" / "Simões", quebra por `\n` em `hero.name`) e "Engenheiro de Software" foi para a linha de assinatura, ao lado do 01. No markup e no CSS as classes passaram a `hero__title` (h1) e `hero__sub` (linha). Conferido em 1440 px (duas linhas, dentro da coluna) e 390 px (três linhas, sem estouro).
+
 ## Direção adicional do cliente (02/12/2026): tinta no site inteiro
 
 Depois da fase 3 o cliente pediu que o suminagashi valha para o site todo:

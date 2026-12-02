@@ -137,7 +137,7 @@ footer {
   text-align: right;
 }
 
-.hero__role {
+.hero__title {
   grid-column: 1 / -1;
   grid-row: 3;
   align-self: end;
@@ -155,7 +155,7 @@ footer {
   color: var(--fg-3);
 }
 
-.hero__name {
+.hero__sub {
   grid-column: 3 / span 4;
   grid-row: 4;
   margin-top: var(--s-6);
@@ -179,7 +179,7 @@ footer {
 .hero__intro,
 .hero__corner,
 .hero__num,
-.hero__name,
+.hero__sub,
 .scroll-hint,
 .hero__avail {
   -webkit-text-stroke: 0.18em var(--bg);
@@ -189,12 +189,12 @@ footer {
 /* Sem paint-order o traço cobriria as letras: cai para um contorno
    por deslocamentos duros, sem desfoque. */
 @supports not (paint-order: stroke fill) {
-  .hero__role,
+  .hero__title,
   .section__title,
   .hero__intro,
   .hero__corner,
   .hero__num,
-  .hero__name,
+  .hero__sub,
   .scroll-hint,
   .hero__avail {
     -webkit-text-stroke: 0;
@@ -370,7 +370,7 @@ footer {
     grid-column: 7 / -1;
   }
 
-  .hero__name {
+  .hero__sub {
     grid-column: 3 / -1;
   }
 

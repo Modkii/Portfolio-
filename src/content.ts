@@ -116,8 +116,8 @@ export const content: SiteContent = {
 
   hero: {
     number: '01',
-    name: 'Gabriel Matias Simões',
-    role: 'Engenheiro\nde Software',
+    name: 'Gabriel Matias\nSimões',
+    role: 'Engenheiro de Software',
     intro:
       'Estudante de Engenharia de Software na FIAP, com foco em inteligência artificial, visão computacional e desenvolvimento full stack.',
     corners: {
