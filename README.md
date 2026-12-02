@@ -55,6 +55,27 @@ Com `prefers-reduced-motion` a tinta vira um quadro parado, o scroll fica
 nativo e os textos e fotos aparecem sem animação. Há link de pular para o
 conteúdo, foco visível por teclado e contraste AA nos dois temas.
 
+## Publicar (Vercel, gratuito)
+
+O site é estático: o build gera `dist/` e a Vercel serve essa pasta com HTTPS,
+refazendo o deploy a cada push.
+
+1. Crie um repositório vazio no GitHub e envie o código:
+
+   ```powershell
+   git remote add origin https://github.com/SEU-USUARIO/portfolio.git
+   git push -u origin main
+   ```
+
+2. Em [vercel.com](https://vercel.com), entre com a conta do GitHub, clique em
+   "Add New Project" e importe o repositório. A Vercel detecta o Vite sozinha
+   (build `npm run build`, saída `dist`); basta confirmar em "Deploy".
+3. O site sai em `nome.vercel.app`. Domínio próprio, se um dia tiver, entra em
+   Settings > Domains, sem custo na Vercel.
+
+Netlify e Cloudflare Pages funcionam do mesmo jeito. O `package.json` pede
+Node 22 ou mais novo, que é o que a Vercel usa por padrão.
+
 ## Documentação
 
 [`docs/brief.md`](docs/brief.md) tem o briefing, a leitura das referências
