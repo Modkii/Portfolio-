@@ -121,7 +121,7 @@ export function initSiteInk(): InkEngine | null {
       const r = docRect(el, 0);
       return { x: 0, y: r.y, w: window.innerWidth, h: r.h };
     });
-    engine.setQuietZones(text, 0.35, 24);
+    engine.setQuietZones(text, 0.18, 24);
     engine.setLightZones(light);
     lightRect = light[0] ?? null;
     const footer = document.querySelector('footer.section');

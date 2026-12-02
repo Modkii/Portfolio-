@@ -494,7 +494,7 @@ export class InkEngine {
    * transparentes (`alpha` no miolo, borda suave de `feather` px), para não
    * atrapalhar a leitura. Não desviam o fluxo nem apagam pontos.
    */
-  setQuietZones(rects: Rect[], alpha = 0.35, feather = 24): void {
+  setQuietZones(rects: Rect[], alpha = 0.18, feather = 24): void {
     this.quietCount = fillRects(this.quietData, rects, MAX_QUIET);
     this.quietKeep = alpha;
     this.quietFeather = feather;

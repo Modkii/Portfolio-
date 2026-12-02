@@ -207,7 +207,7 @@ export const content: SiteContent = {
   photography: {
     number: '04',
     title: 'Fotografia',
-    lead: 'Fotografia urbana autoral: composição, luz e narrativa visual, editada no Lightroom.',
+    lead: 'Fotografia urbana autoral e de eventos: composição, luz e narrativa visual, editada no Lightroom.',
     photos: [
       { image: { src: null, alt: '[DESCRIÇÃO DA FOTO 1]', ratio: '3:2', recommended: '1800 x 1200 px' }, place: '[LOCAL]', year: '[ANO]' },
       { image: { src: null, alt: '[DESCRIÇÃO DA FOTO 2]', ratio: '2:3', recommended: '1200 x 1800 px' }, place: '[LOCAL]', year: '[ANO]' },
