@@ -16,6 +16,32 @@ nova deve conseguir continuar o trabalho só com este documento e o código.
 | 6 | Contato e coreografia de scroll | Pendente |
 | 7 | Acabamento | Pendente |
 
+## Direção adicional do cliente (02/12/2026): tinta no site inteiro
+
+Depois da fase 3 o cliente pediu que o suminagashi valha para o site todo:
+a página tem animações ao rolar para baixo e a tinta deve circular ao redor
+dos blocos ("quadrados") onde ficam as informações escritas. Isso redefine
+como as fases 4 a 6 serão feitas:
+
+- **Um canvas só, fixo atrás da página inteira**, em vez de um canvas por
+  seção. As partículas vivem em coordenadas do documento e o render desloca
+  pelo scroll, então a tinta acompanha o conteúdo ao rolar.
+- **Blocos como ilhas:** cada bloco de texto, card de projeto e foto vira um
+  retângulo-obstáculo em coordenadas do documento. O campo de velocidade
+  ganha um empurrão para fora perto das bordas (com deslizamento tangencial),
+  então a tinta contorna os blocos em vez de passar por cima. As zonas
+  quietas do render continuam como segurança de legibilidade.
+- **Scroll move a tinta:** o deslocamento do scroll vira passos extras da
+  simulação e um arrasto vertical, para rolar do topo ao fim parecer um
+  movimento contínuo (critério da fase 6).
+- **A "faixa horizontal de pontos" da fase 4** deixa de ser um componente à
+  parte: é a própria tinta correndo entre os blocos, mais densa nos
+  divisores.
+- Gotas novas nascem perto de cada seção quando ela entra na tela.
+
+Fases 5 (transição escuro/claro e fotos em pontos) e 7 (acabamento) seguem
+como no briefing.
+
 ## Como rodar
 
 ```powershell
