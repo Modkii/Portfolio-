@@ -234,9 +234,14 @@ footer {
   padding-block: var(--section-pad);
 }
 
-/* A seção clara ainda tem fundo sólido; a transição por tinta é da fase 5 */
+/* A seção clara tem fundo sólido só sem a tinta; com ela, o canvas pinta o
+   papel naquela faixa e os pontos que entram ficam cinza claro. */
 .section[data-theme='light'] {
   background: var(--bg);
+}
+
+.has-ink .section[data-theme='light'] {
+  background: transparent;
 }
 
 .section__head {

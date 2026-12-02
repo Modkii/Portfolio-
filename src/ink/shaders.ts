@@ -204,6 +204,9 @@ uniform vec2 u_islandKeep; // fração mantida dentro das ilhas, borda suave
 uniform int u_quietCount;
 uniform vec4 u_quiet[16];  // x, y, largura, altura: zonas com menos pontos
 uniform vec2 u_quietKeep;  // fração mantida no miolo, largura da borda suave
+uniform int u_lightCount;
+uniform vec4 u_light[4];   // faixas claras do documento: ponto vira cinza claro
+out float v_light;
 
 float keepIn(vec2 p, vec4 q, vec2 k) {
   float dx = min(p.x - q.x, q.x + q.z - p.x);
@@ -238,6 +241,15 @@ void main() {
     return;
   }
 
+  // Dentro de uma faixa clara o ponto muda de cor, sem mudar de lugar.
+  float light = 0.0;
+  for (int i = 0; i < 4; i++) {
+    if (i >= u_lightCount) break;
+    vec4 q = u_light[i];
+    if (p.x >= q.x && p.x <= q.x + q.z && p.y >= q.y && p.y <= q.y + q.w) light = 1.0;
+  }
+  v_light = light;
+
   vec2 c = (p - u_offset) / u_resolution * 2.0 - 1.0;
   gl_Position = vec4(c.x, -c.y, 0.0, 1.0);
   gl_PointSize = u_pointSize;
@@ -246,7 +258,9 @@ void main() {
 
 export const RENDER_FS = /* glsl */ `#version 300 es
 precision highp float;
+in float v_light;
 uniform vec4 u_color;
+uniform vec4 u_colorLight;
 uniform float u_round;
 out vec4 outColor;
 void main() {
@@ -254,6 +268,28 @@ void main() {
     vec2 d = gl_PointCoord - 0.5;
     if (dot(d, d) > 0.25) discard;
   }
-  outColor = u_color;
+  outColor = mix(u_color, u_colorLight, v_light);
 }
+`;
+
+/** Retângulo de fundo (faixa clara), desenhado antes dos pontos. */
+export const BG_VS = /* glsl */ `#version 300 es
+precision highp float;
+uniform vec4 u_rect;       // x, y, largura, altura (px do documento)
+uniform vec2 u_resolution;
+uniform vec2 u_offset;
+void main() {
+  int i = gl_VertexID;
+  vec2 corner = vec2(float(i & 1), float(i >> 1));
+  vec2 p = u_rect.xy + corner * u_rect.zw;
+  vec2 c = (p - u_offset) / u_resolution * 2.0 - 1.0;
+  gl_Position = vec4(c.x, -c.y, 0.0, 1.0);
+}
+`;
+
+export const BG_FS = /* glsl */ `#version 300 es
+precision highp float;
+uniform vec4 u_color;
+out vec4 outColor;
+void main() { outColor = u_color; }
 `;

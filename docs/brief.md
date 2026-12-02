@@ -199,6 +199,22 @@ Página de teste em `lab.html` + `src/lab.ts` (sai na fase 7).
   Sem `src` entra o bloco cinza (`--block`) com proporção e dimensão.
 - **Lenis** fica para a fase 6, junto com o scroll avançando a simulação.
 
+### Ajustes pedidos na revisão da fase 4 (02/12/2026)
+
+- **Tinta contínua, menos e mais aglomerada:** saíram as faixas e a gota por
+  seção e as gotas automáticas do motor. A tinta é uma corrente: uma gota
+  grande e uma companheira no hero, depois cada seção que entra na tela
+  solta UMA gota perto da anterior (âncora que vai descendo), e a cada 18 a
+  30 s nasce uma gota menor junto da corrente, só onde o leitor está. Clicar
+  no fundo move a âncora. Nada reinicia de seção para seção.
+- **Faixa clara (`InkEngine.setLightZones`):** a seção com
+  `data-theme="light"` deixa de ter fundo sólido quando a tinta está ativa
+  (classe `has-ink` no html); o canvas pinta o papel naquela faixa do
+  documento (`BG_VS`/`BG_FS`, um quad por faixa) e os pontos que estão dentro
+  dela são desenhados em cinza claro (#BDBAB4), sem mudar de lugar. A tinta
+  que entra na faixa muda de cor, a que sai volta a ser branca. A borda é
+  reta por enquanto; a transição por tinta se espalhando é da fase 5.
+
 ## Verificação da fase 4 (02/12/2026)
 
 - `tsc` e `vite build` passam; console limpo em 1440 px e 390 px.

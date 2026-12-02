@@ -11,7 +11,7 @@
  * conteúdo ("ilhas") desviam o fluxo; as posições são em px do documento e
  * o render desloca pelo scroll.
  */
-import { EMPTY_FS, RENDER_FS, RENDER_VS, UPDATE_VS } from './shaders';
+import { BG_FS, BG_VS, EMPTY_FS, RENDER_FS, RENDER_VS, UPDATE_VS } from './shaders';
 
 export type InkMode = 'dark' | 'light';
 
@@ -80,10 +80,18 @@ const MAX_DT = 0.05;
 const SPAWN_SUBSTEPS = 4;
 const CDF_SAMPLES = 1024;
 
-const PALETTE: Record<InkMode, { bg: [number, number, number]; fg: [number, number, number] }> = {
-  dark: { bg: [10 / 255, 10 / 255, 10 / 255], fg: [242 / 255, 240 / 255, 234 / 255] },
-  light: { bg: [242 / 255, 240 / 255, 234 / 255], fg: [10 / 255, 10 / 255, 10 / 255] },
+type Rgb = [number, number, number];
+const rgb = (hex: number): Rgb => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
+
+/**
+ * Cores por modo. `lightBg` e `lightDots` valem para as faixas claras do
+ * documento (setLightZones): fundo de papel e pontos cinza claro.
+ */
+const PALETTE: Record<InkMode, { bg: Rgb; fg: Rgb; lightBg: Rgb; lightDots: Rgb }> = {
+  dark: { bg: rgb(0x0a0a0a), fg: rgb(0xf2f0ea), lightBg: rgb(0xf2f0ea), lightDots: rgb(0xbdbab4) },
+  light: { bg: rgb(0xf2f0ea), fg: rgb(0x0a0a0a), lightBg: rgb(0xf2f0ea), lightDots: rgb(0xbdbab4) },
 };
+const MAX_LIGHT = 4;
 
 interface Drop {
   cx: number;
@@ -226,8 +234,10 @@ export class InkEngine {
 
   private readonly updateProg: WebGLProgram;
   private readonly renderProg: WebGLProgram;
+  private readonly bgProg: WebGLProgram;
   private readonly uu: Record<string, WebGLUniformLocation | null> = {};
   private readonly ur: Record<string, WebGLUniformLocation | null> = {};
+  private readonly ub: Record<string, WebGLUniformLocation | null> = {};
   private readonly stateBufs: WebGLBuffer[];
   private readonly idBuf: WebGLBuffer;
   private readonly updateVaos: WebGLVertexArrayObject[];
@@ -258,6 +268,8 @@ export class InkEngine {
   private quietCount = 0;
   private quietKeep = 0.3;
   private quietFeather = 28;
+  private readonly lightData = new Float32Array(MAX_LIGHT * 4);
+  private lightCount = 0;
 
   private readonly pointerState = {
     x: -1e4,
@@ -318,10 +330,15 @@ export class InkEngine {
       this.uu[name] = gl.getUniformLocation(this.updateProg, name);
     }
     for (const name of [
-      'u_resolution', 'u_offset', 'u_pointSize', 'u_color', 'u_round',
+      'u_resolution', 'u_offset', 'u_pointSize', 'u_color', 'u_colorLight', 'u_round',
       'u_islandCount', 'u_islands', 'u_islandKeep', 'u_quietCount', 'u_quiet', 'u_quietKeep',
+      'u_lightCount', 'u_light',
     ]) {
       this.ur[name] = gl.getUniformLocation(this.renderProg, name);
+    }
+    this.bgProg = link(gl, BG_VS, BG_FS);
+    for (const name of ['u_rect', 'u_resolution', 'u_offset', 'u_color']) {
+      this.ub[name] = gl.getUniformLocation(this.bgProg, name);
     }
 
     const zeros = new Float32Array(this.pool * 4);
@@ -436,6 +453,15 @@ export class InkEngine {
     this.quietCount = fillRects(this.quietData, rects, MAX_QUIET);
     this.quietKeep = keep;
     this.quietFeather = feather;
+  }
+
+  /**
+   * Faixas claras do documento: o canvas pinta o fundo de papel nelas e os
+   * pontos que estiverem dentro ficam cinza claro. A tinta não é isolada,
+   * só muda de cor ao entrar.
+   */
+  setLightZones(rects: Rect[]): void {
+    this.lightCount = fillRects(this.lightData, rects, MAX_LIGHT);
   }
 
   /**
@@ -584,6 +610,7 @@ export class InkEngine {
     gl.deleteTransformFeedback(this.tf);
     gl.deleteProgram(this.updateProg);
     gl.deleteProgram(this.renderProg);
+    gl.deleteProgram(this.bgProg);
   }
 
   // --------------------------------------------------------------- interno
@@ -822,11 +849,28 @@ export class InkEngine {
     gl.clearColor(pal.bg[0], pal.bg[1], pal.bg[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
+    // Fundo das faixas claras, antes dos pontos.
+    if (this.lightCount > 0) {
+      const ub = this.ub;
+      gl.useProgram(this.bgProg);
+      gl.uniform2f(ub.u_resolution, this.width, this.height);
+      gl.uniform2f(ub.u_offset, 0, this.scrollY);
+      gl.uniform4f(ub.u_color, pal.lightBg[0], pal.lightBg[1], pal.lightBg[2], 1);
+      for (let i = 0; i < this.lightCount; i++) {
+        const o = i * 4;
+        gl.uniform4f(ub.u_rect, this.lightData[o], this.lightData[o + 1], this.lightData[o + 2], this.lightData[o + 3]);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+    }
+
     gl.useProgram(this.renderProg);
     gl.uniform2f(ur.u_resolution, this.width, this.height);
     gl.uniform2f(ur.u_offset, 0, this.scrollY);
     gl.uniform1f(ur.u_pointSize, size);
     gl.uniform4f(ur.u_color, pal.fg[0], pal.fg[1], pal.fg[2], 1);
+    gl.uniform4f(ur.u_colorLight, pal.lightDots[0], pal.lightDots[1], pal.lightDots[2], 1);
+    gl.uniform1i(ur.u_lightCount, this.lightCount);
+    gl.uniform4fv(ur.u_light, this.lightData);
     gl.uniform1f(ur.u_round, size > 2.5 ? 1 : 0);
     gl.uniform1i(ur.u_islandCount, this.islandCount);
     gl.uniform4fv(ur.u_islands, this.islandData);
