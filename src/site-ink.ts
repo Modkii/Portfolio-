@@ -16,6 +16,35 @@ import { mountPanel } from './ink/panel';
 const rand = (a: number, b: number): number => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 
+/**
+ * Caixa do que se vê num bloco: a união das caixas dos textos (glifos, não
+ * as linhas de bloco inteiras que o SplitText cria) e das imagens. Cai na
+ * caixa do elemento se não houver nada.
+ */
+function contentBox(el: HTMLElement): DOMRect {
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  const add = (r: DOMRect): void => {
+    if (r.width <= 0 || r.height <= 0) return;
+    left = Math.min(left, r.left);
+    top = Math.min(top, r.top);
+    right = Math.max(right, r.right);
+    bottom = Math.max(bottom, r.bottom);
+  };
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!n.textContent?.trim()) continue;
+    range.selectNodeContents(n);
+    add(range.getBoundingClientRect());
+  }
+  for (const m of el.querySelectorAll('img, .placeholder, .photo__frame')) add(m.getBoundingClientRect());
+  if (left === Infinity) return el.getBoundingClientRect();
+  return new DOMRect(left, top, right - left, bottom - top);
+}
+
 export function initSiteInk(): InkEngine | null {
   if (!InkEngine.isSupported()) return null;
 
@@ -75,11 +104,7 @@ export function initSiteInk(): InkEngine | null {
     lightRect = light[0] ?? null;
     litTargets = lightSections.flatMap((s) =>
       Array.from(s.querySelectorAll<HTMLElement>('[data-lit]')).map((el) => {
-        // Caixa do conteúdo (texto ou foto), não a da célula do grid.
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        const r = range.getBoundingClientRect();
-        const box = r.width > 0 ? r : el.getBoundingClientRect();
+        const box = contentBox(el);
         return { el, cx: box.left + box.width / 2, cy: box.top + window.scrollY + box.height / 2 };
       }),
     );
