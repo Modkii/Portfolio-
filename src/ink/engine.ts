@@ -39,6 +39,13 @@ export interface InkOptions {
   autoDrops?: boolean;
 }
 
+export interface QuietZone {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface InkStats {
   fps: number;
   spawned: number;
@@ -57,6 +64,7 @@ export const DEFAULT_PARAMS: InkParams = {
 
 const MAX_DROPS = 8;
 const MAX_RANGES = 24;
+const MAX_QUIET = 8;
 const INK_DURATION = 0.55;
 const WATER_DURATION = 0.4;
 const WATER_RATIO = 0.7;
@@ -205,6 +213,10 @@ export class InkEngine {
   private readonly dropData = new Float32Array(MAX_DROPS * 4);
   private readonly rangeA = new Float32Array(MAX_RANGES * 4);
   private readonly rangeB = new Float32Array(MAX_RANGES * 4);
+  private readonly quietData = new Float32Array(MAX_QUIET * 4);
+  private quietCount = 0;
+  private quietKeep = 0.3;
+  private quietFeather = 28;
 
   private readonly pointerState = {
     x: -1e4,
@@ -263,7 +275,7 @@ export class InkEngine {
     ]) {
       this.uu[name] = gl.getUniformLocation(this.updateProg, name);
     }
-    for (const name of ['u_resolution', 'u_pointSize', 'u_color', 'u_round']) {
+    for (const name of ['u_resolution', 'u_pointSize', 'u_color', 'u_round', 'u_quietCount', 'u_quiet', 'u_quietKeep']) {
       this.ur[name] = gl.getUniformLocation(this.renderProg, name);
     }
 
@@ -352,6 +364,25 @@ export class InkEngine {
 
   setParams(patch: Partial<InkParams>): void {
     this.params = { ...this.params, ...patch };
+  }
+
+  /**
+   * Zonas quietas: retângulos (px CSS do canvas) em que só uma fração dos
+   * pontos é desenhada, com borda suave. Usadas atrás de texto pequeno.
+   */
+  setQuietZones(zones: QuietZone[], keep = 0.3, feather = 28): void {
+    const n = Math.min(zones.length, MAX_QUIET);
+    this.quietData.fill(0);
+    for (let i = 0; i < n; i++) {
+      const z = zones[i];
+      this.quietData[i * 4] = z.x;
+      this.quietData[i * 4 + 1] = z.y;
+      this.quietData[i * 4 + 2] = z.w;
+      this.quietData[i * 4 + 3] = z.h;
+    }
+    this.quietCount = n;
+    this.quietKeep = keep;
+    this.quietFeather = feather;
   }
 
   /**
@@ -697,6 +728,9 @@ export class InkEngine {
     gl.uniform1f(ur.u_pointSize, size);
     gl.uniform4f(ur.u_color, pal.fg[0], pal.fg[1], pal.fg[2], 1);
     gl.uniform1f(ur.u_round, size > 2.5 ? 1 : 0);
+    gl.uniform1i(ur.u_quietCount, this.quietCount);
+    gl.uniform4fv(ur.u_quiet, this.quietData);
+    gl.uniform2f(ur.u_quietKeep, this.quietKeep, this.quietFeather);
     gl.bindVertexArray(this.renderVaos[this.cur]);
     gl.drawArrays(gl.POINTS, 0, this.pool);
     gl.bindVertexArray(null);

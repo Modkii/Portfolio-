@@ -1,0 +1,110 @@
+/* ------------------------------------------------------------
+   Painel de ajustes da tinta (ferramenta de desenvolvimento).
+   ------------------------------------------------------------ */
+.ink-panel {
+  position: fixed;
+  top: calc(var(--nav-h) + var(--s-2));
+  right: var(--s-2);
+  z-index: 20;
+  width: 17rem;
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-2);
+  background: var(--bg);
+  color: var(--fg);
+  border: var(--line-w) solid var(--line);
+  font-size: var(--text-xs);
+}
+
+.lab .ink-panel {
+  top: var(--s-2);
+}
+
+.ink-panel.is-hidden {
+  display: none;
+}
+
+.ink-panel__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--fg-3);
+}
+
+.ink-panel__hide {
+  color: var(--fg-3);
+}
+
+.ink-panel__hide:hover {
+  color: var(--fg);
+  text-decoration: underline;
+}
+
+.ink-panel__modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.ink-panel__modes .btn {
+  min-height: 2rem;
+}
+
+.ink-field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--s-1);
+}
+
+.ink-field .label {
+  color: var(--fg-2);
+}
+
+.ink-field output {
+  min-width: 5ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ink-field input[type='range'] {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--fg);
+}
+
+.ink-check {
+  display: flex;
+  gap: var(--s-1);
+  align-items: center;
+}
+
+.ink-check input {
+  margin: 0;
+  accent-color: var(--fg);
+}
+
+.ink-panel__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-1);
+}
+
+.ink-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-1);
+  margin: 0;
+  padding-top: var(--s-2);
+  border-top: var(--line-w) solid var(--line);
+}
+
+.ink-stats dt {
+  color: var(--fg-3);
+}
+
+.ink-stats dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

@@ -15,66 +15,6 @@
       Este navegador não tem WebGL2. A tinta em pontos precisa dele.
     </p>
 
-    <aside id="panel" class="lab-panel" aria-label="Ajustes da tinta">
-      <header class="lab-panel__head">
-        <span class="label">Tinta em pontos</span>
-        <button type="button" id="hide" class="label lab-panel__hide">Ocultar [H]</button>
-      </header>
-
-      <div class="lab-panel__modes" role="group" aria-label="Modo">
-        <button type="button" class="btn" data-mode="dark" aria-pressed="true">Escuro</button>
-        <button type="button" class="btn btn--ghost" data-mode="light" aria-pressed="false">Claro</button>
-      </div>
-
-      <label class="lab-field">
-        <span class="label">Densidade</span>
-        <output></output>
-        <input type="range" id="density" min="3" max="30" step="1" />
-      </label>
-      <label class="lab-field">
-        <span class="label">Tamanho do ponto</span>
-        <output></output>
-        <input type="range" id="dotSize" min="1" max="3" step="0.25" />
-      </label>
-      <label class="lab-field">
-        <span class="label">Largura das faixas</span>
-        <output></output>
-        <input type="range" id="bandWidth" min="60" max="320" step="10" />
-      </label>
-      <label class="lab-field">
-        <span class="label">Anéis por gota</span>
-        <output></output>
-        <input type="range" id="rings" min="1" max="8" step="1" />
-      </label>
-      <label class="lab-field">
-        <span class="label">Velocidade</span>
-        <output></output>
-        <input type="range" id="speed" min="0" max="3" step="0.1" />
-      </label>
-      <label class="lab-field">
-        <span class="label">Sopro</span>
-        <output></output>
-        <input type="range" id="breath" min="0" max="3" step="0.1" />
-      </label>
-
-      <label class="lab-check">
-        <input type="checkbox" id="auto" />
-        <span class="label">Gotas automáticas</span>
-      </label>
-
-      <div class="lab-panel__actions">
-        <button type="button" class="btn" id="drop">Nova gota</button>
-        <button type="button" class="btn btn--ghost" id="clear">Limpar</button>
-      </div>
-
-      <dl class="lab-stats">
-        <div><dt class="label">FPS</dt><dd id="stat-fps">0</dd></div>
-        <div><dt class="label">Pontos</dt><dd id="stat-points">0</dd></div>
-      </dl>
-
-      <p class="micro">Clique: nova gota. Arraste: sopro.</p>
-    </aside>
-
     <script type="module" src="/src/lab.ts"></script>
   </body>
 </html>

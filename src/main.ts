@@ -6,6 +6,7 @@ import './styles/base.css';
 import './styles/layout.css';
 
 import { content } from './content';
+import { initHeroInk } from './hero-ink';
 import { renderPage } from './render';
 
 function applyMeta(): void {
@@ -29,3 +30,6 @@ function mount(): void {
 
 applyMeta();
 mount();
+
+const hero = document.getElementById('inicio');
+if (hero) initHeroInk(hero);

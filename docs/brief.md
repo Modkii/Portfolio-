@@ -9,8 +9,8 @@ nova deve conseguir continuar o trabalho só com este documento e o código.
 | Fase | Entrega | Status |
 | --- | --- | --- |
 | 1 | Fundação: projeto, tokens, grid, content.ts, seções 00 a 05 no lugar | Aprovada em 01/12/2026, com um ajuste: títulos em JetBrains Mono |
-| 2 | Motor de tinta em pontos (/lab) | Concluída, aguardando aprovação |
-| 3 | Hero e navegação | Pendente |
+| 2 | Motor de tinta em pontos (/lab) | Aprovada em 02/12/2026 com a gota contínua; valores padrão: densidade 18, ponto 1,5 px, faixas 140 px, 3 anéis, velocidade 1, sopro 1. O painel fica até a fase 7 |
+| 3 | Hero e navegação | Concluída, aguardando aprovação |
 | 4 | Sobre e Projetos | Pendente |
 | 5 | Fotografia | Pendente |
 | 6 | Contato e coreografia de scroll | Pendente |
@@ -100,6 +100,44 @@ Página de teste em `lab.html` + `src/lab.ts` (sai na fase 7).
   modo escuro/claro, nova gota, limpar, FPS e contagem. Clique solta uma
   gota, arrastar é o sopro, H esconde o painel.
 - **Aquecimento:** o /lab abre com duas gotas e 6 s de simulação adiantada.
+
+## Decisões tomadas na fase 3 (hero e navegação)
+
+- **Nav fixa:** `position: fixed`, fundo sólido na cor do tema e linha de 1px
+  embaixo; o body ganha `padding-top` da altura da nav e `scroll-padding-top`
+  para as âncoras. A tinta corre numa "janela" abaixo da nav.
+- **Hero:** `src/hero-ink.ts` cria o canvas (`.hero__ink`, aria-hidden) como
+  primeiro filho da seção, atrás do grid. Uma gota abre a 66% da largura e
+  42% da altura 400 ms depois da primeira pintura; gotas automáticas a cada
+  8 a 16 s; o cursor é o sopro; clique no fundo do hero (não em texto ou
+  link) solta outra gota. Mesmo motor e mesmos valores padrão do /lab.
+- **Legibilidade do título:** `-webkit-text-stroke` de 0,028em na cor do fundo
+  com `paint-order: stroke fill`, então só a metade de fora do contorno
+  aparece (uns 2 px) e separa as letras dos pontos. O título não tem zona
+  quieta de propósito: a tinta deve passar por trás dele.
+- **Textos pequenos (cantos, assinatura, frase, indicador):** contorno de
+  0,18em mais "zonas quietas" no render (`InkEngine.setQuietZones`): dentro
+  do retângulo de cada texto, com 10 px de folga, só 30% dos pontos são
+  desenhados, com borda suave de 28 px. A escolha usa a semente de cada
+  partícula, então não pisca. Os retângulos são remedidos ao carregar as
+  fontes e quando o hero muda de tamanho.
+- **Grid do hero:** linha 1 cantos (local à esquerda, ano à direita), linha 2
+  vazia que empurra o título para baixo, linha 3 título, linha 4 assinatura
+  (01, nome, frase), linha 5 indicador de scroll (linha de 1px que cresce e
+  encolhe, sem animação com prefers-reduced-motion) e disponibilidade à
+  direita. No mobile a frase e a linha de baixo ganham linhas próprias.
+- **Painel:** virou módulo (`src/ink/panel.ts`, `src/styles/panel.css`) usado
+  pelo /lab e pela página principal, onde começa escondido e a tecla H mostra
+  (sem botões de modo, porque o tema do hero é o da seção).
+- **Ainda não:** scroll suave e GSAP (fase 6); a nav não muda de tema ao
+  passar pela seção clara (fase 5).
+
+## Verificação da fase 3 (02/12/2026)
+
+- `tsc` e `vite build` passam; console limpo em 1440 px e 390 px.
+- Screenshots conferidos: gota abrindo à direita do título, tinta marmorizada
+  3 s depois com o título legível por cima, zoom da frase de apresentação
+  antes e depois das zonas quietas, versão celular.
 
 ## Verificação da fase 2 (02/12/2026)
 

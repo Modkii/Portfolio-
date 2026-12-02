@@ -13,9 +13,20 @@
   column-gap: var(--gap);
 }
 
-/* 00 Navegação ------------------------------------------------ */
+/* 00 Navegação (fixa) ----------------------------------------- */
 .nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  background: var(--bg);
+  color: var(--fg);
   border-bottom: var(--line-w) solid var(--line);
+}
+
+body {
+  padding-top: var(--nav-h);
 }
 
 .nav__row {
@@ -39,37 +50,78 @@
 }
 
 /* 01 Hero ------------------------------------------------------ */
+.hero {
+  position: relative;
+  overflow: hidden;
+}
+
+/* Canvas da tinta, atrás de tudo */
+.hero__ink {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+}
+
 .hero__grid {
-  grid-template-rows: 1fr auto auto;
+  position: relative;
+  z-index: 1;
+  grid-template-rows: auto 1fr auto auto auto;
   min-height: calc(100svh - var(--nav-h));
-  padding-block: var(--s-4) var(--s-8);
+  padding-block: var(--s-3) var(--s-4);
+  pointer-events: none;
+}
+
+.hero__grid > * {
+  pointer-events: auto;
+}
+
+/* Microtexto nos cantos de cima */
+.hero__corner {
+  grid-row: 1;
+  max-width: 24ch;
+}
+
+.hero__corner--tl {
+  grid-column: 1 / span 4;
+}
+
+.hero__corner--tr {
+  grid-column: 9 / -1;
+  justify-self: end;
+  text-align: right;
 }
 
 .hero__role {
   grid-column: 1 / -1;
-  grid-row: 2;
+  grid-row: 3;
   align-self: end;
   font-size: var(--display-xl);
+  /* Contorno na cor do fundo: o título segue legível sobre os pontos */
+  -webkit-text-stroke: 0.028em var(--bg);
+  paint-order: stroke fill;
 }
 
 /* Linha de assinatura: número, nome e frase, alinhados sob o cargo */
 .hero__num {
   grid-column: 1 / span 2;
-  grid-row: 3;
+  grid-row: 4;
   margin-top: var(--s-6);
   color: var(--fg-3);
 }
 
 .hero__name {
   grid-column: 3 / span 4;
-  grid-row: 3;
+  grid-row: 4;
   margin-top: var(--s-6);
   font-weight: 500;
 }
 
 .hero__intro {
   grid-column: 7 / span 5;
-  grid-row: 3;
+  grid-row: 4;
   margin-top: var(--s-6);
   max-width: 44ch;
   font-size: var(--text-lg);
@@ -78,6 +130,76 @@
   text-transform: uppercase;
   text-indent: 3ch;
   color: var(--fg-2);
+}
+
+/* Textos pequenos sobre a tinta: contorno fino na cor do fundo */
+.hero__intro,
+.hero__corner,
+.hero__num,
+.hero__name,
+.hero__scroll,
+.hero__avail {
+  -webkit-text-stroke: 0.18em var(--bg);
+  paint-order: stroke fill;
+}
+
+/* Linha de baixo: indicador de scroll e disponibilidade */
+.hero__scroll {
+  grid-column: 1 / span 4;
+  grid-row: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  justify-self: start;
+  margin-top: var(--s-8);
+  color: var(--fg-2);
+}
+
+.hero__scroll:hover {
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.hero__scroll-line {
+  display: block;
+  width: var(--line-w);
+  height: 2.5rem;
+  background: currentColor;
+  animation: scroll-line 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+@keyframes scroll-line {
+  0% {
+    transform: scaleY(0);
+    transform-origin: top;
+  }
+  45% {
+    transform: scaleY(1);
+    transform-origin: top;
+  }
+  55% {
+    transform: scaleY(1);
+    transform-origin: bottom;
+  }
+  100% {
+    transform: scaleY(0);
+    transform-origin: bottom;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__scroll-line {
+    animation: none;
+  }
+}
+
+.hero__avail {
+  grid-column: 7 / -1;
+  grid-row: 5;
+  justify-self: end;
+  margin-top: var(--s-8);
+  text-align: right;
+  max-width: 32ch;
 }
 
 /* 02 a 05 Seções --------------------------------------------- */
@@ -144,15 +266,40 @@
     flex-wrap: wrap;
   }
 
+  .hero__grid {
+    grid-template-rows: auto 1fr auto auto auto auto;
+  }
+
+  .hero__corner--tl {
+    grid-column: 1 / span 6;
+  }
+
+  .hero__corner--tr {
+    grid-column: 7 / -1;
+  }
+
   .hero__name {
     grid-column: 3 / -1;
   }
 
   .hero__intro {
     grid-column: 1 / -1;
-    grid-row: 4;
+    grid-row: 5;
     margin-top: var(--s-4);
     text-indent: 0;
+  }
+
+  .hero__scroll {
+    grid-column: 1 / span 5;
+    grid-row: 6;
+    margin-top: var(--s-6);
+  }
+
+  .hero__avail {
+    grid-column: 6 / -1;
+    grid-row: 6;
+    margin-top: var(--s-6);
+    align-self: center;
   }
 
   .section__title {

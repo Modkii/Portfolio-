@@ -35,14 +35,21 @@ function nav(c: SiteContent['nav']): string {
 </header>`;
 }
 
-function hero(c: SiteContent['hero']): string {
+function hero(c: SiteContent['hero'], scrollTarget: string): string {
   return `
 <section class="hero" id="inicio" aria-labelledby="hero-title">
   <div class="wrap grid hero__grid">
+    <p class="hero__corner hero__corner--tl micro">${esc(c.corners.location)}</p>
+    <p class="hero__corner hero__corner--tr micro">${esc(c.corners.year)}</p>
     <h1 class="hero__role display" id="hero-title">${lines(c.role)}</h1>
     <span class="hero__num label">${esc(c.number)}</span>
     <p class="hero__name label">${esc(c.name)}</p>
     <p class="hero__intro">${esc(c.intro)}</p>
+    <a class="hero__scroll micro" href="${esc(scrollTarget)}">
+      <span class="hero__scroll-line" aria-hidden="true"></span>
+      <span>${esc(c.scrollHint)}</span>
+    </a>
+    <p class="hero__avail micro">${esc(c.corners.availability)}</p>
   </div>
 </section>`;
 }
@@ -77,7 +84,7 @@ export function renderPage(c: SiteContent): string {
   return [
     nav(c.nav),
     '<main>',
-    hero(c.hero),
+    hero(c.hero, c.nav.links[0]?.href ?? '#sobre'),
     section(c.about, 'sobre'),
     section(c.projects, 'projetos'),
     section(c.photography, 'fotografia', { theme: 'light' }),

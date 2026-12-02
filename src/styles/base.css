@@ -10,6 +10,7 @@
 html {
   background: var(--black);
   color-scheme: dark;
+  scroll-padding-top: var(--nav-h);
   -webkit-text-size-adjust: 100%;
 }
 

@@ -171,13 +171,39 @@ precision highp float;
 in vec4 a_state;
 uniform vec2 u_resolution; // px CSS
 uniform float u_pointSize; // px de dispositivo
+uniform int u_quietCount;
+uniform vec4 u_quiet[8];   // x, y, largura, altura (px CSS): zonas com menos pontos
+uniform vec2 u_quietKeep;  // fração mantida no miolo, largura da borda suave
+
 void main() {
   if (a_state.z < 0.5) {
     gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
     gl_PointSize = 0.0;
     return;
   }
-  vec2 c = a_state.xy / u_resolution * 2.0 - 1.0;
+  vec2 p = a_state.xy;
+
+  // Zonas quietas: atrás de texto pequeno, só parte dos pontos aparece.
+  // A escolha usa a semente da partícula, então não pisca.
+  float keep = 1.0;
+  for (int i = 0; i < 8; i++) {
+    if (i >= u_quietCount) break;
+    vec4 q = u_quiet[i];
+    float dx = min(p.x - q.x, q.x + q.z - p.x);
+    float dy = min(p.y - q.y, q.y + q.w - p.y);
+    float inside = min(dx, dy);
+    if (inside > 0.0) {
+      float t = smoothstep(0.0, u_quietKeep.y, inside);
+      keep = min(keep, mix(1.0, u_quietKeep.x, t));
+    }
+  }
+  if (a_state.w > keep) {
+    gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
+    gl_PointSize = 0.0;
+    return;
+  }
+
+  vec2 c = p / u_resolution * 2.0 - 1.0;
   gl_Position = vec4(c.x, -c.y, 0.0, 1.0);
   gl_PointSize = u_pointSize;
 }
