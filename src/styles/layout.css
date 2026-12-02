@@ -143,6 +143,25 @@ body {
   paint-order: stroke fill;
 }
 
+/* Sem paint-order o traço cobriria as letras: cai para um contorno
+   por deslocamentos duros, sem desfoque. */
+@supports not (paint-order: stroke fill) {
+  .hero__role,
+  .hero__intro,
+  .hero__corner,
+  .hero__num,
+  .hero__name,
+  .hero__scroll,
+  .hero__avail {
+    -webkit-text-stroke: 0;
+    text-shadow:
+      1px 0 var(--bg),
+      -1px 0 var(--bg),
+      0 1px var(--bg),
+      0 -1px var(--bg);
+  }
+}
+
 /* Linha de baixo: indicador de scroll e disponibilidade */
 .hero__scroll {
   grid-column: 1 / span 4;

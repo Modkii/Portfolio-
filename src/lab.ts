@@ -27,7 +27,7 @@ if (!InkEngine.isSupported()) {
   // Acesso pelo console do navegador, só na página de teste.
   (window as unknown as { ink?: InkEngine }).ink = engine;
 
-  const panel = mountPanel(engine, { title: 'Lab: tinta em pontos', onMode: setTheme });
+  mountPanel(engine, { title: 'Lab: tinta em pontos', onMode: setTheme });
 
   // Ponteiro: sopro ao passar, gota ao clicar ----------------------------
   const inPanel = (e: Event): boolean => e.target instanceof Element && e.target.closest('.ink-panel') !== null;
@@ -41,7 +41,6 @@ if (!InkEngine.isSupported()) {
   });
   document.documentElement.addEventListener('pointerleave', () => engine.pointerLeave());
   window.addEventListener('blur', () => engine.pointerLeave());
-  void panel;
 
   // Estado inicial: duas gotas já marmorizadas -----------------------------
   engine.sequence(innerWidth * 0.36, innerHeight * 0.52, 1);

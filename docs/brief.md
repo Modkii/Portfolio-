@@ -9,7 +9,7 @@ nova deve conseguir continuar o trabalho só com este documento e o código.
 | Fase | Entrega | Status |
 | --- | --- | --- |
 | 1 | Fundação: projeto, tokens, grid, content.ts, seções 00 a 05 no lugar | Aprovada em 01/12/2026, com um ajuste: títulos em JetBrains Mono |
-| 2 | Motor de tinta em pontos (/lab) | Aprovada em 02/12/2026 com a gota contínua; valores padrão: densidade 18, ponto 1,5 px, faixas 140 px, 3 anéis, velocidade 1, sopro 1. O painel fica até a fase 7 |
+| 2 | Motor de tinta em pontos (/lab) | Aprovada em 02/12/2026 com a gota contínua. Valores padrão depois da revisão: densidade 26, ponto 1,5 px, faixas 140 px, 1 anel (pedido: "só um anel que gere mais dots"), velocidade 1, sopro 1. O painel fica até a fase 7 |
 | 3 | Hero e navegação | Concluída, aguardando aprovação |
 | 4 | Sobre e Projetos | Pendente |
 | 5 | Fotografia | Pendente |
@@ -157,6 +157,21 @@ Página de teste em `lab.html` + `src/lab.ts` (sai na fase 7).
   (sem botões de modo, porque o tema do hero é o da seção).
 - **Ainda não:** scroll suave e GSAP (fase 6); a nav não muda de tema ao
   passar pela seção clara (fase 5).
+
+## Revisão antes da fase 4 (02/12/2026)
+
+Pedidos: revisar o que existe e deixar a gota com um anel só, mais denso.
+
+- Gota padrão: `rings` 1 e `density` 26 (antes 3 e 18). Com um par, o centro
+  abre limpo até 0,57 do raio total e a faixa de tinta ocupa o resto; a gota
+  de abertura do hero usa escala 1,4.
+- O halo passou a usar os pares da própria gota, não o slider do momento.
+- Fallback de legibilidade sem `paint-order`: contorno por `text-shadow` de
+  deslocamentos duros (sem desfoque).
+- Limpezas: listener morto no painel, variável sem uso no /lab, condição
+  impossível no clique do hero.
+- Conferido de novo: `tsc`, `vite build`, console limpo, screenshots do hero
+  e do /lab com a gota de um anel.
 
 ## Verificação da fase 3 (02/12/2026)
 

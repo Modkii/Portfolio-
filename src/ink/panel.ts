@@ -124,7 +124,7 @@ export function mountPanel(engine: InkEngine, opts: PanelOptions = {}): HTMLElem
     ]),
   );
   const fmt = new Intl.NumberFormat('pt-BR');
-  const timer = setInterval(() => {
+  setInterval(() => {
     if (panel.classList.contains('is-hidden')) return;
     const s = engine.stats;
     fps.textContent = String(s.fps);
@@ -146,6 +146,5 @@ export function mountPanel(engine: InkEngine, opts: PanelOptions = {}): HTMLElem
   });
 
   document.body.append(panel);
-  panel.addEventListener('ink:dispose', () => clearInterval(timer));
   return panel;
 }

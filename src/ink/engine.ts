@@ -54,10 +54,10 @@ export interface InkStats {
 }
 
 export const DEFAULT_PARAMS: InkParams = {
-  density: 18,
+  density: 26,
   dotSize: 1.5,
   bandWidth: 140,
-  rings: 3,
+  rings: 1,
   speed: 1,
   breath: 1,
 };
@@ -93,6 +93,8 @@ interface Drop {
   r2Prev: number;
   remainder: number;
   done: boolean;
+  /** Pares tinta/água desta gota (1 para gota simples) */
+  pairs: number;
   /**
    * Fração acumulada da massa de tinta por raio final x em [0, 1], amostrada
    * em CDF_SAMPLES + 1 pontos. null usa o perfil parabólico de um anel só.
@@ -408,6 +410,7 @@ export class InkEngine {
       r2Prev: 0,
       remainder: 0,
       done: false,
+      pairs,
       cdf: ringCdf(pairs),
     });
   }
@@ -427,6 +430,7 @@ export class InkEngine {
       r2Prev: 0,
       remainder: 0,
       done: false,
+      pairs: 1,
       cdf: null,
     });
   }
@@ -613,7 +617,8 @@ export class InkEngine {
           }
           if (drop.r2Prev === 0) {
             const rOut = Math.sqrt(dr2);
-            const halo = Math.round((drop.K * HALO_FRACTION) / (drop.cdf ? Math.max(1, this.params.rings) : 1));
+            // O halo é proporcional à faixa de fora, não à gota inteira.
+            const halo = Math.round((drop.K * HALO_FRACTION) / drop.pairs);
             if (halo > 0) this.queueRange(halo, drop.cx, drop.cy, rOut, Math.sqrt(dr2 + 0.32 * R2), 3);
           }
         }

@@ -26,8 +26,8 @@ export function initHeroInk(hero: HTMLElement): InkEngine | null {
     engine.pointer(x, y);
   });
   hero.addEventListener('pointerdown', (e) => {
-    // Só no fundo do hero: links e textos continuam clicáveis.
-    if (e.target !== hero && e.target !== canvas && !(e.target instanceof Element && e.target.classList.contains('hero__grid'))) return;
+    // Só no fundo do hero (o grid não recebe ponteiro): links e textos continuam clicáveis.
+    if (e.target !== hero && e.target !== canvas) return;
     const [x, y] = local(e);
     engine.pointer(x, y);
     engine.sequence(x, y, 0.7 + Math.random() * 0.6);
@@ -57,7 +57,7 @@ export function initHeroInk(hero: HTMLElement): InkEngine | null {
   engine.start();
   window.setTimeout(() => {
     const r = canvas.getBoundingClientRect();
-    engine.sequence(r.width * 0.66, r.height * 0.42, 1.1);
+    engine.sequence(r.width * 0.66, r.height * 0.42, 1.4);
   }, 400);
 
   return engine;
