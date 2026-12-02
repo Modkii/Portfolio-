@@ -1,6 +1,7 @@
 /**
- * Cada foto surge como pontos, amostrando a luminância da imagem, e se
- * resolve na foto real ao entrar na tela. Ao rolar de volta para cima, junto
+ * Cada imagem num .reveal-frame (fotos da seção 04 e imagens dos projetos)
+ * surge como pontos, amostrando a luminância da imagem, e se
+ * resolve na imagem real ao entrar na tela. Ao rolar de volta para cima, junto
  * com o claro da seção que recua, ela faz o caminho inverso quando sai pela
  * borda de baixo: a foto vira pontos e os pontos se apagam. Descendo, a foto
  * que sai por cima fica como está. Funciona com qualquer imagem e proporção:
@@ -92,7 +93,7 @@ async function prepareDots(frame: HTMLElement): Promise<{ dots: Dot[]; canvas: H
   const dots = buildDots(img && img.naturalWidth > 0 ? luminanceOf(img, cols, rows) : null, cols, rows);
 
   const canvas = document.createElement('canvas');
-  canvas.className = 'photo__dots';
+  canvas.className = 'reveal-dots';
   canvas.setAttribute('aria-hidden', 'true');
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(rect.width * dpr);
@@ -107,7 +108,7 @@ async function prepareDots(frame: HTMLElement): Promise<{ dots: Dot[]; canvas: H
 const DOT = 1.5;
 
 function clearDots(frame: HTMLElement): void {
-  for (const c of frame.querySelectorAll('.photo__dots')) c.remove();
+  for (const c of frame.querySelectorAll('.reveal-dots')) c.remove();
 }
 
 /** Anima de 0 a 1 em `ms`, chamando `draw(t)`; para se o token mudar. */
@@ -203,7 +204,7 @@ async function hide(frame: HTMLElement, state: State): Promise<void> {
 
 export function initPhotoReveals(): void {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const frames = document.querySelectorAll<HTMLElement>('.photo__frame');
+  const frames = document.querySelectorAll<HTMLElement>('.reveal-frame');
   if (frames.length === 0) return;
 
   if (reduced) {

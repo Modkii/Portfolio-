@@ -173,7 +173,9 @@ function project(p: Project, index: number): string {
             ${links}
           </p>
         </div>
-        <figure class="project__media" data-island>${image(p.image, 'project__image')}</figure>
+        <figure class="project__media" data-island>
+          <div class="reveal-frame" style="aspect-ratio: ${aspect(p.image.ratio)}">${image(p.image, 'project__image')}</div>
+        </figure>
       </li>`;
 }
 
@@ -189,7 +191,7 @@ function photography(c: SiteContent['photography']): string {
     .map(
       (p, i) => `
       <figure class="photo photo--${i + 1}" data-lit>
-        <div class="photo__frame" style="aspect-ratio: ${aspect(p.image.ratio)}">${image(p.image, 'photo__img')}</div>
+        <div class="photo__frame reveal-frame" style="aspect-ratio: ${aspect(p.image.ratio)}">${image(p.image, 'photo__img')}</div>
       </figure>`,
     )
     .join('');

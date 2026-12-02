@@ -179,6 +179,52 @@
 
 /* 04 Fotografia ------------------------------------------------- */
 
+/* Quadro de imagem que surge e some em pontos (fotos da seção 04 e imagens
+   dos projetos). O JS em src/photo-reveal.ts liga a classe is-resolved. */
+.reveal-frame {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.reveal-frame > img,
+.reveal-frame > .placeholder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--photo-fade, 0.9s) ease;
+}
+
+.reveal-frame.is-resolved > img,
+.reveal-frame.is-resolved > .placeholder {
+  opacity: 1;
+}
+
+.reveal-dots {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: opacity var(--photo-fade, 0.9s) ease;
+}
+
+.reveal-frame.is-resolved .reveal-dots {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-frame > img,
+  .reveal-frame > .placeholder,
+  .reveal-dots {
+    transition: none;
+  }
+}
+
 /* Antes do claro alcançar um bloco, ele usa a paleta escura; quando o
    espalhamento passa por ele (classe is-lit), vira a paleta clara. */
 .section[data-theme='light'] [data-lit]:not(.is-lit) {
@@ -211,42 +257,6 @@
 .photo--5 { grid-column: 1 / span 5; }
 .photo--6 { grid-column: 8 / span 4; align-self: end; }
 
-.photo__frame {
-  position: relative;
-  width: 100%;
-  overflow: hidden;
-}
-
-.photo__frame > img,
-.photo__frame > .placeholder {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  aspect-ratio: auto;
-  object-fit: cover;
-  opacity: 0;
-  transition: opacity var(--photo-fade, 0.9s) ease;
-}
-
-.photo__frame.is-resolved > img,
-.photo__frame.is-resolved > .placeholder {
-  opacity: 1;
-}
-
-.photo__dots {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  transition: opacity var(--photo-fade, 0.9s) ease;
-}
-
-.photo__frame.is-resolved .photo__dots {
-  opacity: 0;
-}
-
 .photos__more {
   margin-top: var(--s-6);
   text-align: right;
@@ -256,14 +266,6 @@
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.3em;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .photo__frame > img,
-  .photo__frame > .placeholder,
-  .photo__dots {
-    transition: none;
-  }
 }
 
 /* 05 Contato / rodapé ------------------------------------------- */

@@ -173,7 +173,7 @@ export const content: SiteContent = {
         stack: ['Python', 'Java', 'Spring Boot', 'Spring Security · JWT', 'Oracle', 'React Native (Expo)', 'JUnit'],
         context: 'Global Solution FIAP',
         links: [{ label: 'Repositório', href: 'https://github.com/Modkii/flood-alert', external: true }],
-        image: { src: null, alt: '[IMAGEM DO ALERTA ENCHENTE: TELA DO APP COM OS ALERTAS POR BAIRRO]', ratio: '16:10', recommended: '1600 x 1000 px' },
+        image: { src: '/img/projeto-alerta-enchente.webp', alt: 'Logo do Alerta Enchente: gota de água caindo sobre um respingo, em azul', ratio: '16:10', recommended: '1600 x 1000 px' },
       },
       {
         title: 'PortãoZero',
@@ -182,7 +182,7 @@ export const content: SiteContent = {
         stack: ['React Native (Expo)', 'Java', 'Spring Boot', 'JPA · H2', 'HMAC', 'JUnit'],
         context: 'Challenge FIAP · ClickBus',
         links: [{ label: 'Repositório', href: 'https://github.com/Modkii/Port-o-Zero', external: true }],
-        image: { src: null, alt: '[IMAGEM DO PORTÃOZERO: BILHETE COM QR E PAINEL DO TERMINAL]', ratio: '16:10', recommended: '1600 x 1000 px' },
+        image: { src: '/img/projeto-portaozero.webp', alt: 'Logo do PortãoZero: frente de um ônibus em traços roxos luminosos, com linhas de velocidade', ratio: '16:10', recommended: '1600 x 1000 px' },
       },
       {
         title: 'LUPA',
@@ -191,7 +191,7 @@ export const content: SiteContent = {
         stack: ['App mobile', 'Mapa interativo', '[TECNOLOGIAS]'],
         context: 'Comunidades',
         links: [{ label: 'Repositório', href: 'https://github.com/Modkii/LUPA', external: true }],
-        image: { src: null, alt: '[IMAGEM DO LUPA: MAPA COM OS PROBLEMAS MARCADOS]', ratio: '16:10', recommended: '1600 x 1000 px' },
+        image: { src: '/img/projeto-lupa.webp', alt: 'Logo do LUPA: lupa com um rosto sorridente, branca sobre verde', ratio: '16:10', recommended: '1600 x 1000 px' },
       },
       {
         title: 'SampleView',
@@ -200,7 +200,7 @@ export const content: SiteContent = {
         stack: ['Python', 'YOLO', 'Visão computacional', 'Processamento de imagem'],
         context: 'Imagens médicas',
         links: [],
-        image: { src: null, alt: '[IMAGEM DO SAMPLEVIEW: AMOSTRA COM A MÁSCARA DE SEGMENTAÇÃO]', ratio: '16:10', recommended: '1600 x 1000 px' },
+        image: { src: '/img/projeto-sampleview.webp', alt: 'Logo do SampleView: cápsula formando um coração, em tons de vermelho e rosa', ratio: '16:10', recommended: '1600 x 1000 px' },
       },
     ],
   },

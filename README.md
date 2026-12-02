@@ -39,7 +39,8 @@ Seções, na ordem do arquivo: `meta` (título da aba e descrição), `nav`,
 Qualquer proporção funciona: `ratio` ("3:2", "2:3", "1:1"...) define a caixa e
 a imagem é recortada como `object-fit: cover`. Com `src: null` a página mostra
 um bloco cinza com a proporção e a dimensão recomendada. As fotos da seção
-04 ficam nas cores originais, surgem como pontos ao entrar na tela e, ao rolar para cima, somem do mesmo jeito ao sair.
+04 e as imagens dos projetos ficam nas cores originais, surgem como pontos ao
+entrar na tela e, ao rolar para cima, somem do mesmo jeito.
 
 ## Ajustar a tinta
 
