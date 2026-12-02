@@ -129,6 +129,8 @@ footer {
 
 .hero__corner--tl {
   grid-column: 1 / span 4;
+  max-width: none;
+  white-space: nowrap;
 }
 
 .hero__corner--tr {

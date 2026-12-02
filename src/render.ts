@@ -220,10 +220,16 @@ function contact(c: SiteContent['contact']): string {
   return `
     <div class="grid contact">
       <p class="contact__headline display" data-reveal>${lines(c.headline)}</p>
-      <p class="contact__email-wrap" data-island>
-        <span class="contact__email-label label">${esc(c.emailLabel)}</span>
-        <a class="contact__email" href="mailto:${esc(c.email)}">${esc(c.email)}</a>
-      </p>
+      <div class="contact__channels">
+        <p class="contact__email-wrap" data-island>
+          <span class="contact__email-label label">${esc(c.emailLabel)}</span>
+          <a class="contact__email" href="mailto:${esc(c.email)}">${esc(c.email)}</a>
+        </p>
+        <p class="contact__email-wrap" data-island>
+          <span class="contact__email-label label">${esc(c.phoneLabel)}</span>
+          <a class="contact__email" href="tel:${esc(c.phone.replace(/[^+\d]/g, ''))}">${esc(c.phone)}</a>
+        </p>
+      </div>
       <nav class="contact__columns" aria-label="${esc(c.linksLabel)}" data-island>${columns}
       </nav>
     </div>

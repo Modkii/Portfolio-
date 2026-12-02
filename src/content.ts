@@ -86,9 +86,12 @@ export interface SiteContent {
   contact: SectionHead & {
     headline: string;
     emailLabel: string;
+    phoneLabel: string;
     linksLabel: string;
     topLabel: string;
     email: string;
+    /** Como aparece na página; o link tel: usa só os dígitos e o + */
+    phone: string;
     columns: { title: string; links: Link[] }[];
     footer: { copyright: string; note: string };
   };
@@ -225,9 +228,11 @@ export const content: SiteContent = {
     lead: 'Para projetos, oportunidades ou uma conversa sobre código e fotografia.',
     headline: 'Vamos construir\nalguma coisa?',
     emailLabel: 'E-mail',
+    phoneLabel: 'Telefone',
     linksLabel: 'Links',
     topLabel: 'Voltar ao topo',
     email: 'gabrielmsimoes@icloud.com',
+    phone: '+55 13 99600-2005',
     columns: [
       { title: 'Código', links: [{ label: 'GitHub', href: 'https://github.com/Modkii', external: true }] },
       {

@@ -285,11 +285,23 @@
   paint-order: stroke fill;
 }
 
+.contact__channels {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  column-gap: var(--gap);
+  row-gap: var(--s-4);
+}
+
 .contact__email-wrap {
-  grid-column: 1 / span 8;
+  grid-column: 1 / span 5;
   display: grid;
   gap: var(--s-1);
   justify-items: start;
+}
+
+.contact__email-wrap + .contact__email-wrap {
+  grid-column: 7 / span 5;
 }
 
 .contact__email-label {
@@ -345,6 +357,11 @@
 /* Responsivo ------------------------------------------------------ */
 @media (max-width: 63.9375em) {
   .contact__headline {
+    grid-column: 1 / -1;
+  }
+
+  .contact__email-wrap,
+  .contact__email-wrap + .contact__email-wrap {
     grid-column: 1 / -1;
   }
 
@@ -412,10 +429,6 @@
   .photo--4 {
     grid-column: 7 / -1;
     margin-top: var(--s-8);
-  }
-
-  .contact__email-wrap {
-    grid-column: 1 / -1;
   }
 
   .footer-line {
