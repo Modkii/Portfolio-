@@ -158,6 +158,27 @@ Página de teste em `lab.html` + `src/lab.ts` (sai na fase 7).
 - **Ainda não:** scroll suave e GSAP (fase 6); a nav não muda de tema ao
   passar pela seção clara (fase 5).
 
+## Forma da tinta ao longo do tempo (revisão da fase 5, 02/12/2026)
+
+O cliente notou que, depois de um tempo aberta, a tinta virava fios e pontos
+espalhados. Causa: o fluxo de curl noise agia para sempre e, mesmo sendo
+sem divergência, o cisalhamento acumulado sem limite estica qualquer faixa
+até virar fio (mistura caótica). No suminagashi real a água fica parada
+entre um gesto e outro: os anéis só se deformam quando alguém sopra ou passa
+o estilete, e o padrão é capturado no papel como está. O motor passou a
+fazer o mesmo:
+
+- **Fluxo que assenta:** a amplitude do curl noise é multiplicada por
+  exp(−(t − último gesto) / 6 s). Gota, faixa e sopro forte (força > 120)
+  contam como gesto. Alguns segundos depois a água para e a forma fica.
+  A escala pequena do ruído caiu de 4 para 2,5 px/s, porque é ela que
+  mais fragmenta as faixas.
+- **Balanço limitado no render:** cada ponto é desenhado em
+  repouso + 18 px × ruído suave (escala 1/700 px, lento). Dá vida sem
+  acumular deformação; o slider de velocidade em 0 zera o balanço também.
+- O sopro do cursor continua deformando de verdade (é um gesto), então
+  "pentear" muito a tinta ainda a desfaz, como na água.
+
 ## Decisões tomadas na fase 5 (Fotografia)
 
 - **Transição escuro -> claro como tinta se espalhando:** a faixa clara

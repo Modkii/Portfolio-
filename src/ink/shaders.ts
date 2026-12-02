@@ -229,6 +229,8 @@ uniform vec4 u_quiet[48];  // x, y, largura, altura: retângulos de texto
 uniform vec2 u_quietKeep;  // opacidade dentro, largura da borda suave
 uniform int u_lightCount;
 uniform vec4 u_light[4];   // faixas claras do documento: ponto vira cinza claro
+uniform float u_noiseTime;
+uniform vec2 u_sway;       // amplitude (px) e escala (1/px) do balanço da água
 out float v_light;
 out float v_alpha;
 
@@ -252,6 +254,13 @@ void main() {
     return;
   }
   vec2 p = a_state.xy;
+
+  // Balanço da água: deslocamento suave e limitado em torno da posição de
+  // repouso. Dá vida sem acumular deformação, então a forma não se desfaz.
+  if (u_sway.x > 0.0) {
+    vec2 q = p * u_sway.y;
+    p += u_sway.x * vec2(snoise(vec3(q, u_noiseTime * 0.6)), snoise(vec3(q + 41.0, u_noiseTime * 0.6 + 3.0)));
+  }
 
   // Atrás de texto a tinta continua inteira, só mais transparente.
   float alpha = 1.0;

@@ -90,6 +90,16 @@ const MAX_DT = 0.05;
 /** Subdivisões do disco novo de cada frame, para o perfil dos anéis ficar liso */
 const SPAWN_SUBSTEPS = 4;
 const CDF_SAMPLES = 1024;
+/**
+ * Como no suminagashi real, a água só se move quando alguém mexe nela: o
+ * fluxo que marmoriza decai com esta constante (s) depois de cada gota ou
+ * sopro, e o padrão para. Sem isso o cisalhamento acumula sem limite e
+ * toda faixa vira fio.
+ */
+const SETTLE_TAU = 6;
+/** Balanço residual da água no render: amplitude (px) e escala (1/px) */
+const SWAY_AMP = 18;
+const SWAY_SCALE = 1 / 700;
 
 type Rgb = [number, number, number];
 const rgb = (hex: number): Rgb => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
@@ -266,6 +276,8 @@ export class InkEngine {
   private noiseTime = 0;
   private seed = 1;
   private autoNext = 4;
+  /** Instante do último gesto (gota, faixa ou sopro forte) */
+  private lastDisturb = 0;
 
   private readonly dropData = new Float32Array(MAX_DROPS * 4);
   private readonly rangeA = new Float32Array(MAX_RANGES * 4);
@@ -345,7 +357,7 @@ export class InkEngine {
     for (const name of [
       'u_resolution', 'u_offset', 'u_pointSize', 'u_color', 'u_colorLight', 'u_round',
       'u_islandCount', 'u_islands', 'u_islandKeep', 'u_quietCount', 'u_quiet', 'u_quietKeep',
-      'u_lightCount', 'u_light', 'u_spread', 'u_spreadSeed',
+      'u_lightCount', 'u_light', 'u_spread', 'u_spreadSeed', 'u_noiseTime', 'u_sway',
     ]) {
       this.ur[name] = gl.getUniformLocation(this.renderProg, name);
     }
@@ -503,6 +515,7 @@ export class InkEngine {
     const dens = this.params.density / 100;
     // Média do perfil 1 − (2t − 1)^6 sobre a faixa é 6/7: K dá o pico igual à densidade.
     const K = Math.round(pairs * Math.PI * R * R * dens * (6 / 7));
+    this.lastDisturb = Math.max(this.lastDisturb, this.time + delay);
     this.drops.push({
       cx: x,
       cy: y,
@@ -523,6 +536,7 @@ export class InkEngine {
   drop(x: number, y: number, R: number, ink: boolean, delay = 0): void {
     const dens = this.params.density / 100;
     const K = ink ? Math.round(Math.PI * R * R * dens * (2 / 3)) : 0;
+    this.lastDisturb = Math.max(this.lastDisturb, this.time + delay);
     this.drops.push({
       cx: x,
       cy: y,
@@ -547,6 +561,7 @@ export class InkEngine {
   band(x: number, y: number, hw: number, hh: number, delay = 0, dur = 1.2): void {
     const dens = this.params.density / 100;
     const K = Math.round(Math.PI * hw * hh * dens * 0.55);
+    this.lastDisturb = Math.max(this.lastDisturb, this.time + delay);
     this.bands.push({ cx: x, cy: y, hw, hh, K, t0: this.time + delay, dur, spawned: 0, done: false });
   }
 
@@ -807,6 +822,8 @@ export class InkEngine {
     const target = p.active ? Math.min(sp * 0.8, 700) * this.params.breath : 0;
     const tau = target > p.force ? 0.05 : 0.35;
     p.force += (target - p.force) * (1 - Math.exp(-dt / tau));
+    // Um sopro forte acorda a água por alguns segundos.
+    if (p.force > 120) this.lastDisturb = this.time;
     const decay = Math.exp(-dt / 0.15);
     p.vx *= decay;
     p.vy *= decay;
@@ -834,11 +851,15 @@ export class InkEngine {
 
     const sp = this.params.speed;
     const p = this.pointerState;
+    // O fluxo que marmoriza só existe logo depois de um gesto; depois a
+    // água para e a forma fica.
+    const level = Math.exp(-Math.max(0, this.time - this.lastDisturb) / SETTLE_TAU);
+    const flow = sp * level;
 
     gl.useProgram(this.updateProg);
     gl.uniform1f(uu.u_dt, dt);
     gl.uniform1f(uu.u_noiseTime, this.noiseTime);
-    gl.uniform4f(uu.u_flow, 18 * sp, 1 / 760, 4 * sp, 1 / 240);
+    gl.uniform4f(uu.u_flow, 18 * flow, 1 / 760, 2.5 * flow, 1 / 240);
     gl.uniform4f(uu.u_cursor, p.x, p.y, p.dirX * p.force, p.dirY * p.force);
     gl.uniform1f(uu.u_cursorSigma, 70);
     gl.uniform1i(uu.u_dropCount, dropCount);
@@ -903,6 +924,8 @@ export class InkEngine {
     gl.uniform4fv(ur.u_light, this.lightData);
     gl.uniform4f(ur.u_spread, sp.cx, sp.cy, sp.r, sp.amp);
     gl.uniform1f(ur.u_spreadSeed, sp.seed);
+    gl.uniform1f(ur.u_noiseTime, this.noiseTime);
+    gl.uniform2f(ur.u_sway, SWAY_AMP * Math.min(1, this.params.speed), SWAY_SCALE);
     gl.uniform1f(ur.u_round, size > 2.5 ? 1 : 0);
     gl.uniform1i(ur.u_islandCount, this.islandCount);
     gl.uniform4fv(ur.u_islands, this.islandData);
