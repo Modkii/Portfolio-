@@ -172,7 +172,10 @@ export const content: SiteContent = {
           'Monitoramento de enchentes por bairro: sensores IoT simulados em Python enviam o nível do rio e a intensidade da chuva a uma API REST em Java e Spring Boot, que dispara alertas em três níveis para um app React Native em tempo real. Segurança com Spring Security, JWT e BCrypt.',
         stack: ['Python', 'Java', 'Spring Boot', 'Spring Security · JWT', 'Oracle', 'React Native (Expo)', 'JUnit'],
         context: 'Global Solution FIAP',
-        links: [{ label: 'Repositório', href: 'https://github.com/Modkii/flood-alert', external: true }],
+        links: [
+          { label: 'Repositório', href: 'https://github.com/Modkii/flood-alert', external: true },
+          { label: 'Vídeo', href: 'https://www.youtube.com/watch?v=ridrLSp0c24', external: true },
+        ],
         image: { src: '/img/projeto-alerta-enchente.webp', alt: 'Logo do Alerta Enchente: gota de água caindo sobre um respingo, em azul', ratio: '16:10', recommended: '1600 x 1000 px' },
       },
       {
@@ -181,7 +184,10 @@ export const content: SiteContent = {
           'Embarque sem fila: liga a compra da passagem ao terminal rodoviário, com check-in que recomenda o portão mais rápido, bilhete com QR assinado (HMAC) que funciona offline, avisos de plataforma em tempo real, modo fiscal com leitura pela câmera e painel web do terminal.',
         stack: ['React Native (Expo)', 'Java', 'Spring Boot', 'JPA · H2', 'HMAC', 'JUnit'],
         context: 'Challenge FIAP · ClickBus',
-        links: [{ label: 'Repositório', href: 'https://github.com/Modkii/Port-o-Zero', external: true }],
+        links: [
+          { label: 'Repositório', href: 'https://github.com/Modkii/Port-o-Zero', external: true },
+          { label: 'Vídeo', href: 'https://www.youtube.com/watch?v=sXf-az4qBtc', external: true },
+        ],
         image: { src: '/img/projeto-portaozero.webp', alt: 'Logo do PortãoZero: frente de um ônibus em traços roxos luminosos, com linhas de velocidade', ratio: '16:10', recommended: '1600 x 1000 px' },
       },
       {
@@ -191,7 +197,7 @@ export const content: SiteContent = {
         stack: ['App mobile', 'Mapa interativo', '[TECNOLOGIAS]'],
         context: 'Comunidades',
         links: [{ label: 'Repositório', href: 'https://github.com/Modkii/LUPA', external: true }],
-        image: { src: '/img/projeto-lupa.webp', alt: 'Logo do LUPA: lupa com um rosto sorridente, branca sobre verde', ratio: '16:10', recommended: '1600 x 1000 px' },
+        image: { src: '/img/projeto-lupa.webp', alt: 'Logo do LUPA: lupa com um rosto sorridente, branca sobre verde-escuro com ondas de luz', ratio: '16:10', recommended: '1600 x 1000 px' },
       },
       {
         title: 'SampleView',
