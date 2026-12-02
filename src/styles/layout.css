@@ -25,6 +25,15 @@
   border-bottom: var(--line-w) solid var(--line);
 }
 
+/* Sobre a seção clara a nav inverte junto */
+.nav.nav--light {
+  --bg: var(--paper);
+  --fg: var(--black);
+  --fg-2: var(--gray-40);
+  --fg-3: var(--gray-60);
+  --line: var(--line-on-light);
+}
+
 body {
   padding-top: var(--nav-h);
 }

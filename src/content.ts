@@ -84,6 +84,7 @@ export interface SiteContent {
   contact: SectionHead & {
     headline: string;
     emailLabel: string;
+    linksLabel: string;
     email: string;
     columns: { title: string; links: Link[] }[];
     footer: { copyright: string; note: string };
@@ -219,6 +220,7 @@ export const content: SiteContent = {
     lead: '[UMA LINHA SOBRE O QUE VOCÊ ESTÁ ABERTO A RECEBER, ATÉ 15 PALAVRAS]',
     headline: '[FRASE GRANDE DE CONVITE, ATÉ 8 PALAVRAS]',
     emailLabel: 'E-mail',
+    linksLabel: 'Links',
     email: '[SEU@EMAIL.COM]',
     columns: [
       { title: 'Código', links: [{ label: 'GitHub', href: '[LINK DO GITHUB]', external: true }] },

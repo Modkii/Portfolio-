@@ -231,6 +231,8 @@ uniform int u_lightCount;
 uniform vec4 u_light[4];   // faixas claras do documento: ponto vira cinza claro
 uniform float u_noiseTime;
 uniform vec2 u_sway;       // amplitude (px) e escala (1/px) do balanço da água
+uniform float u_lag;       // atraso vertical (px) da tinta em relação ao scroll
+uniform vec3 u_dissolve;   // y inicial, profundidade, força (px): tinta se desfazendo
 out float v_light;
 out float v_alpha;
 
@@ -254,6 +256,19 @@ void main() {
     return;
   }
   vec2 p = a_state.xy;
+
+  // A tinta acompanha o scroll com um pequeno atraso, como água arrastada.
+  p.y += u_lag;
+
+  // No rodapé a tinta se desfaz em pontos soltos: cada ponto se afasta numa
+  // direção própria (pela semente), tanto mais quanto mais fundo e quanto
+  // mais o scroll avançou. Só no render: rolar de volta recompõe a forma.
+  if (u_dissolve.z > 0.0 && p.y > u_dissolve.x) {
+    float t = clamp((p.y - u_dissolve.x) / u_dissolve.y, 0.0, 1.0);
+    float ang = a_state.w * 43.9823;
+    float mag = fract(a_state.w * 13.37);
+    p += vec2(cos(ang), sin(ang)) * (mag * mag) * t * u_dissolve.z;
+  }
 
   // Balanço da água: deslocamento suave e limitado em torno da posição de
   // repouso. Dá vida sem acumular deformação, então a forma não se desfaz.

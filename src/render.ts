@@ -190,6 +190,36 @@ function photography(c: SiteContent['photography']): string {
     </p>`;
 }
 
+/* 05 Contato / rodapé --------------------------------------------------- */
+function contact(c: SiteContent['contact']): string {
+  const columns = c.columns
+    .map(
+      (col) => `
+        <div class="contact__col">
+          <h3 class="label contact__col-title">${esc(col.title)}</h3>
+          <ul>${col.links
+            .map((l) => `<li><a class="label" href="${esc(l.href)}"${externalAttrs(l.external)}>${esc(l.label)}</a></li>`)
+            .join('')}</ul>
+        </div>`,
+    )
+    .join('');
+
+  return `
+    <div class="grid contact">
+      <p class="contact__headline display" data-reveal>${lines(c.headline)}</p>
+      <p class="contact__email-wrap" data-island>
+        <span class="contact__email-label label">${esc(c.emailLabel)}</span>
+        <a class="contact__email" href="mailto:${esc(c.email)}">${esc(c.email)}</a>
+      </p>
+      <nav class="contact__columns" aria-label="${esc(c.linksLabel)}" data-island>${columns}
+      </nav>
+    </div>
+    <div class="footer-line" data-quiet>
+      <span class="micro">${esc(c.footer.copyright)}</span>
+      <span class="micro">${esc(c.footer.note)}</span>
+    </div>`;
+}
+
 export function renderPage(c: SiteContent): string {
   return [
     nav(c.nav),
@@ -199,6 +229,6 @@ export function renderPage(c: SiteContent): string {
     section(c.projects, 'projetos', { body: projects(c.projects) }),
     section(c.photography, 'fotografia', { theme: 'light', body: photography(c.photography) }),
     '</main>',
-    section(c.contact, 'contato', { tag: 'footer' }),
+    section(c.contact, 'contato', { tag: 'footer', body: contact(c.contact) }),
   ].join('\n');
 }

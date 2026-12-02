@@ -49,6 +49,16 @@ export interface Rect {
   h: number;
 }
 
+/** Tinta se desfazendo em pontos soltos a partir de um y do documento. */
+export interface Dissolve {
+  /** y do documento onde começa */
+  y: number;
+  /** Profundidade (px) até o efeito ser total */
+  depth: number;
+  /** Deslocamento máximo (px); 0 desliga */
+  strength: number;
+}
+
 /** Espalhamento do claro dentro das faixas claras (px do documento). */
 export interface LightSpread {
   cx: number;
@@ -295,6 +305,10 @@ export class InkEngine {
   private readonly lightData = new Float32Array(MAX_LIGHT * 4);
   private lightCount = 0;
   private spread: LightSpread = { cx: 0, cy: 0, r: 1e7, amp: 0, seed: 0 };
+  private dissolve: Dissolve = { y: 1e9, depth: 600, strength: 0 };
+  private lastScrollY = 0;
+  private scrollVel = 0;
+  private lag = 0;
 
   private readonly pointerState = {
     x: -1e4,
@@ -358,6 +372,7 @@ export class InkEngine {
       'u_resolution', 'u_offset', 'u_pointSize', 'u_color', 'u_colorLight', 'u_round',
       'u_islandCount', 'u_islands', 'u_islandKeep', 'u_quietCount', 'u_quiet', 'u_quietKeep',
       'u_lightCount', 'u_light', 'u_spread', 'u_spreadSeed', 'u_noiseTime', 'u_sway',
+      'u_lag', 'u_dissolve',
     ]) {
       this.ur[name] = gl.getUniformLocation(this.renderProg, name);
     }
@@ -500,6 +515,11 @@ export class InkEngine {
    */
   setLightSpread(spread: Partial<LightSpread>): void {
     this.spread = { ...this.spread, ...spread };
+  }
+
+  /** Tinta se desfazendo em pontos soltos abaixo de um y (só no render). */
+  setDissolve(d: Partial<Dissolve>): void {
+    this.dissolve = { ...this.dissolve, ...d };
   }
 
   /**
@@ -666,6 +686,7 @@ export class InkEngine {
     const dt = clamp((now - this.lastFrame) / 1000, 0, MAX_DT);
     this.lastFrame = now;
     if (this.visible && document.visibilityState === 'visible') {
+      this.updateScroll(dt);
       this.simulate(dt);
       this.render();
       this.fpsAcc += dt;
@@ -812,6 +833,19 @@ export class InkEngine {
     return n;
   }
 
+  /**
+   * Velocidade do scroll (suavizada) e o atraso da tinta: ao rolar, a tinta
+   * fica um pouco para trás e depois alcança o conteúdo, como água arrastada.
+   */
+  private updateScroll(dt: number): void {
+    if (dt <= 0) return;
+    const v = (this.scrollY - this.lastScrollY) / dt;
+    this.lastScrollY = this.scrollY;
+    this.scrollVel += (v - this.scrollVel) * (1 - Math.exp(-dt / 0.12));
+    const target = clamp(-this.scrollVel * 0.045, -80, 80);
+    this.lag += (target - this.lag) * (1 - Math.exp(-dt / 0.3));
+  }
+
   private updatePointer(dt: number): void {
     const p = this.pointerState;
     const sp = Math.hypot(p.vx, p.vy);
@@ -852,9 +886,10 @@ export class InkEngine {
     const sp = this.params.speed;
     const p = this.pointerState;
     // O fluxo que marmoriza só existe logo depois de um gesto; depois a
-    // água para e a forma fica.
-    const level = Math.exp(-Math.max(0, this.time - this.lastDisturb) / SETTLE_TAU);
-    const flow = sp * level;
+    // água para e a forma fica. Rolar rápido também acorda a água, de leve.
+    const settled = Math.exp(-Math.max(0, this.time - this.lastDisturb) / SETTLE_TAU);
+    const gust = Math.min(1, Math.abs(this.scrollVel) / 2200) * 0.35;
+    const flow = sp * Math.max(settled, gust);
 
     gl.useProgram(this.updateProg);
     gl.uniform1f(uu.u_dt, dt);
@@ -926,6 +961,8 @@ export class InkEngine {
     gl.uniform1f(ur.u_spreadSeed, sp.seed);
     gl.uniform1f(ur.u_noiseTime, this.noiseTime);
     gl.uniform2f(ur.u_sway, SWAY_AMP * Math.min(1, this.params.speed), SWAY_SCALE);
+    gl.uniform1f(ur.u_lag, this.lag);
+    gl.uniform3f(ur.u_dissolve, this.dissolve.y, this.dissolve.depth, this.dissolve.strength);
     gl.uniform1f(ur.u_round, size > 2.5 ? 1 : 0);
     gl.uniform1i(ur.u_islandCount, this.islandCount);
     gl.uniform4fv(ur.u_islands, this.islandData);

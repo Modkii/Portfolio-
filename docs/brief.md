@@ -12,8 +12,8 @@ nova deve conseguir continuar o trabalho só com este documento e o código.
 | 2 | Motor de tinta em pontos (/lab) | Aprovada em 02/12/2026 com a gota contínua. Valores padrão depois da revisão: densidade 26, ponto 1,5 px, faixas 140 px, 1 anel (pedido: "só um anel que gere mais dots"), velocidade 1, sopro 1. O painel fica até a fase 7 |
 | 3 | Hero e navegação | Aprovada em 02/12/2026 |
 | 4 | Sobre e Projetos | Aprovada em 02/12/2026, com a tinta no site inteiro (ver ajustes) |
-| 5 | Fotografia | Concluída, aguardando aprovação |
-| 6 | Contato e coreografia de scroll | Pendente |
+| 5 | Fotografia | Aprovada em 02/12/2026 (com a forma da tinta preservada) |
+| 6 | Contato e coreografia de scroll | Concluída, aguardando aprovação |
 | 7 | Acabamento | Pendente |
 
 ## Direção adicional do cliente (02/12/2026): tinta no site inteiro
@@ -157,6 +157,31 @@ Página de teste em `lab.html` + `src/lab.ts` (sai na fase 7).
   (sem botões de modo, porque o tema do hero é o da seção).
 - **Ainda não:** scroll suave e GSAP (fase 6); a nav não muda de tema ao
   passar pela seção clara (fase 5).
+
+## Decisões tomadas na fase 6 (Contato e coreografia de scroll)
+
+- **Contato/rodapé:** frase grande (display, colunas 1 a 9, com contorno),
+  rótulo e e-mail em mono maior sublinhado (`mailto:`), quatro colunas de
+  links com título em caixa alta e linha de 1px acima (duas colunas no
+  celular), e a linha final com copyright e nota, separada por 1px. Tudo
+  vem de `content.contact`; `linksLabel` entrou no content para o aria-label.
+- **Tinta se desfazendo no rodapé (`InkEngine.setDissolve`):** a partir de
+  140 px acima do rodapé cada ponto se afasta numa direção própria (pela
+  semente), tanto mais quanto mais fundo e quanto mais o rodapé entrou na
+  tela (força até 280 px, progresso ao quadrado). É só no render: rolar de
+  volta recompõe a forma, coerente com a decisão de preservar a forma.
+- **Scroll suave:** Lenis 1.3 (`src/scroll.ts`), lerp 0,09, no relógio do
+  GSAP (`gsap.ticker`) com `ScrollTrigger.update` no evento de scroll, para o
+  ScrollTrigger e a tinta verem o mesmo scroll. Âncoras com offset da nav.
+  Com prefers-reduced-motion o scroll é nativo.
+- **Scroll move a tinta:** o motor mede a velocidade do scroll (suavizada,
+  0,12 s). (1) Atraso: no render a tinta fica até 80 px para trás na
+  direção oposta ao scroll e alcança o conteúdo em 0,3 s, como água
+  arrastada. (2) Rajada: rolar rápido acorda o fluxo até 35% da força (sem
+  acumular depois que para), então a composição se mexe de leve ao passar de
+  uma seção a outra, sem destruir a forma.
+- **Nav sobre a seção clara:** quando o topo da seção clara passa por baixo
+  da nav, ela ganha `nav--light` e inverte a paleta; sai ao passar o fim.
 
 ## Forma da tinta ao longo do tempo (revisão da fase 5, 02/12/2026)
 

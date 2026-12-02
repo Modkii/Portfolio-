@@ -69,12 +69,29 @@ export function initSiteInk(): InkEngine | null {
   // O claro se espalha com o scroll a partir de um ponto da seção clara;
   // os blocos marcados com data-lit trocam de paleta quando o claro os alcança.
   let lightRect: Rect | null = null;
+  let footerRect: Rect | null = null;
   let litTargets: { el: HTMLElement; cx: number; cy: number }[] = [];
+  const nav = document.querySelector<HTMLElement>('.nav');
   const spreadSeed = Math.random() * 100;
   const updateSpread = (): void => {
-    if (!lightRect) return;
     const h = window.innerHeight;
     const w = window.innerWidth;
+
+    // No rodapé a tinta se desfaz em pontos soltos, tanto mais quanto mais
+    // ele entra na tela.
+    if (footerRect) {
+      const entered = window.scrollY + h - footerRect.y;
+      const p = clamp(entered / (h * 0.9), 0, 1);
+      engine.setDissolve({ y: footerRect.y - 140, depth: Math.max(400, footerRect.h + 140), strength: p * p * 280 });
+    }
+
+    if (!lightRect) return;
+
+    // A nav inverte junto quando a seção clara passa por baixo dela.
+    if (nav) {
+      const under = window.scrollY + nav.offsetHeight;
+      nav.classList.toggle('nav--light', under > lightRect.y && under < lightRect.y + lightRect.h);
+    }
     // Quanto da seção já entrou na tela, em px. O claro se espalha enquanto
     // os primeiros 85% de uma tela entram; depois o raio só acompanha o scroll.
     const entered = window.scrollY + h - lightRect.y;
@@ -102,6 +119,8 @@ export function initSiteInk(): InkEngine | null {
     engine.setQuietZones(text, 0.35, 24);
     engine.setLightZones(light);
     lightRect = light[0] ?? null;
+    const footer = document.querySelector('footer.section');
+    footerRect = footer ? docRect(footer, 0) : null;
     litTargets = lightSections.flatMap((s) =>
       Array.from(s.querySelectorAll<HTMLElement>('[data-lit]')).map((el) => {
         const box = contentBox(el);

@@ -10,6 +10,7 @@ import { content } from './content';
 import { initPhotoReveals } from './photo-reveal';
 import { renderPage } from './render';
 import { initReveals } from './reveal';
+import { initSmoothScroll } from './scroll';
 import { initSiteInk } from './site-ink';
 
 function applyMeta(): void {
@@ -36,3 +37,4 @@ mount();
 initReveals();
 initPhotoReveals();
 initSiteInk();
+initSmoothScroll();
