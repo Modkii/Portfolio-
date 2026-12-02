@@ -121,7 +121,7 @@ export const content: SiteContent = {
     intro:
       'Estudante de Engenharia de Software na FIAP, com foco em inteligência artificial, visão computacional e desenvolvimento full stack.',
     corners: {
-      location: '[CIDADE, UF]',
+      location: 'Santos e São Paulo, SP',
       year: '2026',
       availability: '[DISPONÍVEL PARA ESTÁGIO E NOVOS PROJETOS]',
     },
@@ -155,7 +155,7 @@ export const content: SiteContent = {
       { label: 'Formação', value: 'Engenharia de Software, FIAP (2024 a 2027)' },
       { label: 'Foco', value: 'IA, visão computacional e full stack' },
       { label: 'Idiomas', value: 'Português nativo, inglês avançado' },
-      { label: 'Base', value: '[CIDADE, UF]' },
+      { label: 'Base', value: 'Santos e São Paulo, SP' },
     ],
   },
 
@@ -239,7 +239,7 @@ export const content: SiteContent = {
     ],
     footer: {
       copyright: '© 2026 Gabriel Matias Simões',
-      note: '[CIDADE, UF]',
+      note: 'Santos e São Paulo, SP',
     },
   },
 };

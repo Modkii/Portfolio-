@@ -29,13 +29,13 @@ O que entrou em `src/content.ts`, a partir do PDF do currículo:
 - Fotografia: só a linha de abertura (fotografia urbana autoral, Lightroom). As fotos continuam placeholders.
 - Contato: e-mail, GitHub (Modkii) e LinkedIn. Telefone e CPF não entram no site.
 
-Ainda entre colchetes, porque o CV não informa: cidade e UF (hero, fatos e rodapé), disponibilidade, stack do LUPA (repositório adicionado depois: github.com/Modkii/LUPA; o SampleView ficou sem link de repositório, a pedido), Instagram, link do currículo em PDF (o PDF atual tem CPF e telefone; gerar uma versão sem esses dados antes de publicar), fotos, legendas e o link "Ver mais".
+Ainda entre colchetes, porque o CV não informa: disponibilidade, stack do LUPA (repositório adicionado depois: github.com/Modkii/LUPA; o SampleView ficou sem link de repositório, a pedido), Instagram, link do currículo em PDF (o PDF atual tem CPF e telefone; gerar uma versão sem esses dados antes de publicar), fotos, legendas e o link "Ver mais".
 
 Verificação: tsc e build limpos, console sem erros, capturas em 1440 px das seções 01, 02, 03 e 05 pelo Playwright (`.playwright-mcp/dados-*.jpg`); a página aberta no Chrome do usuário e no painel do app recarregou pelo HMR do Vite.
 
 Ajuste pedido em seguida: "inverta o Engenheiro de Software e o Gabriel Matias Simoes de local". Depois, "tambem adicionar fotografia de eventos" ao terceiro bloco do Sobre: o texto passou a "fotografia urbana autoral e fotografia de eventos"; a linha de abertura da seção 04 ficou como estava. O nome virou o título grande do hero ("Gabriel Matias" / "Simões", quebra por `\n` em `hero.name`) e "Engenheiro de Software" foi para a linha de assinatura, ao lado do 01. No markup e no CSS as classes passaram a `hero__title` (h1) e `hero__sub` (linha). Conferido em 1440 px (duas linhas, dentro da coluna) e 390 px (três linhas, sem estouro).
 
-Ajustes seguintes (02/12/2026): "diminua ainda mais a opacidade dos suminagashis atras dos textos, para melhor leitura": a opacidade da tinta dentro das caixas de texto (zonas quietas, `setQuietZones` em `src/site-ink.ts`) caiu de 35% para 18%, com a mesma borda suave de 24 px; o título do hero segue sem zona quieta, só com o contorno do texto. E "adicionar nesta parte fotografia de eventos" na abertura da seção 04: ficou "Fotografia urbana autoral e de eventos: composição, luz e narrativa visual, editada no Lightroom."
+Ajustes seguintes (02/12/2026): "adicionar cidades, santos/SP e Sao Paulo/SP": "Santos e São Paulo, SP" no canto do hero, no fato "Base" e no rodapé. "diminua ainda mais a opacidade dos suminagashis atras dos textos, para melhor leitura": a opacidade da tinta dentro das caixas de texto (zonas quietas, `setQuietZones` em `src/site-ink.ts`) caiu de 35% para 18%, com a mesma borda suave de 24 px; o título do hero segue sem zona quieta, só com o contorno do texto. E "adicionar nesta parte fotografia de eventos" na abertura da seção 04: ficou "Fotografia urbana autoral e de eventos: composição, luz e narrativa visual, editada no Lightroom."
 
 ## Direção adicional do cliente (02/12/2026): tinta no site inteiro
 
