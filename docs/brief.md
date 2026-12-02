@@ -213,6 +213,13 @@ Página de teste em `lab.html` + `src/lab.ts` (sai na fase 7).
 - **Contorno macio das ilhas:** cada partícula para a uma distância própria
   da borda (15% a 85% da margem, pela semente), então a tinta se acumula
   numa faixa ao redor do bloco e não numa linha de 1 px.
+- **Ilhas desligadas, só opacidade (pedido seguinte):** o cliente preferiu
+  a tinta passando por trás dos textos. A página principal não chama mais
+  `setIslands`; `data-island` e `data-quiet` viram zonas quietas que só
+  reduzem a opacidade dos pontos para 35% dentro do retângulo do texto
+  (folga de 10 px, borda suave de 24 px), sem desviar o fluxo nem apagar
+  pontos. O render passou a usar blend (SRC_ALPHA). Os contornos dos textos
+  continuam. A capacidade de ilhas segue no motor, sem uso.
 - **Faixa clara (`InkEngine.setLightZones`):** a seção com
   `data-theme="light"` deixa de ter fundo sólido quando a tinta está ativa
   (classe `has-ink` no html); o canvas pinta o papel naquela faixa do

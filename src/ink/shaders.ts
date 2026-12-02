@@ -203,15 +203,18 @@ uniform vec2 u_offset;     // scroll: documento -> viewport
 uniform float u_pointSize; // px de dispositivo
 uniform int u_islandCount;
 uniform vec4 u_islands[24];
-uniform vec2 u_islandKeep; // fração mantida dentro das ilhas, borda suave
+uniform vec2 u_islandKeep; // opacidade dentro das ilhas, borda suave
 uniform int u_quietCount;
-uniform vec4 u_quiet[16];  // x, y, largura, altura: zonas com menos pontos
-uniform vec2 u_quietKeep;  // fração mantida no miolo, largura da borda suave
+uniform vec4 u_quiet[48];  // x, y, largura, altura: retângulos de texto
+uniform vec2 u_quietKeep;  // opacidade dentro, largura da borda suave
 uniform int u_lightCount;
 uniform vec4 u_light[4];   // faixas claras do documento: ponto vira cinza claro
 out float v_light;
+out float v_alpha;
 
-float keepIn(vec2 p, vec4 q, vec2 k) {
+// Opacidade de um ponto em relação a um retângulo: 1 fora, k.x no miolo,
+// com transição suave de k.y px a partir da borda, por dentro.
+float alphaIn(vec2 p, vec4 q, vec2 k) {
   float dx = min(p.x - q.x, q.x + q.z - p.x);
   float dy = min(p.y - q.y, q.y + q.w - p.y);
   float inside = min(dx, dy);
@@ -227,22 +230,17 @@ void main() {
   }
   vec2 p = a_state.xy;
 
-  // Zonas quietas e ilhas: atrás de texto, só parte dos pontos aparece.
-  // A escolha usa a semente da partícula, então não pisca.
-  float keep = 1.0;
+  // Atrás de texto a tinta continua inteira, só mais transparente.
+  float alpha = 1.0;
   for (int i = 0; i < 24; i++) {
     if (i >= u_islandCount) break;
-    keep = min(keep, keepIn(p, u_islands[i], u_islandKeep));
+    alpha = min(alpha, alphaIn(p, u_islands[i], u_islandKeep));
   }
-  for (int i = 0; i < 16; i++) {
+  for (int i = 0; i < 48; i++) {
     if (i >= u_quietCount) break;
-    keep = min(keep, keepIn(p, u_quiet[i], u_quietKeep));
+    alpha = min(alpha, alphaIn(p, u_quiet[i], u_quietKeep));
   }
-  if (a_state.w > keep) {
-    gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
-    gl_PointSize = 0.0;
-    return;
-  }
+  v_alpha = alpha;
 
   // Dentro de uma faixa clara o ponto muda de cor, sem mudar de lugar.
   float light = 0.0;
@@ -262,6 +260,7 @@ void main() {
 export const RENDER_FS = /* glsl */ `#version 300 es
 precision highp float;
 in float v_light;
+in float v_alpha;
 uniform vec4 u_color;
 uniform vec4 u_colorLight;
 uniform float u_round;
@@ -271,7 +270,8 @@ void main() {
     vec2 d = gl_PointCoord - 0.5;
     if (dot(d, d) > 0.25) discard;
   }
-  outColor = mix(u_color, u_colorLight, v_light);
+  vec4 c = mix(u_color, u_colorLight, v_light);
+  outColor = vec4(c.rgb, c.a * v_alpha);
 }
 `;
 

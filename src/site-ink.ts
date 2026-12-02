@@ -1,8 +1,8 @@
 /**
  * Tinta do site: um canvas fixo atrás da página inteira. As partículas vivem
- * em px do documento e acompanham o conteúdo ao rolar; os blocos marcados
- * com data-island viram ilhas que o fluxo contorna, os marcados com
- * data-quiet só ficam com menos pontos por trás, e as seções com
+ * em px do documento e acompanham o conteúdo ao rolar. A tinta passa por
+ * trás de tudo; nos retângulos de texto (data-island e data-quiet) ela só
+ * fica mais transparente, para não atrapalhar a leitura. As seções com
  * data-theme="light" viram faixas claras em que os pontos ficam cinza claro.
  *
  * A tinta é uma corrente só, semeada inteira ao abrir: poucas gotas, cada
@@ -32,20 +32,18 @@ export function initSiteInk(): InkEngine | null {
     poolSize: 1 << 19,
   });
 
-  // Ilhas, zonas quietas e faixas claras, em px do documento ------------------
+  // Retângulos de texto (opacidade menor) e faixas claras, em px do documento --
   const docRect = (el: Element, pad: number): Rect => {
     const r = el.getBoundingClientRect();
     return { x: r.left - pad, y: r.top + window.scrollY - pad, w: r.width + pad * 2, h: r.height + pad * 2 };
   };
   const measure = (): void => {
-    const islands = Array.from(document.querySelectorAll('[data-island]')).map((el) => docRect(el, 12));
-    const quiet = Array.from(document.querySelectorAll('[data-quiet]')).map((el) => docRect(el, 10));
+    const text = Array.from(document.querySelectorAll('[data-island], [data-quiet]')).map((el) => docRect(el, 10));
     const light = Array.from(document.querySelectorAll('[data-theme="light"]')).map((el) => {
       const r = docRect(el, 0);
       return { x: 0, y: r.y, w: window.innerWidth, h: r.h };
     });
-    engine.setIslands(islands, { margin: 36, push: 50, keep: 0.15, feather: 24 });
-    engine.setQuietZones(quiet, 0.3, 28);
+    engine.setQuietZones(text, 0.35, 24);
     engine.setLightZones(light);
   };
   let measureRaf = 0;

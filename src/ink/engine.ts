@@ -68,7 +68,7 @@ export const DEFAULT_PARAMS: InkParams = {
 const MAX_DROPS = 8;
 const MAX_RANGES = 24;
 const MAX_ISLANDS = 24;
-const MAX_QUIET = 16;
+const MAX_QUIET = 48;
 const INK_DURATION = 0.55;
 const WATER_DURATION = 0.4;
 const WATER_RATIO = 0.7;
@@ -384,7 +384,9 @@ export class InkEngine {
     // ARRAY_BUFFER na hora do draw; o último bindBuffer acima deixaria.
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
 
-    gl.disable(gl.BLEND);
+    // Pontos sólidos, só com opacidade reduzida atrás de texto.
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.DEPTH_TEST);
 
     this.resize();
@@ -434,8 +436,10 @@ export class InkEngine {
   }
 
   /**
-   * Ilhas: blocos (px do documento) que a tinta contorna. Dentro deles só
-   * `keep` dos pontos é desenhado, com borda suave de `feather` px.
+   * Ilhas: blocos (px do documento) que a tinta contorna. Dentro deles os
+   * pontos ficam com opacidade `keep`, com borda suave de `feather` px.
+   * A página principal não usa ilhas desde a revisão da fase 4; a tinta
+   * passa por trás dos textos só com o filtro de opacidade das zonas quietas.
    */
   setIslands(rects: Rect[], opts: { margin?: number; push?: number; keep?: number; feather?: number } = {}): void {
     this.islandCount = fillRects(this.islandData, rects, MAX_ISLANDS);
@@ -446,12 +450,13 @@ export class InkEngine {
   }
 
   /**
-   * Zonas quietas: retângulos (px do documento) em que só uma fração dos
-   * pontos é desenhada, com borda suave. Não desviam o fluxo.
+   * Zonas quietas: retângulos (px do documento) em que os pontos ficam mais
+   * transparentes (`alpha` no miolo, borda suave de `feather` px), para não
+   * atrapalhar a leitura. Não desviam o fluxo nem apagam pontos.
    */
-  setQuietZones(rects: Rect[], keep = 0.3, feather = 28): void {
+  setQuietZones(rects: Rect[], alpha = 0.35, feather = 24): void {
     this.quietCount = fillRects(this.quietData, rects, MAX_QUIET);
-    this.quietKeep = keep;
+    this.quietKeep = alpha;
     this.quietFeather = feather;
   }
 
