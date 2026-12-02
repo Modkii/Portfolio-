@@ -190,7 +190,6 @@ function photography(c: SiteContent['photography']): string {
       (p, i) => `
       <figure class="photo photo--${i + 1}" data-lit>
         <div class="photo__frame" style="aspect-ratio: ${aspect(p.image.ratio)}">${image(p.image, 'photo__img')}</div>
-        <figcaption class="photo__caption micro" data-quiet>${esc(p.place)}, ${esc(p.year)}</figcaption>
       </figure>`,
     )
     .join('');

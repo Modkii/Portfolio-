@@ -41,8 +41,6 @@ export interface Project {
 
 export interface Photo {
   image: ImageSlot;
-  place: string;
-  year: string;
 }
 
 export interface SiteContent {
@@ -212,12 +210,12 @@ export const content: SiteContent = {
     title: 'Fotografia',
     lead: 'Fotografia urbana autoral e de eventos: composição, luz e narrativa visual, editada no Lightroom.',
     photos: [
-      { image: { src: null, alt: '[DESCRIÇÃO DA FOTO 1]', ratio: '3:2', recommended: '1800 x 1200 px' }, place: '[LOCAL]', year: '[ANO]' },
-      { image: { src: null, alt: '[DESCRIÇÃO DA FOTO 2]', ratio: '2:3', recommended: '1200 x 1800 px' }, place: '[LOCAL]', year: '[ANO]' },
-      { image: { src: null, alt: '[DESCRIÇÃO DA FOTO 3]', ratio: '4:5', recommended: '1440 x 1800 px' }, place: '[LOCAL]', year: '[ANO]' },
-      { image: { src: null, alt: '[DESCRIÇÃO DA FOTO 4]', ratio: '1:1', recommended: '1600 x 1600 px' }, place: '[LOCAL]', year: '[ANO]' },
-      { image: { src: null, alt: '[DESCRIÇÃO DA FOTO 5]', ratio: '16:9', recommended: '1920 x 1080 px' }, place: '[LOCAL]', year: '[ANO]' },
-      { image: { src: null, alt: '[DESCRIÇÃO DA FOTO 6]', ratio: '3:2', recommended: '1800 x 1200 px' }, place: '[LOCAL]', year: '[ANO]' },
+      { image: { src: '/img/foto-1.jpg', alt: 'Beco estreito à noite, paredes cobertas de adesivos e a placa redonda vermelha de um bar, Rocket, acesa ao fundo', ratio: '2:3', recommended: '1340 x 2010 px' } },
+      { image: { src: '/img/foto-2.jpg', alt: 'Corredor de portões torii vermelhos com inscrições em japonês, entre árvores, no santuário Fushimi Inari, em Kyoto', ratio: '2:3', recommended: '1340 x 2010 px' } },
+      { image: { src: '/img/foto-3.jpg', alt: 'Casal sob um guarda-chuva atravessa uma rua molhada de Tóquio à noite, com letreiros de néon refletidos no asfalto', ratio: '2:3', recommended: '1340 x 2010 px' } },
+      { image: { src: '/img/foto-4.jpg', alt: 'Senhora de cabelo branco sopra as velas em forma de 100 sobre um bolo de três andares, cercada pela família sorrindo e por flores amarelas', ratio: '2:3', recommended: '1340 x 2010 px' } },
+      { image: { src: '/img/foto-5.jpg', alt: 'Flor amarela de pétalas finas em primeiro plano, contra folhagem verde desfocada', ratio: '2:3', recommended: '1340 x 2010 px' } },
+      { image: { src: '/img/foto-6.jpg', alt: 'Fachada de restaurante em Shinsekai, Osaka, coberta de painéis iluminados com gato da sorte, Monte Fuji e lanternas, e silhuetas de pessoas na calçada', ratio: '2:3', recommended: '1340 x 2010 px' } },
     ],
     more: { label: 'Ver mais', href: '[LINK PARA O PORTFÓLIO DE FOTOS]', external: true },
   },
