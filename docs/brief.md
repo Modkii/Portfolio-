@@ -8,8 +8,8 @@ nova deve conseguir continuar o trabalho só com este documento e o código.
 
 | Fase | Entrega | Status |
 | --- | --- | --- |
-| 1 | Fundação: projeto, tokens, grid, content.ts, seções 00 a 05 no lugar | Concluída, aguardando aprovação |
-| 2 | Motor de tinta em pontos (/lab) | Pendente |
+| 1 | Fundação: projeto, tokens, grid, content.ts, seções 00 a 05 no lugar | Aprovada em 01/12/2026, com um ajuste: títulos em JetBrains Mono |
+| 2 | Motor de tinta em pontos (/lab) | Em andamento |
 | 3 | Hero e navegação | Pendente |
 | 4 | Sobre e Projetos | Pendente |
 | 5 | Fotografia | Pendente |
@@ -29,8 +29,11 @@ Abra http://localhost:5173. Os textos ficam em `src/content.ts`.
 
 - **Stack:** Vite 8 + TypeScript, sem framework de UI. O HTML é montado em
   `src/render.ts` a partir de `src/content.ts`; `index.html` só tem o esqueleto.
-- **Fontes:** Instrument Serif (só a itálica) e JetBrains Mono (400 e 500),
-  auto-hospedadas via Fontsource, sem chamada ao Google Fonts.
+- **Fontes:** uma só família, JetBrains Mono (400 e 500), auto-hospedada via
+  Fontsource, sem chamada ao Google Fonts. Os títulos usam a mesma fonte dos
+  textos, por pedido do cliente na aprovação da fase 1 (a Instrument Serif
+  itálica do briefing foi removida). `--font-display` aponta para
+  `--font-mono`, então trocar a fonte dos títulos continua sendo uma linha.
 - **Scroll (a instalar quando for usado, fase 3 em diante):** GSAP ScrollTrigger
   + Lenis. ScrollTrigger dá scrub e pin confiáveis para ligar o progresso do
   scroll à simulação; Lenis suaviza o scroll sem sequestrar o scroll nativo.
@@ -41,9 +44,9 @@ Abra http://localhost:5173. Os textos ficam em `src/content.ts`.
 - **Escala tipográfica:** rótulos 11px mono caixa alta com tracking 0.08em;
   corpo 15px mono; frase do hero 18px mono caixa alta com recuo de 3ch na
   primeira linha (eco do parágrafo da referência); títulos de seção em
-  `clamp(44px, 1.5rem + 5.5vw, 104px)`; cargo do hero em
-  `clamp(64px, 1rem + 13vw, 224px)`. Display com line-height 0.9 e tracking
-  -0.02em.
+  `clamp(36px, 1rem + 4.5vw, 88px)`; cargo do hero em
+  `clamp(44px, 0.5rem + 10.5vw, 176px)`. Display com line-height 0.95 e
+  tracking -0.04em (mono em tamanho grande pede tracking mais fechado).
 - **Grid:** 12 colunas, gutter `clamp(20px, 4vw, 72px)`, gap `clamp(16px, 1.5vw, 24px)`,
   largura máxima 1760px. Toda seção começa com uma linha de 1px de borda a borda.
   Cabeça de seção: número (col. 1–2) sobre o título (col. 1–8), lead alinhado à

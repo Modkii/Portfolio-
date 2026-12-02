@@ -86,7 +86,7 @@ button {
 /* Papéis tipográficos */
 .display {
   font-family: var(--font-display);
-  font-style: italic;
+  font-style: normal;
   font-weight: 400;
   line-height: var(--leading-display);
   letter-spacing: var(--tracking-display);
