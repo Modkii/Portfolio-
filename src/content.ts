@@ -243,7 +243,7 @@ export const content: SiteContent = {
         title: 'Rede',
         links: [{ label: 'LinkedIn', href: 'https://www.linkedin.com/in/gabriel-matias-simoes-5a55562b7/', external: true }],
       },
-      { title: 'Fotografia', links: [{ label: 'Instagram', href: '[LINK DO INSTAGRAM]', external: true }] },
+      { title: 'Fotografia', links: [{ label: 'Instagram', href: 'https://www.instagram.com/modkii/', external: true }] },
       { title: 'Documentos', links: [{ label: 'Currículo (PDF)', href: '[/curriculo.pdf]' }] },
     ],
     footer: {
