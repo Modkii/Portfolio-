@@ -1,15 +1,18 @@
 /**
  * Cada foto surge como pontos, amostrando a luminância da imagem, e se
- * resolve na foto real ao entrar na tela. Ao sair da tela ela faz o caminho
- * de volta: a foto vira pontos e os pontos se apagam. Voltando, surge de
- * novo. Funciona com qualquer imagem e proporção: a amostragem recorta como
- * object-fit: cover. Sem imagem (bloco cinza) os pontos são uniformes.
- * Com prefers-reduced-motion a foto aparece uma vez e fica.
+ * resolve na foto real ao entrar na tela. Ao rolar de volta para cima, junto
+ * com o claro da seção que recua, ela faz o caminho inverso quando sai pela
+ * borda de baixo: a foto vira pontos e os pontos se apagam. Descendo, a foto
+ * que sai por cima fica como está. Funciona com qualquer imagem e proporção:
+ * a amostragem recorta como object-fit: cover. Sem imagem (bloco cinza) os
+ * pontos são uniformes. Com prefers-reduced-motion a foto aparece uma vez e fica.
  */
 
 const CELL = 3; // px CSS por célula de amostragem
-const DOTS_MS = 900; // pontos se formando (ou se apagando)
-const FADE_MS = 900; // cruzamento pontos <-> foto, igual ao CSS
+const APPEAR_DOTS_MS = 700; // pontos se formando
+const APPEAR_FADE_MS = 700; // cruzamento pontos -> foto
+const HIDE_FADE_MS = 900; // cruzamento foto -> pontos
+const HIDE_DOTS_MS = 900; // pontos se apagando
 const VISIBLE_RATIO = 0.35; // fração da foto na tela para aparecer / sumir
 
 interface Dot {
@@ -146,14 +149,15 @@ async function appear(frame: HTMLElement, state: State): Promise<void> {
   frame.append(canvas);
 
   let drawn = 0;
-  const ok = await animate(state, token, DOTS_MS, (t) => {
+  const ok = await animate(state, token, APPEAR_DOTS_MS, (t) => {
     const target = Math.floor(dots.length * (1 - (1 - t) ** 3));
     for (; drawn < target; drawn++) ctx.fillRect(dots[drawn].x, dots[drawn].y, DOT, DOT);
   });
   if (!ok) return;
 
+  frame.style.setProperty('--photo-fade', `${APPEAR_FADE_MS}ms`);
   frame.classList.add('is-resolved'); // CSS: foto entra, pontos saem
-  if (!(await wait(state, token, FADE_MS + 100))) return;
+  if (!(await wait(state, token, APPEAR_FADE_MS + 100))) return;
   canvas.remove();
   state.phase = 'shown';
 }
@@ -182,12 +186,13 @@ async function hide(frame: HTMLElement, state: State): Promise<void> {
   const { dots, canvas, ctx } = prep;
   for (const d of dots) ctx.fillRect(d.x, d.y, DOT, DOT);
   frame.append(canvas); // nasce invisível (is-resolved) e cruza ao tirar a classe
+  frame.style.setProperty('--photo-fade', `${HIDE_FADE_MS}ms`);
   void canvas.offsetWidth;
   frame.classList.remove('is-resolved');
-  if (!(await wait(state, token, FADE_MS))) return;
+  if (!(await wait(state, token, HIDE_FADE_MS))) return;
 
   let erased = 0;
-  const ok = await animate(state, token, DOTS_MS, (t) => {
+  const ok = await animate(state, token, HIDE_DOTS_MS, (t) => {
     const target = Math.floor(dots.length * (t * t * t));
     for (; erased < target; erased++) ctx.clearRect(dots[erased].x - 0.5, dots[erased].y - 0.5, DOT + 1, DOT + 1);
   });
@@ -228,8 +233,10 @@ export function initPhotoReveals(): void {
           states.set(frame, state);
         }
         const visible = e.isIntersecting && e.intersectionRatio >= VISIBLE_RATIO;
+        // Fora da tela por baixo: o usuário rolou para cima e o claro recuou.
+        const below = e.boundingClientRect.top > (e.rootBounds?.height ?? window.innerHeight) / 2;
         if (visible && (state.phase === 'hidden' || state.phase === 'hiding')) void appear(frame, state);
-        else if (!visible && (state.phase === 'shown' || state.phase === 'appearing')) void hide(frame, state);
+        else if (!visible && below && (state.phase === 'shown' || state.phase === 'appearing')) void hide(frame, state);
       }
     },
     { threshold: [0, VISIBLE_RATIO] },

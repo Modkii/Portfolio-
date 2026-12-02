@@ -226,7 +226,7 @@
   aspect-ratio: auto;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 0.9s ease;
+  transition: opacity var(--photo-fade, 0.9s) ease;
 }
 
 .photo__frame.is-resolved > img,
@@ -240,7 +240,7 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
-  transition: opacity 0.9s ease;
+  transition: opacity var(--photo-fade, 0.9s) ease;
 }
 
 .photo__frame.is-resolved .photo__dots {
