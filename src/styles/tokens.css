@@ -6,7 +6,8 @@
   --black: #0a0a0a;
   --paper: #f2f0ea;
   --gray-80: #c9c7c1; /* texto secundário sobre o escuro */
-  --gray-60: #8c8a85; /* texto apagado, nos dois modos */
+  --gray-60: #8c8a85; /* texto apagado sobre o escuro */
+  --gray-50: #67655f; /* texto apagado sobre o claro (contraste AA) */
   --gray-40: #5c5b57; /* texto secundário sobre o claro */
   --line-on-dark: #2a2a28;
   --line-on-light: #cfccc4;
@@ -65,7 +66,7 @@
   --bg: var(--paper);
   --fg: var(--black);
   --fg-2: var(--gray-40);
-  --fg-3: var(--gray-60);
+  --fg-3: var(--gray-50);
   --line: var(--line-on-light);
   --block: var(--block-on-light);
 }

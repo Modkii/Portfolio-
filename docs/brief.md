@@ -13,8 +13,8 @@ nova deve conseguir continuar o trabalho só com este documento e o código.
 | 3 | Hero e navegação | Aprovada em 02/12/2026 |
 | 4 | Sobre e Projetos | Aprovada em 02/12/2026, com a tinta no site inteiro (ver ajustes) |
 | 5 | Fotografia | Aprovada em 02/12/2026 (com a forma da tinta preservada) |
-| 6 | Contato e coreografia de scroll | Concluída, aguardando aprovação |
-| 7 | Acabamento | Pendente |
+| 6 | Contato e coreografia de scroll | Aprovada em 02/12/2026 (com o indicador de rolar em todas as seções) |
+| 7 | Acabamento | Concluída, aguardando aprovação |
 
 ## Direção adicional do cliente (02/12/2026): tinta no site inteiro
 
@@ -157,6 +157,55 @@ Página de teste em `lab.html` + `src/lab.ts` (sai na fase 7).
   (sem botões de modo, porque o tema do hero é o da seção).
 - **Ainda não:** scroll suave e GSAP (fase 6); a nav não muda de tema ao
   passar pela seção clara (fase 5).
+
+## Decisões tomadas na fase 7 (Acabamento)
+
+- **Celular e máquinas modestas** (`max-width: 47.9375em` ou até 4 núcleos):
+  densidade a 55%, ponto 1,25 px, pool de 2^17 (contra 2^18), DPR até 1,5 e
+  uma gota por seção na semeadura.
+- **Simulação parada quando assentada:** se a água assentou (30 s sem gesto),
+  não há scroll rápido, sopro, gota, faixa nem spawn pendente, o passo de
+  transform feedback é pulado e só o render roda; o balanço é calculado no
+  render. O custo em repouso é só desenhar os pontos.
+- **prefers-reduced-motion:** a tinta é semeada e marmorizada uma vez
+  (4 s de simulação) e depois `speed = 0`: sem fluxo, balanço, atraso de
+  scroll nem sopro (os listeners de ponteiro nem são ligados). Lenis fica
+  desligado, as máscaras de linha e a revelação em pontos não rodam, a linha
+  do indicador de rolar fica parada. O espalhamento do claro e a dissolução
+  do rodapé continuam, porque seguem a posição do scroll e não o tempo.
+- **Fora da versão final:** `lab.html` só entra no `rollupOptions.input` no
+  dev server; o painel é importado dinamicamente dentro de
+  `import.meta.env.DEV`, então some do build.
+- **Acessibilidade (auditoria WCAG 2.1 AA, ver seção abaixo):** link de
+  pular para o conteúdo (`nav.skipLabel`, `main#conteudo`), alvos de toque
+  com 24 px ou mais (padding nos links da nav, dos projetos, das fotos e do
+  rodapé), e o cinza apagado sobre o claro passou de #8C8A85 (3,0:1) para
+  #67655F (5,1:1): tema claro, nav invertida e projeto em hover.
+- **README.md** com como rodar, onde editar os textos, como trocar as fotos,
+  onde ajustar a tinta e o comportamento com movimento reduzido.
+
+## Auditoria de acessibilidade (WCAG 2.1 AA, 02/12/2026)
+
+Feita no DOM real com Playwright (medições de contraste, ordem de foco,
+tamanhos de alvo, landmarks, títulos, nomes acessíveis) e revisão manual.
+
+| # | Achado | Critério | Gravidade | Correção |
+| --- | --- | --- | --- | --- |
+| 1 | Sem link para pular a navegação | 2.4.1 | Maior | `.skip-link` antes da nav, visível só com foco; `main#conteudo` com tabindex -1 |
+| 2 | Cinza apagado #8C8A85 sobre papel: 3,0:1 (número da seção, legendas, títulos de coluna no tema claro, nav invertida e projeto em hover) | 1.4.3 | Crítico | Token `--gray-50` #67655F (5,1:1) como `--fg-3` dos contextos claros |
+| 3 | Links da nav com 15 px de altura; links de projeto, "ver mais", colunas do rodapé e e-mail abaixo de 24 px | 2.5.8 | Menor | Padding vertical: nav 0,6 rem; demais 0,3 a 0,35 rem |
+| 4 | Animação infinita do indicador de rolar | 2.3.3 (AAA) | Menor | Já parada com prefers-reduced-motion; mantida como está |
+
+Conferido e sem achado: títulos em ordem (h1, h2 por seção, h3 dentro);
+landmarks header, nav (2, com aria-label), main e footer; toda imagem com
+`alt` e placeholder com `role="img"` e nome; canvas da tinta e dos pontos
+das fotos com `aria-hidden`; foco visível de 1 px em todo elemento
+interativo, inclusive sobre o projeto invertido (`:focus-within`); contraste
+do texto principal 17:1 (escuro) e 17:1 (claro), secundário 11,7:1 e 6,0:1,
+apagado 5,7:1 e 5,1:1; `lang="pt-BR"` e título definidos; links externos com
+`rel="noopener noreferrer"`; zoom a 200% equivale ao layout de 720 px, que
+empilha sem cortar. Clicar no fundo para soltar uma gota e o sopro do cursor
+são decorativos e não têm equivalente por teclado de propósito.
 
 ## Decisões tomadas na fase 6 (Contato e coreografia de scroll)
 

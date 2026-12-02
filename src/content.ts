@@ -53,6 +53,7 @@ export interface SiteContent {
   nav: {
     name: string;
     ariaLabel: string;
+    skipLabel: string;
     links: Link[];
     contact: Link;
   };
@@ -102,6 +103,7 @@ export const content: SiteContent = {
   nav: {
     name: '[SEU NOME]',
     ariaLabel: 'Seções do site',
+    skipLabel: 'Pular para o conteúdo',
     links: [
       { label: 'Sobre', href: '#sobre' },
       { label: 'Projetos', href: '#projetos' },

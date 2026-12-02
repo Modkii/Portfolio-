@@ -687,7 +687,14 @@ export class InkEngine {
     this.lastFrame = now;
     if (this.visible && document.visibilityState === 'visible') {
       this.updateScroll(dt);
-      this.simulate(dt);
+      if (this.isIdle()) {
+        // Água parada: nada muda de lugar, então só o render roda (o balanço
+        // é calculado no render). Economiza o passo de transform feedback.
+        this.time += dt;
+        this.noiseTime += dt * 0.05 * this.params.speed;
+      } else {
+        this.simulate(dt);
+      }
       this.render();
       this.fpsAcc += dt;
       this.fpsCount++;
@@ -836,14 +843,29 @@ export class InkEngine {
   /**
    * Velocidade do scroll (suavizada) e o atraso da tinta: ao rolar, a tinta
    * fica um pouco para trás e depois alcança o conteúdo, como água arrastada.
+   * Com velocidade 0 (movimento reduzido) não há atraso.
    */
   private updateScroll(dt: number): void {
     if (dt <= 0) return;
     const v = (this.scrollY - this.lastScrollY) / dt;
     this.lastScrollY = this.scrollY;
     this.scrollVel += (v - this.scrollVel) * (1 - Math.exp(-dt / 0.12));
-    const target = clamp(-this.scrollVel * 0.045, -80, 80);
+    const target = this.params.speed > 0 ? clamp(-this.scrollVel * 0.045, -80, 80) : 0;
     this.lag += (target - this.lag) * (1 - Math.exp(-dt / 0.3));
+  }
+
+  /** Nada vai mudar de lugar nesta frame: água assentada, sem gesto, scroll e spawn. */
+  private isIdle(): boolean {
+    const p = this.pointerState;
+    return (
+      this.time - this.lastDisturb > SETTLE_TAU * 5 &&
+      Math.abs(this.scrollVel) < 40 &&
+      p.force < 1 &&
+      Math.hypot(p.vx, p.vy) < 5 &&
+      this.drops.length === 0 &&
+      this.bands.length === 0 &&
+      this.pending.length === 0
+    );
   }
 
   private updatePointer(dt: number): void {

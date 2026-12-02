@@ -11,7 +11,6 @@
  * clique no fundo (gota) mexem na tinta depois.
  */
 import { DEFAULT_PARAMS, InkEngine, type Rect } from './ink/engine';
-import { mountPanel } from './ink/panel';
 
 const rand = (a: number, b: number): number => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
@@ -48,6 +47,11 @@ function contentBox(el: HTMLElement): DOMRect {
 export function initSiteInk(): InkEngine | null {
   if (!InkEngine.isSupported()) return null;
 
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Celular ou máquina modesta: menos pontos, pool menor, DPR mais baixo.
+  const small =
+    window.matchMedia('(max-width: 47.9375em)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
+
   const canvas = document.createElement('canvas');
   canvas.className = 'site-ink';
   canvas.setAttribute('aria-hidden', 'true');
@@ -57,8 +61,9 @@ export function initSiteInk(): InkEngine | null {
   const engine = new InkEngine(canvas, {
     mode: 'dark',
     autoDrops: false,
-    params: DEFAULT_PARAMS,
-    poolSize: 1 << 19,
+    params: small ? { ...DEFAULT_PARAMS, density: Math.round(DEFAULT_PARAMS.density * 0.55), dotSize: 1.25 } : DEFAULT_PARAMS,
+    poolSize: small ? 1 << 17 : 1 << 18,
+    maxDpr: small ? 1.5 : 2,
   });
 
   // Retângulos de texto (opacidade menor) e faixas claras, em px do documento --
@@ -173,7 +178,7 @@ export function initSiteInk(): InkEngine | null {
     for (const s of document.querySelectorAll<HTMLElement>('main .section, footer.section')) {
       const top = s.getBoundingClientRect().top + window.scrollY;
       const sh = s.offsetHeight;
-      const parts = sh > h * 1.3 ? 2 : 1;
+      const parts = sh > h * 1.3 && !small ? 2 : 1;
       for (let i = 0; i < parts; i++) {
         const yMin = top + 80 + (sh / parts) * i;
         const yMax = top + (sh / parts) * (i + 1) - 80;
@@ -189,31 +194,49 @@ export function initSiteInk(): InkEngine | null {
   const isUi = (t: EventTarget | null): boolean =>
     t instanceof Element &&
     t.closest('a, button, input, label, select, textarea, .nav, .ink-panel, [data-island], [data-quiet], h1, h2, h3, p, li, dt, dd, figure, img') !== null;
-  window.addEventListener('pointermove', (e) => {
-    if (e.target instanceof Element && e.target.closest('.ink-panel')) return;
-    engine.pointer(e.clientX, e.clientY + window.scrollY);
-  });
-  window.addEventListener('pointerdown', (e) => {
-    if (isUi(e.target)) return;
-    const x = e.clientX;
-    const y = e.clientY + window.scrollY;
-    engine.pointer(x, y);
-    engine.sequence(x, y, rand(0.7, 1.3));
-    anchor.x = x;
-    anchor.y = y;
-  });
-  document.documentElement.addEventListener('pointerleave', () => engine.pointerLeave());
-  window.addEventListener('blur', () => engine.pointerLeave());
+  if (!reduced) {
+    window.addEventListener('pointermove', (e) => {
+      if (e.target instanceof Element && e.target.closest('.ink-panel')) return;
+      engine.pointer(e.clientX, e.clientY + window.scrollY);
+    });
+    window.addEventListener('pointerdown', (e) => {
+      if (isUi(e.target)) return;
+      const x = e.clientX;
+      const y = e.clientY + window.scrollY;
+      engine.pointer(x, y);
+      engine.sequence(x, y, rand(0.7, 1.3));
+      anchor.x = x;
+      anchor.y = y;
+    });
+    document.documentElement.addEventListener('pointerleave', () => engine.pointerLeave());
+    window.addEventListener('blur', () => engine.pointerLeave());
+  }
 
-  mountPanel(engine, {
-    title: 'Tinta do site',
-    hidden: true,
-    modes: false,
-    dropAt: () => [anchor.x, clamp(anchor.y, window.scrollY, window.scrollY + window.innerHeight)],
-  });
+  // Painel de ajustes só no dev server (tecla H); some do build.
+  if (import.meta.env.DEV) {
+    void import('./ink/panel').then(({ mountPanel }) =>
+      mountPanel(engine, {
+        title: 'Tinta do site',
+        hidden: true,
+        modes: false,
+        dropAt: () => [anchor.x, clamp(anchor.y, window.scrollY, window.scrollY + window.innerHeight)],
+      }),
+    );
+  }
 
-  // A tinta já existe na página inteira ao abrir; só a gota principal do hero
-  // abre ao vivo, à direita do título, logo depois da primeira pintura.
+  // A tinta já existe na página inteira ao abrir. Com movimento reduzido ela
+  // vira um quadro parado (marmorizado uma vez, sem fluxo, balanço, atraso
+  // nem sopro); senão, só a gota principal do hero abre ao vivo.
+  if (reduced) {
+    const hero = document.getElementById('inicio');
+    const r = hero?.getBoundingClientRect();
+    const y = r ? r.top + window.scrollY + r.height * 0.42 : window.innerHeight * 0.45;
+    engine.sequence(window.innerWidth * 0.66, y, 1.3);
+    seedChain();
+    engine.setParams({ speed: 0 });
+    engine.start();
+    return engine;
+  }
   seedChain();
   engine.start();
   window.setTimeout(() => {

@@ -53,6 +53,7 @@ function nav(c: SiteContent['nav']): string {
     .join('\n      ');
 
   return `
+<a class="skip-link" href="#conteudo">${esc(c.skipLabel)}</a>
 <header class="nav">
   <div class="wrap grid nav__row">
     <a class="nav__name label" href="#inicio">${esc(c.name)}</a>
@@ -235,7 +236,7 @@ function contact(c: SiteContent['contact']): string {
 export function renderPage(c: SiteContent): string {
   return [
     nav(c.nav),
-    '<main>',
+    '<main id="conteudo" tabindex="-1">',
     hero(c.hero, c.nav.links[0]?.href ?? '#sobre'),
     section(c.about, 'sobre', { body: about(c.about), scroll: { target: '#projetos', label: c.hero.scrollHint } }),
     section(c.projects, 'projetos', { body: projects(c.projects), scroll: { target: '#fotografia', label: c.hero.scrollHint } }),

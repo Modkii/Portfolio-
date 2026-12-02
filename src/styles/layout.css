@@ -13,6 +13,30 @@
   column-gap: var(--gap);
 }
 
+/* Link de pular para o conteúdo: só aparece com foco por teclado --- */
+.skip-link {
+  position: fixed;
+  top: var(--s-2);
+  left: var(--s-2);
+  z-index: 30;
+  padding: 0.6rem 1rem;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus-visible {
+  transform: none;
+  outline-offset: 2px;
+}
+
+main:focus {
+  outline: none;
+}
+
 /* 00 Navegação (fixa) ----------------------------------------- */
 .nav {
   position: fixed;
@@ -30,7 +54,7 @@
   --bg: var(--paper);
   --fg: var(--black);
   --fg-2: var(--gray-40);
-  --fg-3: var(--gray-60);
+  --fg-3: var(--gray-50);
   --line: var(--line-on-light);
 }
 
@@ -51,6 +75,12 @@ body {
   grid-column: 4 / span 6;
   display: flex;
   gap: var(--s-4);
+}
+
+/* Alvos de toque com pelo menos 24 px de altura */
+.nav a {
+  display: inline-block;
+  padding-block: 0.6rem;
 }
 
 .nav__contact {
