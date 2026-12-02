@@ -6,7 +6,7 @@
  * - data-quiet: texto pequeno que só fica com menos pontos por trás
  * - data-reveal: texto que entra por máscara de linha ao rolar
  */
-import type { ImageSlot, Project, SectionHead, SiteContent } from './content';
+import type { ImageSlot, Link, Project, SectionHead, SiteContent } from './content';
 
 const ESC: Record<string, string> = {
   '&': '&amp;',
@@ -33,6 +33,11 @@ function aspect(ratio: string): string {
 
 function externalAttrs(external?: boolean): string {
   return external ? ' target="_blank" rel="noopener noreferrer"' : '';
+}
+
+/** Arquivo para baixar (com o nome dado) ou link externo em nova aba. */
+function linkAttrs(l: Link): string {
+  return l.download ? ` download="${esc(l.download)}"` : externalAttrs(l.external);
 }
 
 /** Imagem real ou bloco cinza com a proporção e a dimensão recomendada. */
@@ -212,7 +217,7 @@ function contact(c: SiteContent['contact']): string {
         <div class="contact__col">
           <h3 class="label contact__col-title">${esc(col.title)}</h3>
           <ul>${col.links
-            .map((l) => `<li><a class="label" href="${esc(l.href)}"${externalAttrs(l.external)}>${esc(l.label)}</a></li>`)
+            .map((l) => `<li><a class="label" href="${esc(l.href)}"${linkAttrs(l)}>${esc(l.label)}</a></li>`)
             .join('')}</ul>
         </div>`,
     )

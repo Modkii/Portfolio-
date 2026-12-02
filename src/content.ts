@@ -12,6 +12,8 @@ export interface Link {
   label: string;
   href: string;
   external?: boolean;
+  /** Nome do arquivo: com ele o link baixa o arquivo em vez de abrir. */
+  download?: string;
 }
 
 export interface ImageSlot {
@@ -244,7 +246,7 @@ export const content: SiteContent = {
         links: [{ label: 'LinkedIn', href: 'https://www.linkedin.com/in/gabriel-matias-simoes-5a55562b7/', external: true }],
       },
       { title: 'Fotografia', links: [{ label: 'Instagram', href: 'https://www.instagram.com/modkii/', external: true }] },
-      { title: 'Documentos', links: [{ label: 'Currículo (PDF)', href: '[/curriculo.pdf]' }] },
+      { title: 'Documentos', links: [{ label: 'Currículo (PDF)', href: '/curriculo.pdf', download: 'CV_Gabriel_Matias.pdf' }] },
     ],
     footer: {
       copyright: '© 2026 Gabriel Matias Simões',
