@@ -10,8 +10,8 @@ nova deve conseguir continuar o trabalho só com este documento e o código.
 | --- | --- | --- |
 | 1 | Fundação: projeto, tokens, grid, content.ts, seções 00 a 05 no lugar | Aprovada em 01/12/2026, com um ajuste: títulos em JetBrains Mono |
 | 2 | Motor de tinta em pontos (/lab) | Aprovada em 02/12/2026 com a gota contínua. Valores padrão depois da revisão: densidade 26, ponto 1,5 px, faixas 140 px, 1 anel (pedido: "só um anel que gere mais dots"), velocidade 1, sopro 1. O painel fica até a fase 7 |
-| 3 | Hero e navegação | Concluída, aguardando aprovação |
-| 4 | Sobre e Projetos | Pendente |
+| 3 | Hero e navegação | Aprovada em 02/12/2026 |
+| 4 | Sobre e Projetos | Concluída, aguardando aprovação |
 | 5 | Fotografia | Pendente |
 | 6 | Contato e coreografia de scroll | Pendente |
 | 7 | Acabamento | Pendente |
@@ -157,6 +157,53 @@ Página de teste em `lab.html` + `src/lab.ts` (sai na fase 7).
   (sem botões de modo, porque o tema do hero é o da seção).
 - **Ainda não:** scroll suave e GSAP (fase 6); a nav não muda de tema ao
   passar pela seção clara (fase 5).
+
+## Decisões tomadas na fase 4 (Sobre, Projetos e tinta no site inteiro)
+
+- **Canvas único:** `src/site-ink.ts` cria `.site-ink` (fixo, z-index 0) como
+  primeiro filho do body; `main` e `footer` ficam acima com fundo
+  transparente. As partículas vivem em px do documento; `setScroll` passa o
+  scroll ao render (`u_offset`) e o ponteiro é convertido para coordenadas
+  do documento. O canvas do hero e `src/hero-ink.ts` foram removidos.
+  Pool de 2^19 partículas na página principal (2^18 no /lab).
+- **Ilhas (`data-island`):** `InkEngine.setIslands` manda até 24 retângulos ao
+  shader de atualização. Perto de um bloco (margem 36 px) a velocidade perde
+  a componente que entra nele e escorrega pela borda; dentro, um empurrão de
+  50 px/s expulsa pela borda mais próxima. No render só 15% dos pontos
+  aparecem dentro da ilha (borda suave de 24 px). Ilhas: lead de cada seção,
+  os três blocos do Sobre (textos, stack, dados), e em cada projeto o texto e
+  a imagem separadamente, para a tinta correr pelos canais entre as linhas e
+  pela coluna dos números. Zonas quietas (`data-quiet`, 30%): textos pequenos
+  do hero e os números. Os retângulos são medidos ao carregar as fontes e por
+  ResizeObserver no body.
+- **Faixas de pontos (`InkEngine.band`):** elipse de pontos que surge em
+  1,2 s sem deformar a tinta ao redor. Quando a linha de cima de uma seção
+  entra na tela (IntersectionObserver, uma vez por seção) nascem duas faixas
+  nela (meia largura 30% e 18% da tela) e uma gota dentro da seção.
+- **Máscara de linha (`src/reveal.ts`):** GSAP 3.15 com SplitText (grátis
+  desde o 3.13) e ScrollTrigger. Todo `data-reveal` é dividido em linhas com
+  `mask: 'lines'` e `autoSplit`; as linhas sobem de 110% com `power3.out`,
+  1,1 s, stagger 0,07 s, uma vez, a partir de 88% da tela. Dentro de
+  `gsap.matchMedia('(prefers-reduced-motion: no-preference)')`: com movimento
+  reduzido o texto só aparece. Títulos com line-height 1,05 para a máscara
+  não cortar descendentes.
+- **Hover de projeto:** `.project:hover` e `:focus-within` redefinem os tokens
+  do tema (fundo, texto, linha, bloco) para o tema oposto e pintam o fundo,
+  então tudo dentro inverte, inclusive o bloco da imagem. Na seção clara a
+  regra inverte para o escuro.
+- **Layout do Sobre:** textos nas colunas 1 a 6 (primeiro bloco maior), stack
+  nas 8 a 9 (lista com linhas de 1px), dados nas 10 a 12 (dl com linhas).
+- **Layout dos Projetos:** lista numerada com linha de 1px entre itens;
+  número na coluna 1, texto nas 2 a 7 (título, descrição, tags de stack,
+  ano e links), imagem nas 9 a 12 com `aspect-ratio` vindo de `ratio`.
+  Sem `src` entra o bloco cinza (`--block`) com proporção e dimensão.
+- **Lenis** fica para a fase 6, junto com o scroll avançando a simulação.
+
+## Verificação da fase 4 (02/12/2026)
+
+- `tsc` e `vite build` passam; console limpo em 1440 px e 390 px.
+- Screenshots: hero, Sobre com a tinta contornando stack e dados, Projetos
+  com a tinta nos canais entre as linhas, hover invertendo o item, celular.
 
 ## Revisão antes da fase 4 (02/12/2026)
 

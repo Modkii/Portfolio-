@@ -4,10 +4,12 @@ import '@fontsource/jetbrains-mono/500.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/layout.css';
+import './styles/sections.css';
 
 import { content } from './content';
-import { initHeroInk } from './hero-ink';
 import { renderPage } from './render';
+import { initReveals } from './reveal';
+import { initSiteInk } from './site-ink';
 
 function applyMeta(): void {
   document.documentElement.lang = content.meta.lang;
@@ -30,6 +32,5 @@ function mount(): void {
 
 applyMeta();
 mount();
-
-const hero = document.getElementById('inicio');
-if (hero) initHeroInk(hero);
+initReveals();
+initSiteInk();

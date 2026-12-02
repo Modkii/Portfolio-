@@ -49,15 +49,9 @@ body {
   justify-self: end;
 }
 
-/* 01 Hero ------------------------------------------------------ */
-.hero {
-  position: relative;
-  overflow: hidden;
-}
-
-/* Canvas da tinta, atrás de tudo */
-.hero__ink {
-  position: absolute;
+/* Canvas da tinta do site, fixo atrás da página inteira ------------- */
+.site-ink {
+  position: fixed;
   inset: 0;
   z-index: 0;
   width: 100%;
@@ -65,9 +59,19 @@ body {
   touch-action: pan-y;
 }
 
-.hero__grid {
+main,
+footer {
   position: relative;
   z-index: 1;
+}
+
+/* 01 Hero ------------------------------------------------------ */
+.hero {
+  position: relative;
+}
+
+.hero__grid {
+  position: relative;
   grid-template-rows: auto 1fr auto auto auto;
   min-height: calc(100svh - var(--nav-h));
   padding-block: var(--s-3) var(--s-4);
@@ -147,6 +151,7 @@ body {
    por deslocamentos duros, sem desfoque. */
 @supports not (paint-order: stroke fill) {
   .hero__role,
+  .section__title,
   .hero__intro,
   .hero__corner,
   .hero__num,
@@ -224,9 +229,14 @@ body {
 /* 02 a 05 Seções --------------------------------------------- */
 .section {
   border-top: var(--line-w) solid var(--line);
-  background: var(--bg);
+  background: transparent; /* a tinta do site aparece por trás */
   color: var(--fg);
   padding-block: var(--section-pad);
+}
+
+/* A seção clara ainda tem fundo sólido; a transição por tinta é da fase 5 */
+.section[data-theme='light'] {
+  background: var(--bg);
 }
 
 .section__head {
@@ -244,6 +254,9 @@ body {
   grid-column: 1 / span 8;
   grid-row: 2;
   font-size: var(--display-md);
+  line-height: 1.05; /* folga para a máscara de linha não cortar descendentes */
+  -webkit-text-stroke: 0.028em var(--bg);
+  paint-order: stroke fill;
 }
 
 .section__lead {

@@ -10,6 +10,8 @@
   --gray-40: #5c5b57; /* texto secundário sobre o claro */
   --line-on-dark: #2a2a28;
   --line-on-light: #cfccc4;
+  --block-on-dark: #1d1d1c; /* bloco cinza no lugar de imagem */
+  --block-on-light: #dcd9d1;
 
   /* Tema padrão: escuro (pontos brancos no preto) */
   --bg: var(--black);
@@ -17,6 +19,7 @@
   --fg-2: var(--gray-80);
   --fg-3: var(--gray-60);
   --line: var(--line-on-dark);
+  --block: var(--block-on-dark);
 
   /* Tipografia */
   --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
@@ -27,6 +30,7 @@
   --text-sm: 0.8125rem;   /* 13px  legendas, leads */
   --text-md: 0.9375rem;   /* 15px  corpo */
   --text-lg: 1.125rem;    /* 18px  frase de apresentação */
+  --display-sm: clamp(1.5rem, 1rem + 1.6vw, 2.5rem);    /* títulos de projeto */
   --display-md: clamp(2.25rem, 1rem + 4.5vw, 5.5rem);   /* títulos de seção */
   --display-xl: clamp(2.75rem, 0.5rem + 10.5vw, 11rem); /* cargo no hero */
 
@@ -63,4 +67,5 @@
   --fg-2: var(--gray-40);
   --fg-3: var(--gray-60);
   --line: var(--line-on-light);
+  --block: var(--block-on-light);
 }

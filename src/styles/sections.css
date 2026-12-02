@@ -1,0 +1,226 @@
+/* ------------------------------------------------------------
+   02 Sobre e 03 Projetos.
+   ------------------------------------------------------------ */
+
+/* 02 Sobre ------------------------------------------------------ */
+.about {
+  margin-top: var(--s-8);
+  row-gap: var(--s-6);
+  align-items: start;
+}
+
+.about__text {
+  grid-column: 1 / span 6;
+  display: grid;
+  gap: var(--s-3);
+  max-width: 58ch;
+}
+
+.about__block {
+  color: var(--fg-2);
+}
+
+.about__block:first-child {
+  color: var(--fg);
+  font-size: var(--text-lg);
+  line-height: 1.5;
+}
+
+.about__stack {
+  grid-column: 8 / span 2;
+}
+
+.about__facts {
+  grid-column: 10 / span 3;
+  margin: 0;
+}
+
+.about__heading {
+  padding-bottom: var(--s-1);
+  margin-bottom: var(--s-1);
+  border-bottom: var(--line-w) solid var(--line);
+  color: var(--fg-3);
+}
+
+.about__list li {
+  padding-block: 0.4rem;
+  border-bottom: var(--line-w) solid var(--line);
+}
+
+.about__fact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: var(--s-1);
+  padding-block: 0.4rem;
+  border-bottom: var(--line-w) solid var(--line);
+}
+
+.about__fact dt {
+  color: var(--fg-3);
+}
+
+.about__fact dd {
+  margin: 0;
+}
+
+/* 03 Projetos --------------------------------------------------- */
+.projects {
+  margin-top: var(--s-8);
+  border-top: var(--line-w) solid var(--line);
+}
+
+.project {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  column-gap: var(--gap);
+  align-items: start;
+  padding: var(--s-4) var(--s-2);
+  margin-inline: calc(-1 * var(--s-2));
+  border-bottom: var(--line-w) solid var(--line);
+  background: transparent;
+  color: var(--fg);
+}
+
+.project__num {
+  grid-column: 1 / span 1;
+  padding-top: 0.5rem;
+  color: var(--fg-3);
+}
+
+.project__body {
+  grid-column: 2 / span 6;
+  display: grid;
+  gap: var(--s-3);
+  align-content: start;
+}
+
+.project__title {
+  font-size: var(--display-sm);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.project__desc {
+  max-width: 52ch;
+  color: var(--fg-2);
+}
+
+.project__stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+
+.project__stack li {
+  padding: 0.2rem 0.5rem;
+  border: var(--line-w) solid var(--line);
+}
+
+.project__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  color: var(--fg-2);
+}
+
+.project__meta a {
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+}
+
+.project__media {
+  grid-column: 9 / span 4;
+}
+
+.project__image {
+  width: 100%;
+  object-fit: cover;
+}
+
+/* Hover inverte as cores do item: no escuro vira claro, no claro vira escuro */
+.project:hover,
+.project:focus-within {
+  --bg: var(--paper);
+  --fg: var(--black);
+  --fg-2: var(--gray-40);
+  --fg-3: var(--gray-60);
+  --line: var(--line-on-light);
+  --block: var(--block-on-light);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+[data-theme='light'] .project:hover,
+[data-theme='light'] .project:focus-within {
+  --bg: var(--black);
+  --fg: var(--paper);
+  --fg-2: var(--gray-80);
+  --fg-3: var(--gray-60);
+  --line: var(--line-on-dark);
+  --block: var(--block-on-dark);
+}
+
+/* Bloco cinza no lugar de uma imagem ---------------------------- */
+.placeholder {
+  display: grid;
+  place-content: center;
+  gap: 0.25rem;
+  width: 100%;
+  background: var(--block);
+  border: var(--line-w) solid var(--line);
+  text-align: center;
+}
+
+.placeholder .micro {
+  color: var(--fg-2);
+}
+
+/* Responsivo ------------------------------------------------------ */
+@media (max-width: 63.9375em) {
+  .about__text {
+    grid-column: 1 / span 7;
+  }
+
+  .about__stack {
+    grid-column: 1 / span 5;
+  }
+
+  .about__facts {
+    grid-column: 7 / -1;
+  }
+
+  .project__body {
+    grid-column: 2 / span 7;
+  }
+
+  .project__media {
+    grid-column: 9 / -1;
+  }
+}
+
+@media (max-width: 47.9375em) {
+  .about__text,
+  .about__stack,
+  .about__facts {
+    grid-column: 1 / -1;
+  }
+
+  .project {
+    row-gap: var(--s-3);
+  }
+
+  .project__num {
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+
+  .project__body {
+    grid-column: 1 / -1;
+  }
+
+  .project__media {
+    grid-column: 1 / -1;
+  }
+}

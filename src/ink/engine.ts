@@ -4,10 +4,12 @@
  * Cada ponto é uma partícula com rótulo "tinta" persistente, guardada em um
  * buffer de GPU e atualizada por transform feedback. Uma gota é a deformação
  * analítica do suminagashi (d -> sqrt(d² + r²)), aplicada em incrementos
- * enquanto o raio abre; gotas de tinta depositam partículas no disco novo,
- * gotas de água só empurram, e a alternância forma os anéis. Um campo de
- * velocidade divergente-livre (curl noise) e o sopro do cursor carregam as
- * partículas, esticando os anéis em faixas sem mudar a densidade dos pontos.
+ * enquanto o raio abre; a gota deposita partículas no disco novo e a
+ * alternância tinta/água (em área) forma os anéis. Um campo de velocidade
+ * divergente-livre (curl noise) e o sopro do cursor carregam as partículas,
+ * esticando os anéis em faixas sem mudar a densidade dos pontos. Blocos de
+ * conteúdo ("ilhas") desviam o fluxo; as posições são em px do documento e
+ * o render desloca pelo scroll.
  */
 import { EMPTY_FS, RENDER_FS, RENDER_VS, UPDATE_VS } from './shaders';
 
@@ -39,7 +41,8 @@ export interface InkOptions {
   autoDrops?: boolean;
 }
 
-export interface QuietZone {
+/** Retângulo em px CSS do documento */
+export interface Rect {
   x: number;
   y: number;
   w: number;
@@ -64,7 +67,8 @@ export const DEFAULT_PARAMS: InkParams = {
 
 const MAX_DROPS = 8;
 const MAX_RANGES = 24;
-const MAX_QUIET = 8;
+const MAX_ISLANDS = 24;
+const MAX_QUIET = 16;
 const INK_DURATION = 0.55;
 const WATER_DURATION = 0.4;
 const WATER_RATIO = 0.7;
@@ -102,6 +106,19 @@ interface Drop {
   cdf: Float32Array | null;
 }
 
+/** Faixa elíptica de pontos que surge aos poucos, sem deformar o resto. */
+interface Band {
+  cx: number;
+  cy: number;
+  hw: number;
+  hh: number;
+  K: number;
+  t0: number;
+  dur: number;
+  spawned: number;
+  done: boolean;
+}
+
 interface SpawnRange {
   start: number;
   end: number;
@@ -110,6 +127,7 @@ interface SpawnRange {
   rIn: number;
   rOut: number;
   shape: number;
+  aspect: number;
 }
 
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
@@ -179,6 +197,19 @@ function link(gl: WebGL2RenderingContext, vs: string, fs: string, varyings?: str
   return program;
 }
 
+function fillRects(target: Float32Array, rects: Rect[], max: number): number {
+  const n = Math.min(rects.length, max);
+  target.fill(0);
+  for (let i = 0; i < n; i++) {
+    const r = rects[i];
+    target[i * 4] = r.x;
+    target[i * 4 + 1] = r.y;
+    target[i * 4 + 2] = r.w;
+    target[i * 4 + 3] = r.h;
+  }
+  return n;
+}
+
 export class InkEngine {
   readonly canvas: HTMLCanvasElement;
   readonly pool: number;
@@ -191,6 +222,7 @@ export class InkEngine {
   private dpr = 1;
   private width = 1;
   private height = 1;
+  private scrollY = 0;
 
   private readonly updateProg: WebGLProgram;
   private readonly renderProg: WebGLProgram;
@@ -204,6 +236,7 @@ export class InkEngine {
   private cur = 0;
 
   private drops: Drop[] = [];
+  private bands: Band[] = [];
   private pending: SpawnRange[] = [];
   private ptr = 0;
   private spawned = 0;
@@ -215,6 +248,12 @@ export class InkEngine {
   private readonly dropData = new Float32Array(MAX_DROPS * 4);
   private readonly rangeA = new Float32Array(MAX_RANGES * 4);
   private readonly rangeB = new Float32Array(MAX_RANGES * 4);
+  private readonly islandData = new Float32Array(MAX_ISLANDS * 4);
+  private islandCount = 0;
+  private islandMargin = 36;
+  private islandPush = 50;
+  private islandKeep = 0.15;
+  private islandFeather = 24;
   private readonly quietData = new Float32Array(MAX_QUIET * 4);
   private quietCount = 0;
   private quietKeep = 0.3;
@@ -273,11 +312,15 @@ export class InkEngine {
     this.renderProg = link(gl, RENDER_VS, RENDER_FS);
     for (const name of [
       'u_dt', 'u_noiseTime', 'u_flow', 'u_cursor', 'u_cursorSigma',
-      'u_dropCount', 'u_drops', 'u_rangeCount', 'u_rangeA', 'u_rangeB', 'u_seed',
+      'u_dropCount', 'u_drops', 'u_rangeCount', 'u_rangeA', 'u_rangeB',
+      'u_islandCount', 'u_islands', 'u_island', 'u_seed',
     ]) {
       this.uu[name] = gl.getUniformLocation(this.updateProg, name);
     }
-    for (const name of ['u_resolution', 'u_pointSize', 'u_color', 'u_round', 'u_quietCount', 'u_quiet', 'u_quietKeep']) {
+    for (const name of [
+      'u_resolution', 'u_offset', 'u_pointSize', 'u_color', 'u_round',
+      'u_islandCount', 'u_islands', 'u_islandKeep', 'u_quietCount', 'u_quiet', 'u_quietKeep',
+    ]) {
       this.ur[name] = gl.getUniformLocation(this.renderProg, name);
     }
 
@@ -347,7 +390,7 @@ export class InkEngine {
   // ---------------------------------------------------------------- público
 
   get stats(): InkStats {
-    return { fps: this.fps, spawned: this.spawned, pool: this.pool, activeDrops: this.drops.length };
+    return { fps: this.fps, spawned: this.spawned, pool: this.pool, activeDrops: this.drops.length + this.bands.length };
   }
 
   /** Lê o estado das partículas de volta da GPU (lento; só para depuração). */
@@ -368,21 +411,29 @@ export class InkEngine {
     this.params = { ...this.params, ...patch };
   }
 
+  /** Deslocamento vertical do documento (scroll) usado no render e no cursor. */
+  setScroll(y: number): void {
+    this.scrollY = y;
+  }
+
   /**
-   * Zonas quietas: retângulos (px CSS do canvas) em que só uma fração dos
-   * pontos é desenhada, com borda suave. Usadas atrás de texto pequeno.
+   * Ilhas: blocos (px do documento) que a tinta contorna. Dentro deles só
+   * `keep` dos pontos é desenhado, com borda suave de `feather` px.
    */
-  setQuietZones(zones: QuietZone[], keep = 0.3, feather = 28): void {
-    const n = Math.min(zones.length, MAX_QUIET);
-    this.quietData.fill(0);
-    for (let i = 0; i < n; i++) {
-      const z = zones[i];
-      this.quietData[i * 4] = z.x;
-      this.quietData[i * 4 + 1] = z.y;
-      this.quietData[i * 4 + 2] = z.w;
-      this.quietData[i * 4 + 3] = z.h;
-    }
-    this.quietCount = n;
+  setIslands(rects: Rect[], opts: { margin?: number; push?: number; keep?: number; feather?: number } = {}): void {
+    this.islandCount = fillRects(this.islandData, rects, MAX_ISLANDS);
+    this.islandMargin = opts.margin ?? this.islandMargin;
+    this.islandPush = opts.push ?? this.islandPush;
+    this.islandKeep = opts.keep ?? this.islandKeep;
+    this.islandFeather = opts.feather ?? this.islandFeather;
+  }
+
+  /**
+   * Zonas quietas: retângulos (px do documento) em que só uma fração dos
+   * pontos é desenhada, com borda suave. Não desviam o fluxo.
+   */
+  setQuietZones(rects: Rect[], keep = 0.3, feather = 28): void {
+    this.quietCount = fillRects(this.quietData, rects, MAX_QUIET);
     this.quietKeep = keep;
     this.quietFeather = feather;
   }
@@ -435,7 +486,18 @@ export class InkEngine {
     });
   }
 
-  /** Posição do ponteiro em px CSS relativos ao canvas. */
+  /**
+   * Faixa horizontal de pontos centrada em (x, y), com meia largura `hw` e
+   * meia altura `hh`, que surge aos poucos em `dur` segundos. Não deforma
+   * a tinta ao redor; o fluxo a carrega depois.
+   */
+  band(x: number, y: number, hw: number, hh: number, delay = 0, dur = 1.2): void {
+    const dens = this.params.density / 100;
+    const K = Math.round(Math.PI * hw * hh * dens * 0.55);
+    this.bands.push({ cx: x, cy: y, hw, hh, K, t0: this.time + delay, dur, spawned: 0, done: false });
+  }
+
+  /** Posição do ponteiro em px do documento. */
   pointer(x: number, y: number): void {
     const p = this.pointerState;
     const now = performance.now() / 1000;
@@ -463,6 +525,7 @@ export class InkEngine {
   clear(): void {
     const gl = this.gl;
     this.drops = [];
+    this.bands = [];
     this.pending = [];
     this.ptr = 0;
     this.spawned = 0;
@@ -557,11 +620,19 @@ export class InkEngine {
     return buf;
   }
 
-  private queueRange(n: number, cx: number, cy: number, rIn: number, rOut: number, shape: number): void {
+  private queueRange(
+    n: number,
+    cx: number,
+    cy: number,
+    rIn: number,
+    rOut: number,
+    shape: number,
+    aspect = 1,
+  ): void {
     let left = Math.floor(n);
     while (left > 0) {
       const take = Math.min(left, this.pool - this.ptr);
-      this.pending.push({ start: this.ptr, end: this.ptr + take, cx, cy, rIn, rOut, shape });
+      this.pending.push({ start: this.ptr, end: this.ptr + take, cx, cy, rIn, rOut, shape, aspect });
       this.ptr = (this.ptr + take) % this.pool;
       this.spawned = Math.min(this.spawned + take, this.pool);
       left -= take;
@@ -633,6 +704,24 @@ export class InkEngine {
     return n;
   }
 
+  /** Avança as faixas: pontos surgindo aos poucos numa elipse. */
+  private collectBands(): void {
+    for (const b of this.bands) {
+      if (b.done || this.time < b.t0) continue;
+      const frac = Math.min((this.time - b.t0) / b.dur, 1);
+      const want = Math.floor(b.K * frac) - b.spawned;
+      if (want > 0) {
+        const core = Math.round(want * 0.8);
+        const aspect = b.hw / b.hh;
+        if (core > 0) this.queueRange(core, b.cx, b.cy, 0, b.hh, 1, aspect);
+        if (want - core > 0) this.queueRange(want - core, b.cx, b.cy, b.hh, b.hh * 1.35, 3, aspect);
+        b.spawned += want;
+      }
+      if (frac >= 1) b.done = true;
+    }
+    if (this.bands.some((x) => x.done)) this.bands = this.bands.filter((x) => !x.done);
+  }
+
   private collectRanges(): number {
     const a = this.rangeA;
     const b = this.rangeB;
@@ -648,6 +737,7 @@ export class InkEngine {
       b[i * 4] = r.rIn;
       b[i * 4 + 1] = r.rOut;
       b[i * 4 + 2] = r.shape;
+      b[i * 4 + 3] = r.aspect;
     }
     if (n > 0) this.pending.splice(0, n);
     return n;
@@ -671,7 +761,7 @@ export class InkEngine {
   private updateAuto(): void {
     if (!this.autoDrops || this.time < this.autoNext) return;
     const x = this.width * (0.15 + Math.random() * 0.7);
-    const y = this.height * (0.15 + Math.random() * 0.7);
+    const y = this.scrollY + this.height * (0.15 + Math.random() * 0.7);
     this.sequence(x, y, 0.6 + Math.random() * 0.7);
     this.autoNext = this.time + 8 + Math.random() * 8;
   }
@@ -684,6 +774,7 @@ export class InkEngine {
     this.updatePointer(dt);
     this.updateAuto();
     const dropCount = this.collectDrops();
+    this.collectBands();
     const rangeCount = this.collectRanges();
     this.seed = (this.seed + 1) % 16777216;
 
@@ -701,6 +792,9 @@ export class InkEngine {
     gl.uniform1i(uu.u_rangeCount, rangeCount);
     gl.uniform4fv(uu.u_rangeA, this.rangeA);
     gl.uniform4fv(uu.u_rangeB, this.rangeB);
+    gl.uniform1i(uu.u_islandCount, this.islandCount);
+    gl.uniform4fv(uu.u_islands, this.islandData);
+    gl.uniform2f(uu.u_island, this.islandMargin, this.islandPush);
     gl.uniform1f(uu.u_seed, this.seed);
 
     gl.bindVertexArray(this.updateVaos[this.cur]);
@@ -730,9 +824,13 @@ export class InkEngine {
 
     gl.useProgram(this.renderProg);
     gl.uniform2f(ur.u_resolution, this.width, this.height);
+    gl.uniform2f(ur.u_offset, 0, this.scrollY);
     gl.uniform1f(ur.u_pointSize, size);
     gl.uniform4f(ur.u_color, pal.fg[0], pal.fg[1], pal.fg[2], 1);
     gl.uniform1f(ur.u_round, size > 2.5 ? 1 : 0);
+    gl.uniform1i(ur.u_islandCount, this.islandCount);
+    gl.uniform4fv(ur.u_islands, this.islandData);
+    gl.uniform2f(ur.u_islandKeep, this.islandKeep, this.islandFeather);
     gl.uniform1i(ur.u_quietCount, this.quietCount);
     gl.uniform4fv(ur.u_quiet, this.quietData);
     gl.uniform2f(ur.u_quietKeep, this.quietKeep, this.quietFeather);

@@ -4,6 +4,7 @@
  * UPDATE_VS roda por transform feedback: lê o estado de cada partícula
  * (x, y, viva, semente) e escreve o estado seguinte. Nada passa pela CPU.
  * RENDER_VS/RENDER_FS desenham cada partícula viva como um ponto sólido.
+ * As posições são em px CSS do documento; o render desloca pelo scroll.
  */
 
 /** Simplex noise 3D (Ashima Arts / Stefan Gustavson, licença MIT). */
@@ -61,7 +62,7 @@ export const UPDATE_VS = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 
-in vec4 a_state;   // x, y (px CSS), viva (0/1), semente
+in vec4 a_state;   // x, y (px CSS do documento), viva (0/1), semente
 in float a_id;     // índice da partícula no pool
 
 uniform float u_dt;          // segundos
@@ -73,7 +74,10 @@ uniform int u_dropCount;
 uniform vec4 u_drops[8];     // cx, cy, incremento de r², 0
 uniform int u_rangeCount;
 uniform vec4 u_rangeA[24];   // id inicial, id final, cx, cy
-uniform vec4 u_rangeB[24];   // raio interno, raio externo, expoente, 0
+uniform vec4 u_rangeB[24];   // raio interno, raio externo, expoente, proporção x
+uniform int u_islandCount;
+uniform vec4 u_islands[24];  // x, y, largura, altura: blocos que a tinta contorna
+uniform vec2 u_island;       // margem (px), empurrão (px/s)
 uniform float u_seed;
 
 out vec4 v_state;
@@ -117,7 +121,7 @@ void main() {
       float u = pow(h1, rb.z);
       float rr = sqrt(mix(rb.x * rb.x, rb.y * rb.y, u));
       float ang = h2 * 6.28318530718;
-      v_state = vec4(ra.z + cos(ang) * rr, ra.w + sin(ang) * rr, 1.0, h2);
+      v_state = vec4(ra.z + cos(ang) * rr * rb.w, ra.w + sin(ang) * rr, 1.0, h2);
       return;
     }
   }
@@ -155,6 +159,28 @@ void main() {
     v += perp * sign(side) * force * 0.35 * g * min(abs(side) / sig, 1.0);
   }
 
+  // 5. Ilhas: perto de um bloco a tinta perde a componente que entra nele
+  //    e escorrega pela borda; o que estiver dentro sai pela borda mais próxima.
+  for (int i = 0; i < 24; i++) {
+    if (i >= u_islandCount) break;
+    vec4 b = u_islands[i];
+    vec2 c = b.xy + b.zw * 0.5;
+    vec2 q = abs(p - c) - b.zw * 0.5;
+    float dOut = length(max(q, 0.0));
+    float dIn = min(max(q.x, q.y), 0.0);
+    float d = dOut + dIn;
+    if (d < u_island.x) {
+      vec2 sgn = sign(p - c + 1e-3);
+      vec2 n = dOut > 0.0
+        ? normalize(max(q, 0.0) * sgn)
+        : (q.x > q.y ? vec2(sgn.x, 0.0) : vec2(0.0, sgn.y));
+      float w = 1.0 - clamp(d / u_island.x, 0.0, 1.0);
+      float vn = dot(v, n);
+      if (vn < 0.0) v -= n * vn * w;
+      v += n * u_island.y * (d < 0.0 ? 1.0 : 0.25 * w * w);
+    }
+  }
+
   p += v * u_dt;
   v_state = vec4(p, 1.0, s.w);
 }
@@ -170,10 +196,22 @@ export const RENDER_VS = /* glsl */ `#version 300 es
 precision highp float;
 in vec4 a_state;
 uniform vec2 u_resolution; // px CSS
+uniform vec2 u_offset;     // scroll: documento -> viewport
 uniform float u_pointSize; // px de dispositivo
+uniform int u_islandCount;
+uniform vec4 u_islands[24];
+uniform vec2 u_islandKeep; // fração mantida dentro das ilhas, borda suave
 uniform int u_quietCount;
-uniform vec4 u_quiet[8];   // x, y, largura, altura (px CSS): zonas com menos pontos
+uniform vec4 u_quiet[16];  // x, y, largura, altura: zonas com menos pontos
 uniform vec2 u_quietKeep;  // fração mantida no miolo, largura da borda suave
+
+float keepIn(vec2 p, vec4 q, vec2 k) {
+  float dx = min(p.x - q.x, q.x + q.z - p.x);
+  float dy = min(p.y - q.y, q.y + q.w - p.y);
+  float inside = min(dx, dy);
+  if (inside <= 0.0) return 1.0;
+  return mix(1.0, k.x, smoothstep(0.0, k.y, inside));
+}
 
 void main() {
   if (a_state.z < 0.5) {
@@ -183,19 +221,16 @@ void main() {
   }
   vec2 p = a_state.xy;
 
-  // Zonas quietas: atrás de texto pequeno, só parte dos pontos aparece.
+  // Zonas quietas e ilhas: atrás de texto, só parte dos pontos aparece.
   // A escolha usa a semente da partícula, então não pisca.
   float keep = 1.0;
-  for (int i = 0; i < 8; i++) {
+  for (int i = 0; i < 24; i++) {
+    if (i >= u_islandCount) break;
+    keep = min(keep, keepIn(p, u_islands[i], u_islandKeep));
+  }
+  for (int i = 0; i < 16; i++) {
     if (i >= u_quietCount) break;
-    vec4 q = u_quiet[i];
-    float dx = min(p.x - q.x, q.x + q.z - p.x);
-    float dy = min(p.y - q.y, q.y + q.w - p.y);
-    float inside = min(dx, dy);
-    if (inside > 0.0) {
-      float t = smoothstep(0.0, u_quietKeep.y, inside);
-      keep = min(keep, mix(1.0, u_quietKeep.x, t));
-    }
+    keep = min(keep, keepIn(p, u_quiet[i], u_quietKeep));
   }
   if (a_state.w > keep) {
     gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
@@ -203,7 +238,7 @@ void main() {
     return;
   }
 
-  vec2 c = p / u_resolution * 2.0 - 1.0;
+  vec2 c = (p - u_offset) / u_resolution * 2.0 - 1.0;
   gl_Position = vec4(c.x, -c.y, 0.0, 1.0);
   gl_PointSize = u_pointSize;
 }
