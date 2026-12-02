@@ -174,10 +174,13 @@ void main() {
       vec2 n = dOut > 0.0
         ? normalize(max(q, 0.0) * sgn)
         : (q.x > q.y ? vec2(sgn.x, 0.0) : vec2(0.0, sgn.y));
-      float w = 1.0 - clamp(d / u_island.x, 0.0, 1.0);
+      // Cada partícula para a uma distância própria da borda (pela semente),
+      // então a tinta se acumula numa faixa macia e não numa linha fina.
+      float stopAt = u_island.x * (0.15 + 0.7 * s.w);
+      float w = 1.0 - clamp((d - stopAt) / max(u_island.x - stopAt, 1.0), 0.0, 1.0);
       float vn = dot(v, n);
       if (vn < 0.0) v -= n * vn * w;
-      v += n * u_island.y * (d < 0.0 ? 1.0 : 0.25 * w * w);
+      v += n * u_island.y * (d < 0.0 ? 1.0 : 0.15 * w * w);
     }
   }
 

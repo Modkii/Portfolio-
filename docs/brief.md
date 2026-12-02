@@ -205,10 +205,14 @@ Página de teste em `lab.html` + `src/lab.ts` (sai na fase 7).
   as faixas, as gotas por seção ao rolar e as gotas automáticas do motor. Ao
   carregar, `seedChain` semeia uma corrente de gotas do hero ao rodapé (uma
   companheira no hero, uma gota por seção, duas nas seções altas, cada uma
-  perto da anterior) e roda 9 s de simulação antes da primeira pintura
-  (`warmup`). Só a gota principal do hero abre ao vivo. Nada nasce ao
-  rolar; depois disso só o sopro do cursor e o clique no fundo mexem na
-  tinta.
+  perto da anterior) e roda 4,5 s de simulação antes da primeira pintura
+  (`warmup`): o bastante para as gotas abrirem e marmorizarem; com 9 s a
+  tinta virava fios finos. Só a gota principal do hero abre ao vivo. Nada
+  nasce ao rolar; depois disso só o sopro do cursor e o clique no fundo
+  mexem na tinta.
+- **Contorno macio das ilhas:** cada partícula para a uma distância própria
+  da borda (15% a 85% da margem, pela semente), então a tinta se acumula
+  numa faixa ao redor do bloco e não numa linha de 1 px.
 - **Faixa clara (`InkEngine.setLightZones`):** a seção com
   `data-theme="light"` deixa de ter fundo sólido quando a tinta está ativa
   (classe `has-ink` no html); o canvas pinta o papel naquela faixa do

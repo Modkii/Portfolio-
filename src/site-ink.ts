@@ -85,7 +85,7 @@ export function initSiteInk(): InkEngine | null {
     // No hero, só a companheira; a gota principal abre ao vivo logo depois.
     engine.sequence(clamp(anchor.x - 320, w * 0.15, w * 0.85), anchor.y + 220, 0.8);
 
-    let delay = 0.4;
+    let delay = 0.2;
     for (const s of document.querySelectorAll<HTMLElement>('main .section, footer.section')) {
       const top = s.getBoundingClientRect().top + window.scrollY;
       const sh = s.offsetHeight;
@@ -94,10 +94,11 @@ export function initSiteInk(): InkEngine | null {
         const yMin = top + 80 + (sh / parts) * i;
         const yMax = top + (sh / parts) * (i + 1) - 80;
         dropNear(rand(0.8, 1.15), yMin, Math.max(yMin + 1, yMax), delay);
-        delay += 0.5;
+        delay += 0.25;
       }
     }
-    engine.warmup(9);
+    // O bastante para as gotas abrirem e começarem a marmorizar, sem virar fios.
+    engine.warmup(4.5);
   };
 
   // Ponteiro: sopro ao passar, gota ao clicar no fundo ------------------------
