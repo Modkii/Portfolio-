@@ -9,7 +9,7 @@ nova deve conseguir continuar o trabalho só com este documento e o código.
 | Fase | Entrega | Status |
 | --- | --- | --- |
 | 1 | Fundação: projeto, tokens, grid, content.ts, seções 00 a 05 no lugar | Aprovada em 01/12/2026, com um ajuste: títulos em JetBrains Mono |
-| 2 | Motor de tinta em pontos (/lab) | Em andamento |
+| 2 | Motor de tinta em pontos (/lab) | Concluída, aguardando aprovação |
 | 3 | Hero e navegação | Pendente |
 | 4 | Sobre e Projetos | Pendente |
 | 5 | Fotografia | Pendente |
@@ -55,6 +55,51 @@ Abra http://localhost:5173. Os textos ficam em `src/content.ts`.
   contorno de 1px na cor do texto.
 - **Modo claro:** a seção 04 Fotografia já renderiza no tema claro para validar
   os tokens dos dois modos. A transição animada é da fase 5.
+
+## Decisões tomadas na fase 2 (motor de tinta)
+
+Código em `src/ink/engine.ts` (classe `InkEngine`) e `src/ink/shaders.ts`.
+Página de teste em `lab.html` + `src/lab.ts` (sai na fase 7).
+
+- **Abordagem:** suminagashi lagrangiano em WebGL2. Cada ponto é uma partícula
+  com rótulo "tinta" persistente, num buffer de GPU atualizado por transform
+  feedback (pool de 2^18 partículas, ping-pong entre dois buffers; a CPU só
+  manda uniforms). Sem imagem, vídeo ou SVG.
+- **Gota:** deformação analítica do marbling (todo ponto a distância d do
+  centro vai para sqrt(d² + r²)), aplicada em incrementos de r² enquanto o raio
+  abre com ease-out em 0,55 s. A gota de tinta deposita partículas no disco
+  novo de cada frame; a contagem por frame segue uma densidade parabólica
+  (zero no centro e na borda, pico no meio), então cada anel fica denso no
+  miolo e esparso nas bordas. Um halo de 8% das partículas cai logo fora da
+  borda e, ao terminar, 3 a 6 "respingos" pequenos caem ao redor. Gotas de
+  água (raio 0,7 do da tinta) só empurram. `sequence(x, y)` alterna tinta e
+  água `rings` vezes.
+- **Fluxo:** velocidade divergente-livre = rotacional de simplex noise 3D em
+  duas escalas: grande (1/760 px, alongada 0,45x na horizontal, 18 px/s) e
+  pequena (1/240 px, 4 px/s), com o tempo do ruído avançando 0,05/s. Por ser
+  sem divergência e a gota preservar área, a densidade dos pontos não muda
+  com o movimento: as faixas só esticam.
+- **Sopro:** jato gaussiano à frente do ponteiro (sigma 70 px), força
+  proporcional à velocidade do cursor (até 700 px/s), com abertura lateral;
+  decai em 0,35 s quando o cursor para. Não é divergente-livre de propósito:
+  comprime a tinta à frente, como uma pincelada.
+- **Render:** gl.POINTS sólidos, tamanho `dotSize * dpr` (1,5 px por padrão),
+  sem blend, blur ou glow; só vira círculo acima de 2,5 px de dispositivo.
+  DPR limitado a 2. Pausa com IntersectionObserver e visibilitychange.
+- **Painel do /lab:** densidade (pontos por 10 x 10 px no miolo, 18),
+  tamanho do ponto (1,5 px), largura das faixas (raio da gota, 140 px),
+  anéis por gota (3), velocidade (1x), sopro (1x), gotas automáticas,
+  modo escuro/claro, nova gota, limpar, FPS e contagem. Clique solta uma
+  gota, arrastar é o sopro, H esconde o painel.
+- **Aquecimento:** o /lab abre com duas gotas e 6 s de simulação adiantada.
+
+## Verificação da fase 2 (02/12/2026)
+
+- `tsc` e `vite build` passam; `/lab` resolve no dev server e no build.
+- Chromium do Playwright, 1440 x 900, GPU AMD RX 7900: 60 fps com 176 mil
+  pontos vivos, console limpo. Falta medir em notebook comum e celular (fase 7).
+- Screenshots conferidos: modo escuro e claro, anéis abrindo após clique,
+  faixas marmorizadas após o fluxo, pincelada do sopro.
 
 ## Verificação da fase 1 (01/12/2026)
 

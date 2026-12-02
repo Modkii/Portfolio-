@@ -1,0 +1,631 @@
+/**
+ * Motor de tinta em pontos: suminagashi lagrangiano em WebGL2.
+ *
+ * Cada ponto é uma partícula com rótulo "tinta" persistente, guardada em um
+ * buffer de GPU e atualizada por transform feedback. Uma gota é a deformação
+ * analítica do suminagashi (d -> sqrt(d² + r²)), aplicada em incrementos
+ * enquanto o raio abre; gotas de tinta depositam partículas no disco novo,
+ * gotas de água só empurram, e a alternância forma os anéis. Um campo de
+ * velocidade divergente-livre (curl noise) e o sopro do cursor carregam as
+ * partículas, esticando os anéis em faixas sem mudar a densidade dos pontos.
+ */
+import { EMPTY_FS, RENDER_FS, RENDER_VS, UPDATE_VS } from './shaders';
+
+export type InkMode = 'dark' | 'light';
+
+export interface InkParams {
+  /** Pontos por 10 x 10 px no miolo da faixa */
+  density: number;
+  /** Diâmetro do ponto em px CSS */
+  dotSize: number;
+  /** Raio da gota de tinta em px; define a largura das faixas */
+  bandWidth: number;
+  /** Pares tinta/água por gota */
+  rings: number;
+  /** Multiplicador da velocidade do fluxo */
+  speed: number;
+  /** Força do sopro do cursor */
+  breath: number;
+}
+
+export interface InkOptions {
+  /** Tamanho do pool de partículas (padrão 2^18) */
+  poolSize?: number;
+  /** Limite do devicePixelRatio (padrão 2) */
+  maxDpr?: number;
+  mode?: InkMode;
+  params?: Partial<InkParams>;
+  /** Solta gotas sozinho de tempos em tempos */
+  autoDrops?: boolean;
+}
+
+export interface InkStats {
+  fps: number;
+  spawned: number;
+  pool: number;
+  activeDrops: number;
+}
+
+export const DEFAULT_PARAMS: InkParams = {
+  density: 18,
+  dotSize: 1.5,
+  bandWidth: 140,
+  rings: 3,
+  speed: 1,
+  breath: 1,
+};
+
+const MAX_DROPS = 8;
+const MAX_RANGES = 16;
+const INK_DURATION = 0.55;
+const WATER_DURATION = 0.4;
+const WATER_RATIO = 0.7;
+const HALO_FRACTION = 0.08;
+const MAX_DT = 0.05;
+
+const PALETTE: Record<InkMode, { bg: [number, number, number]; fg: [number, number, number] }> = {
+  dark: { bg: [10 / 255, 10 / 255, 10 / 255], fg: [242 / 255, 240 / 255, 234 / 255] },
+  light: { bg: [242 / 255, 240 / 255, 234 / 255], fg: [10 / 255, 10 / 255, 10 / 255] },
+};
+
+interface Drop {
+  cx: number;
+  cy: number;
+  R: number;
+  ink: boolean;
+  /** Total de partículas que a gota deposita */
+  K: number;
+  t0: number;
+  dur: number;
+  r2Prev: number;
+  remainder: number;
+  done: boolean;
+}
+
+interface SpawnRange {
+  start: number;
+  end: number;
+  cx: number;
+  cy: number;
+  rIn: number;
+  rOut: number;
+  shape: number;
+}
+
+const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
+
+/** Fração da massa de um disco com densidade parabólica (0 no centro e na borda) até o raio x em [0, 1]. */
+const cdf = (x: number): number => {
+  const c = clamp(x, 0, 1);
+  return 4 * c * c * c - 3 * c * c * c * c;
+};
+
+const easeOut = (t: number): number => 1 - (1 - t) ** 3;
+
+function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLShader {
+  const shader = gl.createShader(type);
+  if (!shader) throw new Error('Não foi possível criar o shader');
+  gl.shaderSource(shader, src);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(shader) ?? '';
+    gl.deleteShader(shader);
+    throw new Error(`Erro ao compilar shader: ${log}`);
+  }
+  return shader;
+}
+
+function link(gl: WebGL2RenderingContext, vs: string, fs: string, varyings?: string[]): WebGLProgram {
+  const program = gl.createProgram();
+  if (!program) throw new Error('Não foi possível criar o programa');
+  gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, vs));
+  gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, fs));
+  if (varyings) gl.transformFeedbackVaryings(program, varyings, gl.SEPARATE_ATTRIBS);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    const log = gl.getProgramInfoLog(program) ?? '';
+    gl.deleteProgram(program);
+    throw new Error(`Erro ao linkar programa: ${log}`);
+  }
+  return program;
+}
+
+export class InkEngine {
+  readonly canvas: HTMLCanvasElement;
+  readonly pool: number;
+  params: InkParams;
+  mode: InkMode;
+  autoDrops: boolean;
+
+  private readonly gl: WebGL2RenderingContext;
+  private readonly maxDpr: number;
+  private dpr = 1;
+  private width = 1;
+  private height = 1;
+
+  private readonly updateProg: WebGLProgram;
+  private readonly renderProg: WebGLProgram;
+  private readonly uu: Record<string, WebGLUniformLocation | null> = {};
+  private readonly ur: Record<string, WebGLUniformLocation | null> = {};
+  private readonly stateBufs: WebGLBuffer[];
+  private readonly idBuf: WebGLBuffer;
+  private readonly updateVaos: WebGLVertexArrayObject[];
+  private readonly renderVaos: WebGLVertexArrayObject[];
+  private readonly tf: WebGLTransformFeedback;
+  private cur = 0;
+
+  private drops: Drop[] = [];
+  private pending: SpawnRange[] = [];
+  private ptr = 0;
+  private spawned = 0;
+  private time = 0;
+  private noiseTime = 0;
+  private seed = 1;
+  private autoNext = 4;
+
+  private readonly dropData = new Float32Array(MAX_DROPS * 4);
+  private readonly rangeA = new Float32Array(MAX_RANGES * 4);
+  private readonly rangeB = new Float32Array(MAX_RANGES * 4);
+
+  private readonly pointerState = {
+    x: -1e4,
+    y: -1e4,
+    vx: 0,
+    vy: 0,
+    dirX: 1,
+    dirY: 0,
+    force: 0,
+    lastT: -1,
+    active: false,
+  };
+
+  private raf = 0;
+  private running = false;
+  private visible = true;
+  private lastFrame = 0;
+  private fpsAcc = 0;
+  private fpsCount = 0;
+  private fps = 0;
+  private readonly intersection: IntersectionObserver | null;
+  private readonly resizeObserver: ResizeObserver | null;
+
+  static isSupported(): boolean {
+    try {
+      return !!document.createElement('canvas').getContext('webgl2');
+    } catch {
+      return false;
+    }
+  }
+
+  constructor(canvas: HTMLCanvasElement, opts: InkOptions = {}) {
+    const gl = canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      preserveDrawingBuffer: false,
+      powerPreference: 'high-performance',
+    });
+    if (!gl) throw new Error('WebGL2 indisponível neste navegador');
+
+    this.canvas = canvas;
+    this.gl = gl;
+    this.pool = opts.poolSize ?? 1 << 18;
+    this.maxDpr = opts.maxDpr ?? 2;
+    this.mode = opts.mode ?? 'dark';
+    this.params = { ...DEFAULT_PARAMS, ...opts.params };
+    this.autoDrops = opts.autoDrops ?? false;
+
+    this.updateProg = link(gl, UPDATE_VS, EMPTY_FS, ['v_state']);
+    this.renderProg = link(gl, RENDER_VS, RENDER_FS);
+    for (const name of [
+      'u_dt', 'u_noiseTime', 'u_flow', 'u_cursor', 'u_cursorSigma',
+      'u_dropCount', 'u_drops', 'u_rangeCount', 'u_rangeA', 'u_rangeB', 'u_seed',
+    ]) {
+      this.uu[name] = gl.getUniformLocation(this.updateProg, name);
+    }
+    for (const name of ['u_resolution', 'u_pointSize', 'u_color', 'u_round']) {
+      this.ur[name] = gl.getUniformLocation(this.renderProg, name);
+    }
+
+    const zeros = new Float32Array(this.pool * 4);
+    this.stateBufs = [this.makeBuffer(zeros, gl.DYNAMIC_COPY), this.makeBuffer(zeros, gl.DYNAMIC_COPY)];
+    const ids = new Float32Array(this.pool);
+    for (let i = 0; i < this.pool; i++) ids[i] = i;
+    this.idBuf = this.makeBuffer(ids, gl.STATIC_DRAW);
+
+    const aState = gl.getAttribLocation(this.updateProg, 'a_state');
+    const aId = gl.getAttribLocation(this.updateProg, 'a_id');
+    const rState = gl.getAttribLocation(this.renderProg, 'a_state');
+
+    this.updateVaos = [0, 1].map((i) => {
+      const vao = gl.createVertexArray();
+      if (!vao) throw new Error('Não foi possível criar o VAO');
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.stateBufs[i]);
+      gl.enableVertexAttribArray(aState);
+      gl.vertexAttribPointer(aState, 4, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.idBuf);
+      gl.enableVertexAttribArray(aId);
+      gl.vertexAttribPointer(aId, 1, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null);
+      return vao;
+    });
+
+    this.renderVaos = [0, 1].map((i) => {
+      const vao = gl.createVertexArray();
+      if (!vao) throw new Error('Não foi possível criar o VAO');
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.stateBufs[i]);
+      gl.enableVertexAttribArray(rState);
+      gl.vertexAttribPointer(rState, 4, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null);
+      return vao;
+    });
+
+    const tf = gl.createTransformFeedback();
+    if (!tf) throw new Error('Transform feedback indisponível');
+    this.tf = tf;
+
+    // O buffer de saída do transform feedback não pode estar preso a
+    // ARRAY_BUFFER na hora do draw; o último bindBuffer acima deixaria.
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+
+    this.resize();
+
+    this.intersection =
+      typeof IntersectionObserver === 'undefined'
+        ? null
+        : new IntersectionObserver((entries) => {
+            for (const e of entries) this.visible = e.isIntersecting;
+          });
+    this.intersection?.observe(canvas);
+
+    this.resizeObserver =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.resize());
+    this.resizeObserver?.observe(canvas);
+
+    document.addEventListener('visibilitychange', this.onVisibility);
+  }
+
+  // ---------------------------------------------------------------- público
+
+  get stats(): InkStats {
+    return { fps: this.fps, spawned: this.spawned, pool: this.pool, activeDrops: this.drops.length };
+  }
+
+  setMode(mode: InkMode): void {
+    this.mode = mode;
+  }
+
+  setParams(patch: Partial<InkParams>): void {
+    this.params = { ...this.params, ...patch };
+  }
+
+  /** Uma gota de suminagashi: anéis alternados de tinta e água no ponto (x, y). */
+  sequence(x: number, y: number, scale = 1, delay = 0): void {
+    const R = this.params.bandWidth * scale;
+    const pairs = Math.max(1, Math.round(this.params.rings));
+    let t = delay;
+    for (let i = 0; i < pairs; i++) {
+      this.drop(x, y, R, true, t);
+      t += INK_DURATION + 0.05;
+      this.drop(x, y, R * WATER_RATIO, false, t);
+      t += WATER_DURATION + 0.05;
+    }
+  }
+
+  /** Uma gota isolada. `ink = false` é uma gota de água, que só empurra. */
+  drop(x: number, y: number, R: number, ink: boolean, delay = 0): void {
+    const dens = this.params.density / 100;
+    const K = ink ? Math.round(Math.PI * R * R * dens * (2 / 3)) : 0;
+    this.drops.push({
+      cx: x,
+      cy: y,
+      R,
+      ink,
+      K,
+      t0: this.time + delay,
+      dur: ink ? INK_DURATION : WATER_DURATION,
+      r2Prev: 0,
+      remainder: 0,
+      done: false,
+    });
+  }
+
+  /** Posição do ponteiro em px CSS relativos ao canvas. */
+  pointer(x: number, y: number): void {
+    const p = this.pointerState;
+    const now = performance.now() / 1000;
+    if (p.lastT >= 0) {
+      const dt = now - p.lastT;
+      if (dt > 0.001 && dt < 0.25) {
+        p.vx = p.vx * 0.4 + ((x - p.x) / dt) * 0.6;
+        p.vy = p.vy * 0.4 + ((y - p.y) / dt) * 0.6;
+      }
+    }
+    p.x = x;
+    p.y = y;
+    p.lastT = now;
+    p.active = true;
+  }
+
+  pointerLeave(): void {
+    const p = this.pointerState;
+    p.active = false;
+    p.vx = 0;
+    p.vy = 0;
+  }
+
+  /** Remove toda a tinta. */
+  clear(): void {
+    const gl = this.gl;
+    this.drops = [];
+    this.pending = [];
+    this.ptr = 0;
+    this.spawned = 0;
+    const zeros = new Float32Array(this.pool * 4);
+    for (const buf of this.stateBufs) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, zeros, gl.DYNAMIC_COPY);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  }
+
+  /** Avança a simulação sem desenhar, para a tela já abrir com tinta marmorizada. */
+  warmup(seconds: number, dt = 1 / 30): void {
+    const steps = Math.round(seconds / dt);
+    for (let i = 0; i < steps; i++) this.simulate(dt);
+    this.render();
+  }
+
+  start(): void {
+    if (this.running) return;
+    this.running = true;
+    this.lastFrame = performance.now();
+    this.raf = requestAnimationFrame(this.frame);
+  }
+
+  stop(): void {
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+  }
+
+  resize(): void {
+    const rect = this.canvas.getBoundingClientRect();
+    const w = Math.max(1, rect.width);
+    const h = Math.max(1, rect.height);
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr);
+    this.width = w;
+    this.height = h;
+    const pw = Math.round(w * this.dpr);
+    const ph = Math.round(h * this.dpr);
+    if (this.canvas.width !== pw || this.canvas.height !== ph) {
+      this.canvas.width = pw;
+      this.canvas.height = ph;
+    }
+  }
+
+  dispose(): void {
+    this.stop();
+    this.intersection?.disconnect();
+    this.resizeObserver?.disconnect();
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    const gl = this.gl;
+    for (const b of this.stateBufs) gl.deleteBuffer(b);
+    gl.deleteBuffer(this.idBuf);
+    for (const v of this.updateVaos) gl.deleteVertexArray(v);
+    for (const v of this.renderVaos) gl.deleteVertexArray(v);
+    gl.deleteTransformFeedback(this.tf);
+    gl.deleteProgram(this.updateProg);
+    gl.deleteProgram(this.renderProg);
+  }
+
+  // --------------------------------------------------------------- interno
+
+  private readonly onVisibility = (): void => {
+    if (document.visibilityState === 'visible') this.lastFrame = performance.now();
+  };
+
+  private readonly frame = (now: number): void => {
+    if (!this.running) return;
+    const dt = clamp((now - this.lastFrame) / 1000, 0, MAX_DT);
+    this.lastFrame = now;
+    if (this.visible && document.visibilityState === 'visible') {
+      this.simulate(dt);
+      this.render();
+      this.fpsAcc += dt;
+      this.fpsCount++;
+      if (this.fpsAcc >= 0.5) {
+        this.fps = Math.round(this.fpsCount / this.fpsAcc);
+        this.fpsAcc = 0;
+        this.fpsCount = 0;
+      }
+    }
+    this.raf = requestAnimationFrame(this.frame);
+  };
+
+  private makeBuffer(data: Float32Array, usage: number): WebGLBuffer {
+    const gl = this.gl;
+    const buf = gl.createBuffer();
+    if (!buf) throw new Error('Não foi possível criar o buffer');
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, data, usage);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    return buf;
+  }
+
+  private queueRange(n: number, cx: number, cy: number, rIn: number, rOut: number, shape: number): void {
+    let left = Math.floor(n);
+    while (left > 0) {
+      const take = Math.min(left, this.pool - this.ptr);
+      this.pending.push({ start: this.ptr, end: this.ptr + take, cx, cy, rIn, rOut, shape });
+      this.ptr = (this.ptr + take) % this.pool;
+      this.spawned = Math.min(this.spawned + take, this.pool);
+      left -= take;
+    }
+  }
+
+  /** Respingos soltos ao redor de uma gota de tinta que acabou de abrir. */
+  private splatter(drop: Drop): void {
+    const blobs = 3 + Math.floor(Math.random() * 4);
+    const dens = this.params.density / 100;
+    for (let i = 0; i < blobs; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = drop.R * (1.2 + Math.random() * 1.1);
+      const r = Math.random();
+      const rad = 1 + 7 * r * r;
+      const count = Math.max(2, Math.round(Math.PI * rad * rad * dens * 1.4));
+      this.queueRange(count, drop.cx + Math.cos(ang) * dist, drop.cy + Math.sin(ang) * dist, 0, rad, 1);
+    }
+  }
+
+  /** Avança as gotas ativas; preenche u_drops e enfileira os spawns. */
+  private collectDrops(): number {
+    const d = this.dropData;
+    d.fill(0);
+    let n = 0;
+    for (const drop of this.drops) {
+      if (drop.done || this.time < drop.t0) continue;
+      const tau = Math.min((this.time - drop.t0) / drop.dur, 1);
+      const r = drop.R * easeOut(tau);
+      const r2 = r * r;
+      const dr2 = r2 - drop.r2Prev;
+      if (dr2 > 1e-6 && n < MAX_DROPS) {
+        d[n * 4] = drop.cx;
+        d[n * 4 + 1] = drop.cy;
+        d[n * 4 + 2] = dr2;
+        n++;
+        if (drop.ink && drop.K > 0) {
+          const R2 = drop.R * drop.R;
+          const lo = Math.sqrt(Math.max(R2 - r2, 0)) / drop.R;
+          const hi = Math.sqrt(Math.max(R2 - drop.r2Prev, 0)) / drop.R;
+          const want = drop.K * (cdf(hi) - cdf(lo)) + drop.remainder;
+          const count = Math.floor(want);
+          drop.remainder = want - count;
+          const rOut = Math.sqrt(dr2);
+          if (count > 0) this.queueRange(count, drop.cx, drop.cy, 0, rOut, 1);
+          if (drop.r2Prev === 0) {
+            const halo = Math.round(drop.K * HALO_FRACTION);
+            if (halo > 0) this.queueRange(halo, drop.cx, drop.cy, rOut, Math.sqrt(dr2 + 0.32 * R2), 3);
+          }
+        }
+        drop.r2Prev = r2;
+      }
+      if (tau >= 1 && drop.r2Prev >= drop.R * drop.R - 1e-3) {
+        drop.done = true;
+        if (drop.ink) this.splatter(drop);
+      }
+    }
+    if (this.drops.some((x) => x.done)) this.drops = this.drops.filter((x) => !x.done);
+    return n;
+  }
+
+  private collectRanges(): number {
+    const a = this.rangeA;
+    const b = this.rangeB;
+    a.fill(0);
+    b.fill(0);
+    const n = Math.min(this.pending.length, MAX_RANGES);
+    for (let i = 0; i < n; i++) {
+      const r = this.pending[i];
+      a[i * 4] = r.start;
+      a[i * 4 + 1] = r.end;
+      a[i * 4 + 2] = r.cx;
+      a[i * 4 + 3] = r.cy;
+      b[i * 4] = r.rIn;
+      b[i * 4 + 1] = r.rOut;
+      b[i * 4 + 2] = r.shape;
+    }
+    if (n > 0) this.pending.splice(0, n);
+    return n;
+  }
+
+  private updatePointer(dt: number): void {
+    const p = this.pointerState;
+    const sp = Math.hypot(p.vx, p.vy);
+    if (sp > 1) {
+      p.dirX = p.vx / sp;
+      p.dirY = p.vy / sp;
+    }
+    const target = p.active ? Math.min(sp * 0.8, 700) * this.params.breath : 0;
+    const tau = target > p.force ? 0.05 : 0.35;
+    p.force += (target - p.force) * (1 - Math.exp(-dt / tau));
+    const decay = Math.exp(-dt / 0.15);
+    p.vx *= decay;
+    p.vy *= decay;
+  }
+
+  private updateAuto(): void {
+    if (!this.autoDrops || this.time < this.autoNext) return;
+    const x = this.width * (0.15 + Math.random() * 0.7);
+    const y = this.height * (0.15 + Math.random() * 0.7);
+    this.sequence(x, y, 0.6 + Math.random() * 0.7);
+    this.autoNext = this.time + 8 + Math.random() * 8;
+  }
+
+  private simulate(dt: number): void {
+    const gl = this.gl;
+    const uu = this.uu;
+    this.time += dt;
+    this.noiseTime += dt * 0.05 * this.params.speed;
+    this.updatePointer(dt);
+    this.updateAuto();
+    const dropCount = this.collectDrops();
+    const rangeCount = this.collectRanges();
+    this.seed = (this.seed + 1) % 16777216;
+
+    const sp = this.params.speed;
+    const p = this.pointerState;
+
+    gl.useProgram(this.updateProg);
+    gl.uniform1f(uu.u_dt, dt);
+    gl.uniform1f(uu.u_noiseTime, this.noiseTime);
+    gl.uniform4f(uu.u_flow, 18 * sp, 1 / 760, 4 * sp, 1 / 240);
+    gl.uniform4f(uu.u_cursor, p.x, p.y, p.dirX * p.force, p.dirY * p.force);
+    gl.uniform1f(uu.u_cursorSigma, 70);
+    gl.uniform1i(uu.u_dropCount, dropCount);
+    gl.uniform4fv(uu.u_drops, this.dropData);
+    gl.uniform1i(uu.u_rangeCount, rangeCount);
+    gl.uniform4fv(uu.u_rangeA, this.rangeA);
+    gl.uniform4fv(uu.u_rangeB, this.rangeB);
+    gl.uniform1f(uu.u_seed, this.seed);
+
+    gl.bindVertexArray(this.updateVaos[this.cur]);
+    gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, this.tf);
+    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, this.stateBufs[1 - this.cur]);
+    gl.enable(gl.RASTERIZER_DISCARD);
+    gl.beginTransformFeedback(gl.POINTS);
+    gl.drawArrays(gl.POINTS, 0, this.pool);
+    gl.endTransformFeedback();
+    gl.disable(gl.RASTERIZER_DISCARD);
+    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+    gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+    gl.bindVertexArray(null);
+    this.cur = 1 - this.cur;
+  }
+
+  private render(): void {
+    const gl = this.gl;
+    const ur = this.ur;
+    const pal = PALETTE[this.mode];
+    const size = Math.max(1, this.params.dotSize * this.dpr);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.clearColor(pal.bg[0], pal.bg[1], pal.bg[2], 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+
+    gl.useProgram(this.renderProg);
+    gl.uniform2f(ur.u_resolution, this.width, this.height);
+    gl.uniform1f(ur.u_pointSize, size);
+    gl.uniform4f(ur.u_color, pal.fg[0], pal.fg[1], pal.fg[2], 1);
+    gl.uniform1f(ur.u_round, size > 2.5 ? 1 : 0);
+    gl.bindVertexArray(this.renderVaos[this.cur]);
+    gl.drawArrays(gl.POINTS, 0, this.pool);
+    gl.bindVertexArray(null);
+  }
+}

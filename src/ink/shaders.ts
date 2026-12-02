@@ -1,0 +1,198 @@
+/**
+ * Shaders do motor de tinta em pontos (WebGL2, GLSL ES 3.00).
+ *
+ * UPDATE_VS roda por transform feedback: lê o estado de cada partícula
+ * (x, y, viva, semente) e escreve o estado seguinte. Nada passa pela CPU.
+ * RENDER_VS/RENDER_FS desenham cada partícula viva como um ponto sólido.
+ */
+
+/** Simplex noise 3D (Ashima Arts / Stefan Gustavson, licença MIT). */
+const NOISE_GLSL = /* glsl */ `
+vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec4 permute(vec4 x) { return mod289(((x * 34.0) + 1.0) * x); }
+vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+
+float snoise(vec3 v) {
+  const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
+  const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+  vec3 i = floor(v + dot(v, C.yyy));
+  vec3 x0 = v - i + dot(i, C.xxx);
+  vec3 g = step(x0.yzx, x0.xyz);
+  vec3 l = 1.0 - g;
+  vec3 i1 = min(g.xyz, l.zxy);
+  vec3 i2 = max(g.xyz, l.zxy);
+  vec3 x1 = x0 - i1 + C.xxx;
+  vec3 x2 = x0 - i2 + C.yyy;
+  vec3 x3 = x0 - D.yyy;
+  i = mod289(i);
+  vec4 p = permute(permute(permute(
+            i.z + vec4(0.0, i1.z, i2.z, 1.0))
+          + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+          + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+  float n_ = 0.142857142857;
+  vec3 ns = n_ * D.wyz - D.xzx;
+  vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+  vec4 x_ = floor(j * ns.z);
+  vec4 y_ = floor(j - 7.0 * x_);
+  vec4 x = x_ * ns.x + ns.yyyy;
+  vec4 y = y_ * ns.x + ns.yyyy;
+  vec4 h = 1.0 - abs(x) - abs(y);
+  vec4 b0 = vec4(x.xy, y.xy);
+  vec4 b1 = vec4(x.zw, y.zw);
+  vec4 s0 = floor(b0) * 2.0 + 1.0;
+  vec4 s1 = floor(b1) * 2.0 + 1.0;
+  vec4 sh = -step(h, vec4(0.0));
+  vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
+  vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+  vec3 p0 = vec3(a0.xy, h.x);
+  vec3 p1 = vec3(a0.zw, h.y);
+  vec3 p2 = vec3(a1.xy, h.z);
+  vec3 p3 = vec3(a1.zw, h.w);
+  vec4 norm = taylorInvSqrt(vec4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3)));
+  p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+  vec4 m = max(0.6 - vec4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
+  m = m * m;
+  return 42.0 * dot(m * m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
+}
+`;
+
+export const UPDATE_VS = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+
+in vec4 a_state;   // x, y (px CSS), viva (0/1), semente
+in float a_id;     // índice da partícula no pool
+
+uniform float u_dt;          // segundos
+uniform float u_noiseTime;   // tempo do ruído (já escalado pela velocidade)
+uniform vec4 u_flow;         // amp1 (px/s), escala1 (1/px), amp2, escala2
+uniform vec4 u_cursor;       // x, y, dir.x * força, dir.y * força
+uniform float u_cursorSigma; // largura do sopro (px)
+uniform int u_dropCount;
+uniform vec4 u_drops[8];     // cx, cy, incremento de r², 0
+uniform int u_rangeCount;
+uniform vec4 u_rangeA[16];   // id inicial, id final, cx, cy
+uniform vec4 u_rangeB[16];   // raio interno, raio externo, expoente, 0
+uniform float u_seed;
+
+out vec4 v_state;
+
+${NOISE_GLSL}
+
+uint hashu(uint x) {
+  x ^= x >> 16u; x *= 0x7feb352du;
+  x ^= x >> 15u; x *= 0x846ca68bu;
+  x ^= x >> 16u;
+  return x;
+}
+
+float rand(uint id, uint salt) {
+  return float(hashu(id * 0x9e3779b1u ^ hashu(salt))) / 4294967296.0;
+}
+
+// Velocidade divergente-livre: rotacional de um campo escalar de ruído.
+// s escala o domínio por eixo; s.x < s.y alonga as estruturas na horizontal,
+// e o resultado continua sendo o rotacional de um campo em p, logo sem divergência.
+vec2 curl(vec2 p, vec2 s, float t, float e) {
+  vec2 q = p * s;
+  float nx = snoise(vec3(q.x + e, q.y, t)) - snoise(vec3(q.x - e, q.y, t));
+  float ny = snoise(vec3(q.x, q.y + e, t)) - snoise(vec3(q.x, q.y - e, t));
+  return vec2(ny * s.y, -nx * s.x) / (2.0 * e * s.y);
+}
+
+void main() {
+  vec4 s = a_state;
+  uint id = uint(a_id);
+  uint seed = uint(u_seed);
+
+  // 1. Nascimento: a partícula cai numa faixa de spawn desta frame.
+  for (int i = 0; i < 16; i++) {
+    if (i >= u_rangeCount) break;
+    vec4 ra = u_rangeA[i];
+    if (a_id >= ra.x && a_id < ra.y) {
+      vec4 rb = u_rangeB[i];
+      float h1 = rand(id, seed);
+      float h2 = rand(id, seed + 7919u);
+      float u = pow(h1, rb.z);
+      float rr = sqrt(mix(rb.x * rb.x, rb.y * rb.y, u));
+      float ang = h2 * 6.28318530718;
+      v_state = vec4(ra.z + cos(ang) * rr, ra.w + sin(ang) * rr, 1.0, h2);
+      return;
+    }
+  }
+
+  if (s.z < 0.5) { v_state = s; return; }
+
+  vec2 p = s.xy;
+
+  // 2. Gotas: todo ponto a distância d do centro vai para sqrt(d² + Δr²).
+  for (int i = 0; i < 8; i++) {
+    if (i >= u_dropCount) break;
+    vec4 d = u_drops[i];
+    vec2 q = p - d.xy;
+    float d2 = max(dot(q, q), 1e-4);
+    p = d.xy + q * sqrt(1.0 + d.z / d2);
+  }
+
+  // 3. Fluxo: uma escala grande e alongada (faixas) e uma pequena (ondulação).
+  vec2 v = u_flow.x * curl(p, vec2(u_flow.y * 0.45, u_flow.y), u_noiseTime, 0.002)
+         + u_flow.z * curl(p + 1300.0, vec2(u_flow.w), u_noiseTime * 1.7 + 5.0, 0.004);
+
+  // 4. Sopro do cursor: jato à frente do ponteiro, com abertura lateral.
+  float f2 = dot(u_cursor.zw, u_cursor.zw);
+  if (f2 > 1e-6) {
+    float force = sqrt(f2);
+    vec2 dir = u_cursor.zw / force;
+    vec2 perp = vec2(-dir.y, dir.x);
+    vec2 cq = p - u_cursor.xy;
+    float along = dot(cq, dir);
+    float side = dot(cq, perp);
+    float sig = u_cursorSigma;
+    float g = exp(-(side * side) / (2.0 * sig * sig))
+            * exp(-((along - sig) * (along - sig)) / (8.0 * sig * sig));
+    v += dir * force * g;
+    v += perp * sign(side) * force * 0.35 * g * min(abs(side) / sig, 1.0);
+  }
+
+  p += v * u_dt;
+  v_state = vec4(p, 1.0, s.w);
+}
+`;
+
+export const EMPTY_FS = /* glsl */ `#version 300 es
+precision highp float;
+out vec4 o;
+void main() { o = vec4(0.0); }
+`;
+
+export const RENDER_VS = /* glsl */ `#version 300 es
+precision highp float;
+in vec4 a_state;
+uniform vec2 u_resolution; // px CSS
+uniform float u_pointSize; // px de dispositivo
+void main() {
+  if (a_state.z < 0.5) {
+    gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
+    gl_PointSize = 0.0;
+    return;
+  }
+  vec2 c = a_state.xy / u_resolution * 2.0 - 1.0;
+  gl_Position = vec4(c.x, -c.y, 0.0, 1.0);
+  gl_PointSize = u_pointSize;
+}
+`;
+
+export const RENDER_FS = /* glsl */ `#version 300 es
+precision highp float;
+uniform vec4 u_color;
+uniform float u_round;
+out vec4 outColor;
+void main() {
+  if (u_round > 0.5) {
+    vec2 d = gl_PointCoord - 0.5;
+    if (dot(d, d) > 0.25) discard;
+  }
+  outColor = u_color;
+}
+`;

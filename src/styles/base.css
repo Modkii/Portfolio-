@@ -58,6 +58,10 @@ canvas {
   max-width: 100%;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 button {
   font: inherit;
   color: inherit;
@@ -128,6 +132,16 @@ button {
   background: var(--bg);
   color: var(--fg);
   text-decoration: none;
+}
+
+.btn--ghost {
+  background: transparent;
+  color: var(--fg);
+}
+
+.btn--ghost:hover {
+  background: var(--fg);
+  color: var(--bg);
 }
 
 .sr-only {
