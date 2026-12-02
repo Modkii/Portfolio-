@@ -169,7 +169,7 @@ function project(p: Project, index: number): string {
           <p class="project__desc" data-reveal>${esc(p.description)}</p>
           <ul class="project__stack label">${stack}</ul>
           <p class="project__meta label">
-            <span class="project__year">${esc(p.year)}</span>
+            <span class="project__context">${esc(p.context)}</span>
             ${links}
           </p>
         </div>

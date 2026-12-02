@@ -24,7 +24,7 @@ H) existem só no dev server; não entram no build.
 ## Editar os textos
 
 Tudo que aparece na página vem de um arquivo: [`src/content.ts`](src/content.ts).
-Troque os textos entre colchetes pelos seus. Quebra de linha em título é `\n`
+Os dados do currículo já estão nele; o que ficou entre colchetes é espaço para preencher. Quebra de linha em título é `\n`
 dentro da string. Nenhum texto fica fixo no HTML.
 
 Seções, na ordem do arquivo: `meta` (título da aba e descrição), `nav`,

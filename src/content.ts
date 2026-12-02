@@ -1,7 +1,7 @@
 /**
  * Todo o conteúdo do site vive neste arquivo.
  *
- * - Troque os textos entre colchetes pelos seus. Nenhum texto fica fixo no markup.
+ * - O que ainda está entre colchetes é um espaço para preencher. Nenhum texto fica fixo no markup.
  * - Quebra de linha em títulos: use "\n" dentro da string.
  * - Imagens: coloque os arquivos em /public/img e aponte o caminho em `src`
  *   (ex.: "/img/projeto-1.jpg"). Com `src: null` a página mostra um bloco
@@ -33,7 +33,8 @@ export interface Project {
   title: string;
   description: string;
   stack: string[];
-  year: string;
+  /** Etiqueta curta ao lado dos links: ano, edital, cliente (ex.: "2025", "Challenge FIAP") */
+  context: string;
   links: Link[];
   image: ImageSlot;
 }
@@ -96,12 +97,13 @@ export interface SiteContent {
 export const content: SiteContent = {
   meta: {
     lang: 'pt-BR',
-    title: '[SEU NOME], Engenheiro de Software',
-    description: '[DESCRIÇÃO PARA BUSCADORES E REDES, ATÉ 155 CARACTERES, EM UMA FRASE]',
+    title: 'Gabriel Matias Simões, Engenheiro de Software',
+    description:
+      'Portfólio de Gabriel Matias Simões, estudante de Engenharia de Software na FIAP com foco em IA, visão computacional e desenvolvimento full stack.',
   },
 
   nav: {
-    name: '[SEU NOME]',
+    name: 'Gabriel Matias',
     ariaLabel: 'Seções do site',
     skipLabel: 'Pular para o conteúdo',
     links: [
@@ -114,13 +116,14 @@ export const content: SiteContent = {
 
   hero: {
     number: '01',
-    name: '[SEU NOME]',
+    name: 'Gabriel Matias Simões',
     role: 'Engenheiro\nde Software',
-    intro: '[FRASE DE APRESENTAÇÃO, ATÉ 20 PALAVRAS: O QUE VOCÊ FAZ, PARA QUEM E O QUE TE MOVE]',
+    intro:
+      'Estudante de Engenharia de Software na FIAP, com foco em inteligência artificial, visão computacional e desenvolvimento full stack.',
     corners: {
       location: '[CIDADE, UF]',
       year: '2026',
-      availability: '[DISPONÍVEL PARA NOVOS PROJETOS]',
+      availability: '[DISPONÍVEL PARA ESTÁGIO E NOVOS PROJETOS]',
     },
     scrollHint: 'Rolar',
   },
@@ -128,76 +131,75 @@ export const content: SiteContent = {
   about: {
     number: '02',
     title: 'Sobre',
-    lead: '[UMA LINHA QUE RESUME QUEM VOCÊ É, ATÉ 15 PALAVRAS]',
+    lead: 'Engenharia de Software em formação, com foco em IA, machine learning e full stack.',
     blocks: [
-      '[BLOCO 1, TRAJETÓRIA: ONDE COMEÇOU, O QUE FAZ HOJE E O QUE PROCURA. ENTRE 40 E 60 PALAVRAS, O BASTANTE PARA QUATRO LINHAS NESTA COLUNA.]',
-      '[BLOCO 2, COMO VOCÊ TRABALHA: O QUE VALORIZA EM CÓDIGO, EM TIMES E EM PRODUTO. ENTRE 40 E 60 PALAVRAS.]',
-      '[BLOCO 3, OPCIONAL, FORA DO TRABALHO: FOTOGRAFIA E OUTROS INTERESSES. ATÉ 40 PALAVRAS.]',
+      'Curso Engenharia de Software na FIAP, turma de 2024 a 2027. No caminho, construí sistemas completos: sensores IoT em Python falando com APIs REST em Java e Spring Boot, apps em React Native, bancos Oracle, testes com JUnit e Postman. Gosto de levar uma ideia até o app funcionando na mão de alguém.',
+      'Tenho experiência prática em integração de APIs, visão computacional e automação de dados: analisei imagens médicas com modelos YOLO e montei plataformas interativas com dados em tempo real. Perfil analítico e orientado a resultados, com aprendizado contínuo e gosto por resolver problemas.',
+      'Fora do código, faço fotografia urbana autoral: composição, luz e narrativa visual, com edição no Lightroom e técnicas de processamento de imagem.',
     ],
     stack: {
       label: 'Stack e ferramentas',
       items: [
-        '[LINGUAGEM 1]',
-        '[LINGUAGEM 2]',
-        '[FRAMEWORK 1]',
-        '[FRAMEWORK 2]',
-        '[BANCO DE DADOS]',
-        '[INFRA OU CLOUD]',
-        '[FERRAMENTA 1]',
-        '[FERRAMENTA 2]',
+        'Python',
+        'Java · Spring Boot',
+        'React · React Native (Expo)',
+        'JavaScript · Node.js',
+        'Flutter · Firebase',
+        'Oracle · SQL',
+        'AWS · Azure',
+        'YOLO · Visão computacional',
+        'Git · JUnit · Postman',
       ],
     },
     facts: [
+      { label: 'Formação', value: 'Engenharia de Software, FIAP (2024 a 2027)' },
+      { label: 'Foco', value: 'IA, visão computacional e full stack' },
+      { label: 'Idiomas', value: 'Português nativo, inglês avançado' },
       { label: 'Base', value: '[CIDADE, UF]' },
-      { label: 'Experiência', value: '[N ANOS]' },
-      { label: 'Foco', value: '[ÁREA PRINCIPAL, EX.: BACK-END]' },
-      { label: 'Idiomas', value: '[PORTUGUÊS, INGLÊS]' },
     ],
   },
 
   projects: {
     number: '03',
     title: 'Projetos',
-    lead: '[UMA LINHA SOBRE O TIPO DE TRABALHO QUE VOCÊ MOSTRA AQUI, ATÉ 15 PALAVRAS]',
+    lead: 'Sistemas completos, do sensor IoT à API e ao aplicativo no celular.',
     linksLabel: 'Links',
     items: [
       {
-        title: '[NOME DO PROJETO 1]',
-        description: '[O QUE É, PARA QUEM E QUAL FOI O SEU PAPEL. ENTRE 25 E 40 PALAVRAS, DUAS OU TRÊS LINHAS.]',
-        stack: ['[TECNOLOGIA]', '[TECNOLOGIA]', '[TECNOLOGIA]'],
-        year: '[ANO]',
-        links: [
-          { label: 'Repositório', href: '[LINK DO REPOSITÓRIO]', external: true },
-          { label: 'Demo', href: '[LINK DA DEMO]', external: true },
-        ],
-        image: { src: null, alt: '[DESCRIÇÃO DA IMAGEM DO PROJETO 1]', ratio: '16:10', recommended: '1600 x 1000 px' },
+        title: 'Alerta Enchente',
+        description:
+          'Monitoramento de enchentes por bairro: sensores IoT simulados em Python enviam o nível do rio e a intensidade da chuva a uma API REST em Java e Spring Boot, que dispara alertas em três níveis para um app React Native em tempo real. Segurança com Spring Security, JWT e BCrypt.',
+        stack: ['Python', 'Java', 'Spring Boot', 'Spring Security · JWT', 'Oracle', 'React Native (Expo)', 'JUnit'],
+        context: 'Global Solution FIAP',
+        links: [{ label: 'Repositório', href: 'https://github.com/Modkii/flood-alert', external: true }],
+        image: { src: null, alt: '[IMAGEM DO ALERTA ENCHENTE: TELA DO APP COM OS ALERTAS POR BAIRRO]', ratio: '16:10', recommended: '1600 x 1000 px' },
       },
       {
-        title: '[NOME DO PROJETO 2]',
-        description: '[O QUE É, PARA QUEM E QUAL FOI O SEU PAPEL. ENTRE 25 E 40 PALAVRAS, DUAS OU TRÊS LINHAS.]',
-        stack: ['[TECNOLOGIA]', '[TECNOLOGIA]', '[TECNOLOGIA]', '[TECNOLOGIA]'],
-        year: '[ANO]',
+        title: 'PortãoZero',
+        description:
+          'Embarque sem fila: liga a compra da passagem ao terminal rodoviário, com check-in que recomenda o portão mais rápido, bilhete com QR assinado (HMAC) que funciona offline, avisos de plataforma em tempo real, modo fiscal com leitura pela câmera e painel web do terminal.',
+        stack: ['React Native (Expo)', 'Java', 'Spring Boot', 'JPA · H2', 'HMAC', 'JUnit'],
+        context: 'Challenge FIAP · ClickBus',
+        links: [{ label: 'Repositório', href: 'https://github.com/Modkii/Port-o-Zero', external: true }],
+        image: { src: null, alt: '[IMAGEM DO PORTÃOZERO: BILHETE COM QR E PAINEL DO TERMINAL]', ratio: '16:10', recommended: '1600 x 1000 px' },
+      },
+      {
+        title: 'LUPA',
+        description:
+          'App para moradores reportarem e verem problemas de infraestrutura e segurança da comunidade: falta de água e luz, risco de desabamento, assaltos. Cada relato vai para um mapa interativo que mostra onde a atenção é urgente, para moradores e autoridades.',
+        stack: ['App mobile', 'Mapa interativo', '[TECNOLOGIAS]'],
+        context: 'Comunidades',
         links: [{ label: 'Repositório', href: '[LINK DO REPOSITÓRIO]', external: true }],
-        image: { src: null, alt: '[DESCRIÇÃO DA IMAGEM DO PROJETO 2]', ratio: '16:10', recommended: '1600 x 1000 px' },
+        image: { src: null, alt: '[IMAGEM DO LUPA: MAPA COM OS PROBLEMAS MARCADOS]', ratio: '16:10', recommended: '1600 x 1000 px' },
       },
       {
-        title: '[NOME DO PROJETO 3]',
-        description: '[O QUE É, PARA QUEM E QUAL FOI O SEU PAPEL. ENTRE 25 E 40 PALAVRAS, DUAS OU TRÊS LINHAS.]',
-        stack: ['[TECNOLOGIA]', '[TECNOLOGIA]'],
-        year: '[ANO]',
-        links: [
-          { label: 'Repositório', href: '[LINK DO REPOSITÓRIO]', external: true },
-          { label: 'Demo', href: '[LINK DA DEMO]', external: true },
-        ],
-        image: { src: null, alt: '[DESCRIÇÃO DA IMAGEM DO PROJETO 3]', ratio: '16:10', recommended: '1600 x 1000 px' },
-      },
-      {
-        title: '[NOME DO PROJETO 4]',
-        description: '[O QUE É, PARA QUEM E QUAL FOI O SEU PAPEL. ENTRE 25 E 40 PALAVRAS, DUAS OU TRÊS LINHAS.]',
-        stack: ['[TECNOLOGIA]', '[TECNOLOGIA]', '[TECNOLOGIA]'],
-        year: '[ANO]',
-        links: [{ label: 'Demo', href: '[LINK DA DEMO]', external: true }],
-        image: { src: null, alt: '[DESCRIÇÃO DA IMAGEM DO PROJETO 4]', ratio: '16:10', recommended: '1600 x 1000 px' },
+        title: 'SampleView',
+        description:
+          'Análise de amostras médicas com YOLO: o sistema lê as imagens, gera máscaras de segmentação, calcula o volume das estruturas e aponta as áreas de risco para quem avalia o exame.',
+        stack: ['Python', 'YOLO', 'Visão computacional', 'Processamento de imagem'],
+        context: 'Imagens médicas',
+        links: [{ label: 'Repositório', href: '[LINK DO REPOSITÓRIO]', external: true }],
+        image: { src: null, alt: '[IMAGEM DO SAMPLEVIEW: AMOSTRA COM A MÁSCARA DE SEGMENTAÇÃO]', ratio: '16:10', recommended: '1600 x 1000 px' },
       },
     ],
   },
@@ -205,7 +207,7 @@ export const content: SiteContent = {
   photography: {
     number: '04',
     title: 'Fotografia',
-    lead: '[UMA LINHA SOBRE SUA RELAÇÃO COM A FOTOGRAFIA, ATÉ 15 PALAVRAS]',
+    lead: 'Fotografia urbana autoral: composição, luz e narrativa visual, editada no Lightroom.',
     photos: [
       { image: { src: null, alt: '[DESCRIÇÃO DA FOTO 1]', ratio: '3:2', recommended: '1800 x 1200 px' }, place: '[LOCAL]', year: '[ANO]' },
       { image: { src: null, alt: '[DESCRIÇÃO DA FOTO 2]', ratio: '2:3', recommended: '1200 x 1800 px' }, place: '[LOCAL]', year: '[ANO]' },
@@ -220,20 +222,23 @@ export const content: SiteContent = {
   contact: {
     number: '05',
     title: 'Contato',
-    lead: '[UMA LINHA SOBRE O QUE VOCÊ ESTÁ ABERTO A RECEBER, ATÉ 15 PALAVRAS]',
-    headline: '[FRASE GRANDE DE CONVITE, ATÉ 8 PALAVRAS]',
+    lead: 'Para projetos, oportunidades ou uma conversa sobre código e fotografia.',
+    headline: 'Vamos construir\nalguma coisa?',
     emailLabel: 'E-mail',
     linksLabel: 'Links',
     topLabel: 'Voltar ao topo',
-    email: '[SEU@EMAIL.COM]',
+    email: 'gabrielmsimoes@icloud.com',
     columns: [
-      { title: 'Código', links: [{ label: 'GitHub', href: '[LINK DO GITHUB]', external: true }] },
-      { title: 'Rede', links: [{ label: 'LinkedIn', href: '[LINK DO LINKEDIN]', external: true }] },
+      { title: 'Código', links: [{ label: 'GitHub', href: 'https://github.com/Modkii', external: true }] },
+      {
+        title: 'Rede',
+        links: [{ label: 'LinkedIn', href: 'https://www.linkedin.com/in/gabriel-matias-simoes-5a55562b7/', external: true }],
+      },
       { title: 'Fotografia', links: [{ label: 'Instagram', href: '[LINK DO INSTAGRAM]', external: true }] },
       { title: 'Documentos', links: [{ label: 'Currículo (PDF)', href: '[/curriculo.pdf]' }] },
     ],
     footer: {
-      copyright: '© 2026 [SEU NOME]',
+      copyright: '© 2026 Gabriel Matias Simões',
       note: '[CIDADE, UF]',
     },
   },

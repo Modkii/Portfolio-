@@ -16,6 +16,23 @@ nova deve conseguir continuar o trabalho só com este documento e o código.
 | 6 | Contato e coreografia de scroll | Aprovada em 02/12/2026 (com o indicador de rolar em todas as seções) |
 | 7 | Acabamento | Concluída, aguardando aprovação |
 
+## Conteúdo real: dados do currículo (02/12/2026)
+
+Pedido: "agora vamos adicionar os dados. primeiro adicione os dados desse [CV em PDF]. Na parte de projetos os primeiros devem ser os flood-alert, portao zero e Lupa. adicione somente os dados mais importantes do cv".
+
+O que entrou em `src/content.ts`, a partir do PDF do currículo:
+
+- Nome (Gabriel Matias Simões; o CV escreve SIMOES em caixa alta e o acento foi assumido), título da aba e descrição para buscadores.
+- Hero: frase de apresentação tirada do resumo profissional.
+- Sobre: três blocos (formação na FIAP de 2024 a 2027 e os sistemas construídos; experiência prática com APIs, visão computacional e YOLO; fotografia urbana), stack com nove itens escolhidos da lista de competências e os fatos de formação, foco e idiomas.
+- Projetos, nesta ordem: Alerta Enchente (flood-alert), PortãoZero, LUPA, SampleView. E-Race Verse e a experiência de oficina mecânica ficaram de fora por serem menos relevantes. O campo `year` do projeto virou `context` (etiqueta curta ao lado dos links: edital, cliente ou ano), porque o CV não traz anos e traz o contexto (Global Solution FIAP, Challenge FIAP com a ClickBus).
+- Fotografia: só a linha de abertura (fotografia urbana autoral, Lightroom). As fotos continuam placeholders.
+- Contato: e-mail, GitHub (Modkii) e LinkedIn. Telefone e CPF não entram no site.
+
+Ainda entre colchetes, porque o CV não informa: cidade e UF (hero, fatos e rodapé), disponibilidade, stack e repositório do LUPA, repositório do SampleView, Instagram, link do currículo em PDF (o PDF atual tem CPF e telefone; gerar uma versão sem esses dados antes de publicar), fotos, legendas e o link "Ver mais".
+
+Verificação: tsc e build limpos, console sem erros, capturas em 1440 px das seções 01, 02, 03 e 05 pelo Playwright (`.playwright-mcp/dados-*.jpg`); a página aberta no Chrome do usuário e no painel do app recarregou pelo HMR do Vite.
+
 ## Direção adicional do cliente (02/12/2026): tinta no site inteiro
 
 Depois da fase 3 o cliente pediu que o suminagashi valha para o site todo:
