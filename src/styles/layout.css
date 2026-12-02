@@ -150,7 +150,7 @@ footer {
 .hero__corner,
 .hero__num,
 .hero__name,
-.hero__scroll,
+.scroll-hint,
 .hero__avail {
   -webkit-text-stroke: 0.18em var(--bg);
   paint-order: stroke fill;
@@ -165,7 +165,7 @@ footer {
   .hero__corner,
   .hero__num,
   .hero__name,
-  .hero__scroll,
+  .scroll-hint,
   .hero__avail {
     -webkit-text-stroke: 0;
     text-shadow:
@@ -176,29 +176,45 @@ footer {
   }
 }
 
-/* Linha de baixo: indicador de scroll e disponibilidade */
-.hero__scroll {
-  grid-column: 1 / span 4;
-  grid-row: 5;
+/* Indicador de rolar: em todas as seções ------------------------- */
+.scroll-hint {
   display: inline-flex;
   align-items: center;
-  gap: var(--s-2);
-  justify-self: start;
-  margin-top: var(--s-8);
+  gap: var(--s-3);
   color: var(--fg-2);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
 }
 
-.hero__scroll:hover {
+.scroll-hint:hover {
   color: var(--fg);
   text-decoration: none;
 }
 
-.hero__scroll-line {
+.scroll-hint__line {
   display: block;
   width: var(--line-w);
-  height: 2.5rem;
+  height: 3.5rem;
   background: currentColor;
   animation: scroll-line 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.scroll-hint--up .scroll-hint__line {
+  animation-direction: reverse;
+}
+
+.section__scroll {
+  margin-top: var(--s-12);
+}
+
+/* No hero, fica na linha de baixo ao lado da disponibilidade */
+.hero__scroll {
+  grid-column: 1 / span 4;
+  grid-row: 5;
+  justify-self: start;
+  margin-top: var(--s-8);
 }
 
 @keyframes scroll-line {
@@ -221,7 +237,7 @@ footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero__scroll-line {
+  .scroll-hint__line {
     animation: none;
   }
 }

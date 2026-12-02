@@ -64,6 +64,15 @@ function nav(c: SiteContent['nav']): string {
 </header>`;
 }
 
+/** Indicador de rolar: linha de 1px que cresce e encolhe, mais o rótulo. */
+function scrollHint(target: string, label: string, opts: { className?: string; up?: boolean } = {}): string {
+  const cls = ['scroll-hint', opts.up ? 'scroll-hint--up' : '', opts.className ?? ''].filter(Boolean).join(' ');
+  return `<a class="${cls}" href="${esc(target)}" data-quiet data-lit>
+      <span class="scroll-hint__line" aria-hidden="true"></span>
+      <span class="scroll-hint__label">${esc(label)}</span>
+    </a>`;
+}
+
 function hero(c: SiteContent['hero'], scrollTarget: string): string {
   return `
 <section class="hero" id="inicio" aria-labelledby="hero-title">
@@ -74,10 +83,7 @@ function hero(c: SiteContent['hero'], scrollTarget: string): string {
     <span class="hero__num label" data-quiet>${esc(c.number)}</span>
     <p class="hero__name label" data-quiet>${esc(c.name)}</p>
     <p class="hero__intro" data-quiet>${esc(c.intro)}</p>
-    <a class="hero__scroll micro" href="${esc(scrollTarget)}" data-quiet>
-      <span class="hero__scroll-line" aria-hidden="true"></span>
-      <span>${esc(c.scrollHint)}</span>
-    </a>
+    ${scrollHint(scrollTarget, c.scrollHint, { className: 'hero__scroll' })}
     <p class="hero__avail micro" data-quiet>${esc(c.corners.availability)}</p>
   </div>
 </section>`;
@@ -96,17 +102,23 @@ interface SectionOptions {
   tag?: 'section' | 'footer';
   theme?: 'light';
   body?: string;
+  /** Indicador de rolar no fim da seção: alvo e rótulo */
+  scroll?: { target: string; label: string; up?: boolean };
 }
 
 function section(s: SectionHead, id: string, opts: SectionOptions = {}): string {
   const tag = opts.tag ?? 'section';
   const theme = opts.theme ? ` data-theme="${opts.theme}"` : '';
   const body = opts.body ?? '<div class="section__body"></div>';
+  const hint = opts.scroll
+    ? `
+    <div class="section__scroll">${scrollHint(opts.scroll.target, opts.scroll.label, { up: opts.scroll.up })}</div>`
+    : '';
 
   return `
 <${tag} class="section" id="${id}" aria-labelledby="${id}-title"${theme}>
   <div class="wrap">${sectionHead(s, id)}
-    ${body}
+    ${body}${hint}
   </div>
 </${tag}>`;
 }
@@ -225,10 +237,18 @@ export function renderPage(c: SiteContent): string {
     nav(c.nav),
     '<main>',
     hero(c.hero, c.nav.links[0]?.href ?? '#sobre'),
-    section(c.about, 'sobre', { body: about(c.about) }),
-    section(c.projects, 'projetos', { body: projects(c.projects) }),
-    section(c.photography, 'fotografia', { theme: 'light', body: photography(c.photography) }),
+    section(c.about, 'sobre', { body: about(c.about), scroll: { target: '#projetos', label: c.hero.scrollHint } }),
+    section(c.projects, 'projetos', { body: projects(c.projects), scroll: { target: '#fotografia', label: c.hero.scrollHint } }),
+    section(c.photography, 'fotografia', {
+      theme: 'light',
+      body: photography(c.photography),
+      scroll: { target: '#contato', label: c.hero.scrollHint },
+    }),
     '</main>',
-    section(c.contact, 'contato', { tag: 'footer', body: contact(c.contact) }),
+    section(c.contact, 'contato', {
+      tag: 'footer',
+      body: contact(c.contact),
+      scroll: { target: '#inicio', label: c.contact.topLabel, up: true },
+    }),
   ].join('\n');
 }

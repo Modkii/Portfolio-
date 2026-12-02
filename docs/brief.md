@@ -182,6 +182,11 @@ Página de teste em `lab.html` + `src/lab.ts` (sai na fase 7).
   uma seção a outra, sem destruir a forma.
 - **Nav sobre a seção clara:** quando o topo da seção clara passa por baixo
   da nav, ela ganha `nav--light` e inverte a paleta; sai ao passar o fim.
+- **Indicador de rolar em todas as seções (pedido na revisão da fase 6):**
+  o `scrollHint` do hero virou componente (`.scroll-hint`), um pouco maior
+  (texto 12 px, linha de 3,5 rem), e aparece no fim de cada seção apontando
+  para a próxima; no rodapé aponta para cima com `contact.topLabel`
+  ("Voltar ao topo") e a linha animada ao contrário.
 
 ## Forma da tinta ao longo do tempo (revisão da fase 5, 02/12/2026)
 
