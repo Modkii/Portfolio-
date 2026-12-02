@@ -74,21 +74,12 @@ export function initSiteInk(): InkEngine | null {
   // O claro se espalha com o scroll a partir de um ponto da seção clara;
   // os blocos marcados com data-lit trocam de paleta quando o claro os alcança.
   let lightRect: Rect | null = null;
-  let footerRect: Rect | null = null;
   let litTargets: { el: HTMLElement; cx: number; cy: number }[] = [];
   const nav = document.querySelector<HTMLElement>('.nav');
   const spreadSeed = Math.random() * 100;
   const updateSpread = (): void => {
     const h = window.innerHeight;
     const w = window.innerWidth;
-
-    // No rodapé a tinta se desfaz em pontos soltos, tanto mais quanto mais
-    // ele entra na tela.
-    if (footerRect) {
-      const entered = window.scrollY + h - footerRect.y;
-      const p = clamp(entered / (h * 0.9), 0, 1);
-      engine.setDissolve({ y: footerRect.y - 140, depth: Math.max(400, footerRect.h + 140), strength: p * p * 280 });
-    }
 
     if (!lightRect) return;
 
@@ -124,8 +115,6 @@ export function initSiteInk(): InkEngine | null {
     engine.setQuietZones(text, 0.18, 24);
     engine.setLightZones(light);
     lightRect = light[0] ?? null;
-    const footer = document.querySelector('footer.section');
-    footerRect = footer ? docRect(footer, 0) : null;
     litTargets = lightSections.flatMap((s) =>
       Array.from(s.querySelectorAll<HTMLElement>('[data-lit]')).map((el) => {
         const box = contentBox(el);
@@ -180,8 +169,10 @@ export function initSiteInk(): InkEngine | null {
       const sh = s.offsetHeight;
       const parts = sh > h * 1.3 && !small ? 2 : 1;
       for (let i = 0; i < parts; i++) {
-        const yMin = top + 80 + (sh / parts) * i;
-        const yMax = top + (sh / parts) * (i + 1) - 80;
+        // Mira o miolo de cada parte (30% a 70% da altura), não a borda da seção.
+        const ph = sh / parts;
+        const yMin = top + ph * i + ph * 0.3;
+        const yMax = top + ph * i + ph * 0.7;
         dropNear(rand(0.8, 1.15), yMin, Math.max(yMin + 1, yMax), delay);
         delay += 0.25;
       }
