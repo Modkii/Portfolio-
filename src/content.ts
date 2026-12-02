@@ -189,7 +189,7 @@ export const content: SiteContent = {
           'App para moradores reportarem e verem problemas de infraestrutura e segurança da comunidade: falta de água e luz, risco de desabamento, assaltos. Cada relato vai para um mapa interativo que mostra onde a atenção é urgente, para moradores e autoridades.',
         stack: ['App mobile', 'Mapa interativo', '[TECNOLOGIAS]'],
         context: 'Comunidades',
-        links: [{ label: 'Repositório', href: '[LINK DO REPOSITÓRIO]', external: true }],
+        links: [{ label: 'Repositório', href: 'https://github.com/Modkii/LUPA', external: true }],
         image: { src: null, alt: '[IMAGEM DO LUPA: MAPA COM OS PROBLEMAS MARCADOS]', ratio: '16:10', recommended: '1600 x 1000 px' },
       },
       {
@@ -198,7 +198,7 @@ export const content: SiteContent = {
           'Análise de amostras médicas com YOLO: o sistema lê as imagens, gera máscaras de segmentação, calcula o volume das estruturas e aponta as áreas de risco para quem avalia o exame.',
         stack: ['Python', 'YOLO', 'Visão computacional', 'Processamento de imagem'],
         context: 'Imagens médicas',
-        links: [{ label: 'Repositório', href: '[LINK DO REPOSITÓRIO]', external: true }],
+        links: [],
         image: { src: null, alt: '[IMAGEM DO SAMPLEVIEW: AMOSTRA COM A MÁSCARA DE SEGMENTAÇÃO]', ratio: '16:10', recommended: '1600 x 1000 px' },
       },
     ],

@@ -29,7 +29,7 @@ O que entrou em `src/content.ts`, a partir do PDF do currículo:
 - Fotografia: só a linha de abertura (fotografia urbana autoral, Lightroom). As fotos continuam placeholders.
 - Contato: e-mail, GitHub (Modkii) e LinkedIn. Telefone e CPF não entram no site.
 
-Ainda entre colchetes, porque o CV não informa: cidade e UF (hero, fatos e rodapé), disponibilidade, stack e repositório do LUPA, repositório do SampleView, Instagram, link do currículo em PDF (o PDF atual tem CPF e telefone; gerar uma versão sem esses dados antes de publicar), fotos, legendas e o link "Ver mais".
+Ainda entre colchetes, porque o CV não informa: cidade e UF (hero, fatos e rodapé), disponibilidade, stack do LUPA (repositório adicionado depois: github.com/Modkii/LUPA; o SampleView ficou sem link de repositório, a pedido), Instagram, link do currículo em PDF (o PDF atual tem CPF e telefone; gerar uma versão sem esses dados antes de publicar), fotos, legendas e o link "Ver mais".
 
 Verificação: tsc e build limpos, console sem erros, capturas em 1440 px das seções 01, 02, 03 e 05 pelo Playwright (`.playwright-mcp/dados-*.jpg`); a página aberta no Chrome do usuário e no painel do app recarregou pelo HMR do Vite.
 
