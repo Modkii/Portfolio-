@@ -213,6 +213,13 @@ Página de teste em `lab.html` + `src/lab.ts` (sai na fase 7).
 - **Contorno macio das ilhas:** cada partícula para a uma distância própria
   da borda (15% a 85% da margem, pela semente), então a tinta se acumula
   numa faixa ao redor do bloco e não numa linha de 1 px.
+- **Mais densidade, massa com borda (pedido seguinte, com a referência de
+  tinta marmorizada reenviada):** densidade padrão 36 (slider até 60) e o
+  perfil de cada faixa deixou de ser parabólico: agora é 1 − (2t − 1)^6,
+  miolo cheio como platô e borda curta, para o bloco ler como tinta sólida
+  de perto e de longe, e as faixas esticadas virarem linhas pretas firmes
+  como na referência, não névoa. K é calibrado para o platô ter a densidade
+  do slider (média do perfil 6/7).
 - **Ilhas desligadas, só opacidade (pedido seguinte):** o cliente preferiu
   a tinta passando por trás dos textos. A página principal não chama mais
   `setIslands`; `data-island` e `data-quiet` viram zonas quietas que só

@@ -26,7 +26,7 @@ interface Field {
 }
 
 const FIELDS: Field[] = [
-  { key: 'density', label: 'Densidade', min: 3, max: 30, step: 1, format: (v) => v.toFixed(0) },
+  { key: 'density', label: 'Densidade', min: 3, max: 60, step: 1, format: (v) => v.toFixed(0) },
   { key: 'dotSize', label: 'Tamanho do ponto', min: 1, max: 3, step: 0.25, format: (v) => `${v.toFixed(2)} px` },
   { key: 'bandWidth', label: 'Largura das faixas', min: 60, max: 320, step: 10, format: (v) => `${v.toFixed(0)} px` },
   { key: 'rings', label: 'Anéis por gota', min: 1, max: 8, step: 1, format: (v) => v.toFixed(0) },

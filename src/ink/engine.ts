@@ -57,7 +57,7 @@ export interface InkStats {
 }
 
 export const DEFAULT_PARAMS: InkParams = {
-  density: 26,
+  density: 36,
   dotSize: 1.5,
   bandWidth: 140,
   rings: 1,
@@ -151,8 +151,9 @@ const easeOut = (t: number): number => 1 - (1 - t) ** 3;
 /**
  * Perfil de uma gota contínua com `pairs` pares tinta/água, em área: a = x²
  * percorre os pares, a água fica no começo de cada par (o centro abre limpo)
- * e cada faixa de tinta tem densidade parabólica, densa no miolo e rala nas
- * bordas. Devolve a fração acumulada da massa até o raio final x.
+ * e cada faixa de tinta tem miolo cheio (platô) e borda curta, para a massa
+ * ler como tinta e não como névoa. Devolve a fração acumulada da massa até
+ * o raio final x.
  */
 function ringCdf(pairs: number): Float32Array {
   const table = new Float32Array(CDF_SAMPLES + 1);
@@ -163,7 +164,7 @@ function ringCdf(pairs: number): Float32Array {
     const u = (a * pairs) % 1;
     const water = 1 - INK_FRACTION;
     const t = u < water ? 0 : (u - water) / INK_FRACTION;
-    const rho = t > 0 ? 4 * t * (1 - t) : 0;
+    const rho = t > 0 ? 1 - (2 * t - 1) ** 6 : 0;
     acc += rho * x;
     table[i] = acc;
   }
@@ -480,7 +481,8 @@ export class InkEngine {
     const pairs = Math.max(1, Math.round(this.params.rings));
     const total = R * Math.sqrt(pairs / INK_FRACTION);
     const dens = this.params.density / 100;
-    const K = Math.round(pairs * Math.PI * R * R * dens * (2 / 3));
+    // Média do perfil 1 − (2t − 1)^6 sobre a faixa é 6/7: K dá o pico igual à densidade.
+    const K = Math.round(pairs * Math.PI * R * R * dens * (6 / 7));
     this.drops.push({
       cx: x,
       cy: y,
