@@ -177,6 +177,99 @@
   color: var(--fg-2);
 }
 
+/* 04 Fotografia ------------------------------------------------- */
+
+/* Antes do claro alcançar um bloco, ele usa a paleta escura; quando o
+   espalhamento passa por ele (classe is-lit), vira a paleta clara. */
+.section[data-theme='light'] [data-lit]:not(.is-lit) {
+  --bg: var(--black);
+  --fg: var(--paper);
+  --fg-2: var(--gray-80);
+  --fg-3: var(--gray-60);
+  --line: var(--line-on-dark);
+  --block: var(--block-on-dark);
+  color: var(--fg);
+}
+
+.photos {
+  margin-top: var(--s-8);
+  row-gap: var(--s-8);
+  align-items: start;
+}
+
+.photo {
+  display: grid;
+  gap: var(--s-1);
+  margin: 0;
+}
+
+.photo--1 { grid-column: 1 / span 7; }
+.photo--2 { grid-column: 9 / span 4; margin-top: var(--s-12); }
+.photo--3 { grid-column: 2 / span 4; }
+.photo--4 { grid-column: 7 / span 5; margin-top: var(--s-6); }
+.photo--5 { grid-column: 1 / span 8; }
+.photo--6 { grid-column: 10 / span 3; align-self: end; }
+
+.photo__frame {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.photo__frame > img,
+.photo__frame > .placeholder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover;
+  filter: grayscale(1);
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+
+.photo__frame.is-resolved > img,
+.photo__frame.is-resolved > .placeholder {
+  opacity: 1;
+}
+
+.photo__dots {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: opacity 0.9s ease;
+}
+
+.photo__frame.is-resolved .photo__dots {
+  opacity: 0;
+}
+
+.photo__caption {
+  color: var(--fg-3);
+}
+
+.photos__more {
+  margin-top: var(--s-6);
+  text-align: right;
+}
+
+.photos__more a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo__frame > img,
+  .photo__frame > .placeholder,
+  .photo__dots {
+    transition: none;
+  }
+}
+
 /* Responsivo ------------------------------------------------------ */
 @media (max-width: 63.9375em) {
   .about__text {
@@ -222,5 +315,22 @@
 
   .project__media {
     grid-column: 1 / -1;
+  }
+
+  .photo--1,
+  .photo--2,
+  .photo--5,
+  .photo--6 {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+
+  .photo--3 {
+    grid-column: 1 / span 6;
+  }
+
+  .photo--4 {
+    grid-column: 7 / -1;
+    margin-top: var(--s-8);
   }
 }

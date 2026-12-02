@@ -37,14 +37,53 @@ export function initSiteInk(): InkEngine | null {
     const r = el.getBoundingClientRect();
     return { x: r.left - pad, y: r.top + window.scrollY - pad, w: r.width + pad * 2, h: r.height + pad * 2 };
   };
+  // O claro se espalha com o scroll a partir de um ponto da seção clara;
+  // os blocos marcados com data-lit trocam de paleta quando o claro os alcança.
+  let lightRect: Rect | null = null;
+  let litTargets: { el: HTMLElement; cx: number; cy: number }[] = [];
+  const spreadSeed = Math.random() * 100;
+  const updateSpread = (): void => {
+    if (!lightRect) return;
+    const h = window.innerHeight;
+    const w = window.innerWidth;
+    // Quanto da seção já entrou na tela, em px. O claro se espalha enquanto
+    // os primeiros 85% de uma tela entram; depois o raio só acompanha o scroll.
+    const entered = window.scrollY + h - lightRect.y;
+    const progress = clamp(entered / (h * 0.85), 0, 1);
+    const eased = progress * progress * (3 - 2 * progress);
+    const cx = w * 0.62;
+    const cy = lightRect.y + Math.min(lightRect.h * 0.3, h * 0.35);
+    const cover = Math.hypot(w * 0.62, h * 1.1) + 100;
+    const extra = Math.max(0, entered - h * 0.85) * 1.6;
+    const amp = 90;
+    const r = eased * cover + extra;
+    engine.setLightSpread({ cx, cy, r, amp, seed: spreadSeed });
+    for (const t of litTargets) {
+      t.el.classList.toggle('is-lit', Math.hypot(t.cx - cx, t.cy - cy) < r - amp);
+    }
+  };
+
   const measure = (): void => {
     const text = Array.from(document.querySelectorAll('[data-island], [data-quiet]')).map((el) => docRect(el, 10));
-    const light = Array.from(document.querySelectorAll('[data-theme="light"]')).map((el) => {
+    const lightSections = Array.from(document.querySelectorAll<HTMLElement>('[data-theme="light"]'));
+    const light = lightSections.map((el) => {
       const r = docRect(el, 0);
       return { x: 0, y: r.y, w: window.innerWidth, h: r.h };
     });
     engine.setQuietZones(text, 0.35, 24);
     engine.setLightZones(light);
+    lightRect = light[0] ?? null;
+    litTargets = lightSections.flatMap((s) =>
+      Array.from(s.querySelectorAll<HTMLElement>('[data-lit]')).map((el) => {
+        // Caixa do conteúdo (texto ou foto), não a da célula do grid.
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const r = range.getBoundingClientRect();
+        const box = r.width > 0 ? r : el.getBoundingClientRect();
+        return { el, cx: box.left + box.width / 2, cy: box.top + window.scrollY + box.height / 2 };
+      }),
+    );
+    updateSpread();
   };
   let measureRaf = 0;
   const scheduleMeasure = (): void => {
@@ -57,7 +96,10 @@ export function initSiteInk(): InkEngine | null {
   new ResizeObserver(scheduleMeasure).observe(document.body);
 
   // Scroll ---------------------------------------------------------------
-  const onScroll = (): void => engine.setScroll(window.scrollY);
+  const onScroll = (): void => {
+    engine.setScroll(window.scrollY);
+    updateSpread();
+  };
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 

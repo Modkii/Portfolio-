@@ -11,8 +11,8 @@ nova deve conseguir continuar o trabalho só com este documento e o código.
 | 1 | Fundação: projeto, tokens, grid, content.ts, seções 00 a 05 no lugar | Aprovada em 01/12/2026, com um ajuste: títulos em JetBrains Mono |
 | 2 | Motor de tinta em pontos (/lab) | Aprovada em 02/12/2026 com a gota contínua. Valores padrão depois da revisão: densidade 26, ponto 1,5 px, faixas 140 px, 1 anel (pedido: "só um anel que gere mais dots"), velocidade 1, sopro 1. O painel fica até a fase 7 |
 | 3 | Hero e navegação | Aprovada em 02/12/2026 |
-| 4 | Sobre e Projetos | Concluída, aguardando aprovação |
-| 5 | Fotografia | Pendente |
+| 4 | Sobre e Projetos | Aprovada em 02/12/2026, com a tinta no site inteiro (ver ajustes) |
+| 5 | Fotografia | Concluída, aguardando aprovação |
 | 6 | Contato e coreografia de scroll | Pendente |
 | 7 | Acabamento | Pendente |
 
@@ -157,6 +157,40 @@ Página de teste em `lab.html` + `src/lab.ts` (sai na fase 7).
   (sem botões de modo, porque o tema do hero é o da seção).
 - **Ainda não:** scroll suave e GSAP (fase 6); a nav não muda de tema ao
   passar pela seção clara (fase 5).
+
+## Decisões tomadas na fase 5 (Fotografia)
+
+- **Transição escuro -> claro como tinta se espalhando:** a faixa clara
+  deixou de ser um retângulo cheio. Nos shaders, `lightField` define o claro
+  como um disco de borda orgânica (simplex noise, amplitude 90 px) que cresce
+  a partir de um ponto da seção (62% da largura, 35% de uma tela abaixo do
+  topo) e uma borda de baixo ondulada. O raio é dirigido pelo scroll em
+  `site-ink.ts` (`updateSpread`): cresce com suavização enquanto os primeiros
+  85% de uma tela da seção entram e depois só acompanha o scroll, então a
+  parte visível está sempre coberta. O quad de fundo pinta o papel só dentro
+  do campo, com uma faixa pontilhada de 26 px na borda (células de 2,5 px
+  sorteadas), e os pontos da tinta ficam cinza claro só onde o claro já
+  chegou: a tinta parece se espalhar e inverter a página.
+- **Paleta por bloco:** dentro da seção clara, os blocos com `data-lit`
+  (cabeça da seção, cada foto com legenda, "ver mais") usam a paleta escura
+  até o disco alcançar o seu centro; aí ganham `is-lit` e trocam para a
+  paleta clara. Sem blend de CSS, porque `difference` deixaria os pontos
+  aparecerem como manchas dentro das letras.
+- **Grade editorial:** 6 fotos em 12 colunas, assimétrica: 1 (3:2) nas colunas
+  1 a 7; 2 (2:3) nas 9 a 12 descida; 3 (4:5) nas 2 a 5; 4 (1:1) nas 7 a 11
+  descida; 5 (16:9) nas 1 a 8; 6 (3:2) nas 10 a 12 alinhada embaixo. Legenda
+  mono por foto ("local, ano"), filtro grayscale nas imagens, link "Ver mais"
+  à direita. No celular, 1, 2, 5 e 6 ocupam a largura e 3 e 4 dividem a linha.
+  Sem `src` o bloco cinza com proporção e dimensão continua valendo.
+- **Revelação por pontos (`src/photo-reveal.ts`):** ao entrar na tela (20%
+  visível), cada quadro amostra a luminância da imagem em células de 3 px,
+  recortando como `object-fit: cover`, e sorteia um ponto por célula com
+  probabilidade (1 − luminância)^1,4; os pontos aparecem em ordem aleatória
+  em 0,9 s num canvas 2D sobre o quadro e então a foto real (ou o bloco
+  cinza) surge em 0,9 s enquanto os pontos somem. Sem imagem os pontos são
+  uniformes. Imagem de outra origem sem CORS cai nos pontos uniformes. Com
+  prefers-reduced-motion a foto aparece direto. Testado com um SVG
+  temporário em 3:2 e 2:3 (não fica no repositório).
 
 ## Decisões tomadas na fase 4 (Sobre, Projetos e tinta no site inteiro)
 

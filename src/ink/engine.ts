@@ -49,6 +49,17 @@ export interface Rect {
   h: number;
 }
 
+/** Espalhamento do claro dentro das faixas claras (px do documento). */
+export interface LightSpread {
+  cx: number;
+  cy: number;
+  /** Raio já coberto; bem grande = faixa inteira clara */
+  r: number;
+  /** Amplitude do ruído na borda */
+  amp: number;
+  seed: number;
+}
+
 export interface InkStats {
   fps: number;
   spawned: number;
@@ -271,6 +282,7 @@ export class InkEngine {
   private quietFeather = 28;
   private readonly lightData = new Float32Array(MAX_LIGHT * 4);
   private lightCount = 0;
+  private spread: LightSpread = { cx: 0, cy: 0, r: 1e7, amp: 0, seed: 0 };
 
   private readonly pointerState = {
     x: -1e4,
@@ -333,12 +345,12 @@ export class InkEngine {
     for (const name of [
       'u_resolution', 'u_offset', 'u_pointSize', 'u_color', 'u_colorLight', 'u_round',
       'u_islandCount', 'u_islands', 'u_islandKeep', 'u_quietCount', 'u_quiet', 'u_quietKeep',
-      'u_lightCount', 'u_light',
+      'u_lightCount', 'u_light', 'u_spread', 'u_spreadSeed',
     ]) {
       this.ur[name] = gl.getUniformLocation(this.renderProg, name);
     }
     this.bgProg = link(gl, BG_VS, BG_FS);
-    for (const name of ['u_rect', 'u_resolution', 'u_offset', 'u_color']) {
+    for (const name of ['u_rect', 'u_resolution', 'u_offset', 'u_color', 'u_spread', 'u_spreadSeed']) {
       this.ub[name] = gl.getUniformLocation(this.bgProg, name);
     }
 
@@ -468,6 +480,14 @@ export class InkEngine {
    */
   setLightZones(rects: Rect[]): void {
     this.lightCount = fillRects(this.lightData, rects, MAX_LIGHT);
+  }
+
+  /**
+   * Até onde o claro já se espalhou dentro das faixas claras: um disco de
+   * borda orgânica a partir de (cx, cy). Com `r` enorme a faixa fica toda clara.
+   */
+  setLightSpread(spread: Partial<LightSpread>): void {
+    this.spread = { ...this.spread, ...spread };
   }
 
   /**
@@ -850,6 +870,7 @@ export class InkEngine {
     const ur = this.ur;
     const pal = PALETTE[this.mode];
     const size = Math.max(1, this.params.dotSize * this.dpr);
+    const sp = this.spread;
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -863,6 +884,8 @@ export class InkEngine {
       gl.uniform2f(ub.u_resolution, this.width, this.height);
       gl.uniform2f(ub.u_offset, 0, this.scrollY);
       gl.uniform4f(ub.u_color, pal.lightBg[0], pal.lightBg[1], pal.lightBg[2], 1);
+      gl.uniform4f(ub.u_spread, sp.cx, sp.cy, sp.r, sp.amp);
+      gl.uniform1f(ub.u_spreadSeed, sp.seed);
       for (let i = 0; i < this.lightCount; i++) {
         const o = i * 4;
         gl.uniform4f(ub.u_rect, this.lightData[o], this.lightData[o + 1], this.lightData[o + 2], this.lightData[o + 3]);
@@ -878,6 +901,8 @@ export class InkEngine {
     gl.uniform4f(ur.u_colorLight, pal.lightDots[0], pal.lightDots[1], pal.lightDots[2], 1);
     gl.uniform1i(ur.u_lightCount, this.lightCount);
     gl.uniform4fv(ur.u_light, this.lightData);
+    gl.uniform4f(ur.u_spread, sp.cx, sp.cy, sp.r, sp.amp);
+    gl.uniform1f(ur.u_spreadSeed, sp.seed);
     gl.uniform1f(ur.u_round, size > 2.5 ? 1 : 0);
     gl.uniform1i(ur.u_islandCount, this.islandCount);
     gl.uniform4fv(ur.u_islands, this.islandData);

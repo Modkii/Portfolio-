@@ -189,6 +189,26 @@ void main() {
 }
 `;
 
+/**
+ * Faixa clara com espalhamento: dentro do retângulo, o claro é um disco de
+ * borda orgânica (ruído) que cresce com o scroll a partir de (cx, cy), e a
+ * borda de baixo é ondulada. Negativo = dentro do claro.
+ */
+const LIGHT_GLSL = /* glsl */ `
+uniform vec4 u_spread;      // cx, cy, raio, amplitude da borda (px)
+uniform float u_spreadSeed;
+
+float lightField(vec2 p, vec4 rect) {
+  if (p.x < rect.x || p.x > rect.x + rect.z || p.y < rect.y || p.y > rect.y + rect.w) return 1e5;
+  vec2 d = p - u_spread.xy;
+  float n = snoise(vec3(p * 0.0045, u_spreadSeed));
+  float top = length(d) - u_spread.z + n * u_spread.w;
+  float wave = snoise(vec3(p.x * 0.0035, 11.0, u_spreadSeed));
+  float bottom = p.y - (rect.y + rect.w - 70.0 - 45.0 * wave);
+  return max(top, bottom);
+}
+`;
+
 export const EMPTY_FS = /* glsl */ `#version 300 es
 precision highp float;
 out vec4 o;
@@ -211,6 +231,9 @@ uniform int u_lightCount;
 uniform vec4 u_light[4];   // faixas claras do documento: ponto vira cinza claro
 out float v_light;
 out float v_alpha;
+
+${NOISE_GLSL}
+${LIGHT_GLSL}
 
 // Opacidade de um ponto em relação a um retângulo: 1 fora, k.x no miolo,
 // com transição suave de k.y px a partir da borda, por dentro.
@@ -242,12 +265,11 @@ void main() {
   }
   v_alpha = alpha;
 
-  // Dentro de uma faixa clara o ponto muda de cor, sem mudar de lugar.
+  // Dentro do claro (já espalhado até aqui) o ponto muda de cor, sem mudar de lugar.
   float light = 0.0;
   for (int i = 0; i < 4; i++) {
     if (i >= u_lightCount) break;
-    vec4 q = u_light[i];
-    if (p.x >= q.x && p.x <= q.x + q.z && p.y >= q.y && p.y <= q.y + q.w) light = 1.0;
+    if (lightField(p, u_light[i]) < 0.0) light = 1.0;
   }
   v_light = light;
 
@@ -281,18 +303,40 @@ precision highp float;
 uniform vec4 u_rect;       // x, y, largura, altura (px do documento)
 uniform vec2 u_resolution;
 uniform vec2 u_offset;
+out vec2 v_p;
 void main() {
   int i = gl_VertexID;
   vec2 corner = vec2(float(i & 1), float(i >> 1));
   vec2 p = u_rect.xy + corner * u_rect.zw;
+  v_p = p;
   vec2 c = (p - u_offset) / u_resolution * 2.0 - 1.0;
   gl_Position = vec4(c.x, -c.y, 0.0, 1.0);
 }
 `;
 
+/**
+ * O claro só é pintado onde o espalhamento já chegou; na borda, uma faixa
+ * pontilhada (células de 2,5 px sorteadas) faz a tinta de papel parecer
+ * feita de pontos, como o resto.
+ */
 export const BG_FS = /* glsl */ `#version 300 es
 precision highp float;
+in vec2 v_p;
+uniform vec4 u_rect;
 uniform vec4 u_color;
 out vec4 outColor;
-void main() { outColor = u_color; }
+
+${NOISE_GLSL}
+${LIGHT_GLSL}
+
+float hash12(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
+
+void main() {
+  float f = lightField(v_p, u_rect);
+  float band = 26.0;
+  float cover = 1.0 - smoothstep(-band, band, f);
+  if (cover <= 0.0) discard;
+  if (cover < 1.0 && hash12(floor(v_p / 2.5)) > cover) discard;
+  outColor = u_color;
+}
 `;

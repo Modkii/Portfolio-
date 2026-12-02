@@ -86,9 +86,9 @@ function hero(c: SiteContent['hero'], scrollTarget: string): string {
 function sectionHead(s: SectionHead, id: string): string {
   return `
     <div class="grid section__head">
-      <span class="section__num label" data-quiet>${esc(s.number)}</span>
-      <h2 class="section__title display" id="${id}-title" data-reveal>${lines(s.title)}</h2>
-      <p class="section__lead" data-island data-reveal>${esc(s.lead)}</p>
+      <span class="section__num label" data-quiet data-lit>${esc(s.number)}</span>
+      <h2 class="section__title display" id="${id}-title" data-reveal data-lit>${lines(s.title)}</h2>
+      <p class="section__lead" data-island data-reveal data-lit>${esc(s.lead)}</p>
     </div>`;
 }
 
@@ -170,6 +170,26 @@ function projects(c: SiteContent['projects']): string {
     </ol>`;
 }
 
+/* 04 Fotografia --------------------------------------------------------- */
+function photography(c: SiteContent['photography']): string {
+  const photos = c.photos
+    .map(
+      (p, i) => `
+      <figure class="photo photo--${i + 1}" data-lit>
+        <div class="photo__frame" style="aspect-ratio: ${aspect(p.image.ratio)}">${image(p.image, 'photo__img')}</div>
+        <figcaption class="photo__caption micro" data-quiet>${esc(p.place)}, ${esc(p.year)}</figcaption>
+      </figure>`,
+    )
+    .join('');
+
+  return `
+    <div class="grid photos">${photos}
+    </div>
+    <p class="photos__more" data-lit>
+      <a class="label" href="${esc(c.more.href)}"${externalAttrs(c.more.external)}>${esc(c.more.label)}</a>
+    </p>`;
+}
+
 export function renderPage(c: SiteContent): string {
   return [
     nav(c.nav),
@@ -177,7 +197,7 @@ export function renderPage(c: SiteContent): string {
     hero(c.hero, c.nav.links[0]?.href ?? '#sobre'),
     section(c.about, 'sobre', { body: about(c.about) }),
     section(c.projects, 'projetos', { body: projects(c.projects) }),
-    section(c.photography, 'fotografia', { theme: 'light' }),
+    section(c.photography, 'fotografia', { theme: 'light', body: photography(c.photography) }),
     '</main>',
     section(c.contact, 'contato', { tag: 'footer' }),
   ].join('\n');

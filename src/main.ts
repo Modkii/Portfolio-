@@ -7,6 +7,7 @@ import './styles/layout.css';
 import './styles/sections.css';
 
 import { content } from './content';
+import { initPhotoReveals } from './photo-reveal';
 import { renderPage } from './render';
 import { initReveals } from './reveal';
 import { initSiteInk } from './site-ink';
@@ -33,4 +34,5 @@ function mount(): void {
 applyMeta();
 mount();
 initReveals();
+initPhotoReveals();
 initSiteInk();
