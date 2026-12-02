@@ -31,6 +31,8 @@ if (!InkEngine.isSupported()) {
   panel.hidden = true;
 } else {
   const engine = new InkEngine(canvas, { mode: 'dark', autoDrops: true, params: DEFAULT_PARAMS });
+  // Acesso pelo console do navegador, só na página de teste.
+  (window as unknown as { ink?: InkEngine }).ink = engine;
 
   // Sliders ------------------------------------------------------------
   const fields: { id: keyof InkParams; format: (v: number) => string }[] = [

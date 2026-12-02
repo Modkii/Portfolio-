@@ -56,12 +56,17 @@ export const DEFAULT_PARAMS: InkParams = {
 };
 
 const MAX_DROPS = 8;
-const MAX_RANGES = 16;
+const MAX_RANGES = 24;
 const INK_DURATION = 0.55;
 const WATER_DURATION = 0.4;
 const WATER_RATIO = 0.7;
+/** Fração da área de cada par tinta/água que é tinta */
+const INK_FRACTION = 1 / (1 + WATER_RATIO * WATER_RATIO);
 const HALO_FRACTION = 0.08;
 const MAX_DT = 0.05;
+/** Subdivisões do disco novo de cada frame, para o perfil dos anéis ficar liso */
+const SPAWN_SUBSTEPS = 4;
+const CDF_SAMPLES = 1024;
 
 const PALETTE: Record<InkMode, { bg: [number, number, number]; fg: [number, number, number] }> = {
   dark: { bg: [10 / 255, 10 / 255, 10 / 255], fg: [242 / 255, 240 / 255, 234 / 255] },
@@ -80,6 +85,11 @@ interface Drop {
   r2Prev: number;
   remainder: number;
   done: boolean;
+  /**
+   * Fração acumulada da massa de tinta por raio final x em [0, 1], amostrada
+   * em CDF_SAMPLES + 1 pontos. null usa o perfil parabólico de um anel só.
+   */
+  cdf: Float32Array | null;
 }
 
 interface SpawnRange {
@@ -101,6 +111,35 @@ const cdf = (x: number): number => {
 };
 
 const easeOut = (t: number): number => 1 - (1 - t) ** 3;
+
+/**
+ * Perfil de uma gota contínua com `pairs` pares tinta/água, em área: a = x²
+ * percorre os pares, a água fica no começo de cada par (o centro abre limpo)
+ * e cada faixa de tinta tem densidade parabólica, densa no miolo e rala nas
+ * bordas. Devolve a fração acumulada da massa até o raio final x.
+ */
+function ringCdf(pairs: number): Float32Array {
+  const table = new Float32Array(CDF_SAMPLES + 1);
+  let acc = 0;
+  for (let i = 1; i <= CDF_SAMPLES; i++) {
+    const x = i / CDF_SAMPLES;
+    const a = x * x;
+    const u = (a * pairs) % 1;
+    const water = 1 - INK_FRACTION;
+    const t = u < water ? 0 : (u - water) / INK_FRACTION;
+    const rho = t > 0 ? 4 * t * (1 - t) : 0;
+    acc += rho * x;
+    table[i] = acc;
+  }
+  for (let i = 1; i <= CDF_SAMPLES; i++) table[i] /= acc;
+  return table;
+}
+
+function lookup(table: Float32Array, x: number): number {
+  const f = clamp(x, 0, 1) * CDF_SAMPLES;
+  const i = Math.min(Math.floor(f), CDF_SAMPLES - 1);
+  return table[i] + (table[i + 1] - table[i]) * (f - i);
+}
 
 function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLShader {
   const shader = gl.createShader(type);
@@ -297,6 +336,16 @@ export class InkEngine {
     return { fps: this.fps, spawned: this.spawned, pool: this.pool, activeDrops: this.drops.length };
   }
 
+  /** Lê o estado das partículas de volta da GPU (lento; só para depuração). */
+  readState(): Float32Array {
+    const gl = this.gl;
+    const out = new Float32Array(this.pool * 4);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.stateBufs[this.cur]);
+    gl.getBufferSubData(gl.ARRAY_BUFFER, 0, out);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    return out;
+  }
+
   setMode(mode: InkMode): void {
     this.mode = mode;
   }
@@ -305,20 +354,34 @@ export class InkEngine {
     this.params = { ...this.params, ...patch };
   }
 
-  /** Uma gota de suminagashi: anéis alternados de tinta e água no ponto (x, y). */
+  /**
+   * Uma gota de suminagashi no ponto (x, y): uma única expansão contínua
+   * em que `rings` anéis de tinta emergem do centro, separados por água.
+   * `bandWidth` é o raio que cada anel teria como gota isolada; o raio total
+   * cobre a área de todos os pares.
+   */
   sequence(x: number, y: number, scale = 1, delay = 0): void {
     const R = this.params.bandWidth * scale;
     const pairs = Math.max(1, Math.round(this.params.rings));
-    let t = delay;
-    for (let i = 0; i < pairs; i++) {
-      this.drop(x, y, R, true, t);
-      t += INK_DURATION + 0.05;
-      this.drop(x, y, R * WATER_RATIO, false, t);
-      t += WATER_DURATION + 0.05;
-    }
+    const total = R * Math.sqrt(pairs / INK_FRACTION);
+    const dens = this.params.density / 100;
+    const K = Math.round(pairs * Math.PI * R * R * dens * (2 / 3));
+    this.drops.push({
+      cx: x,
+      cy: y,
+      R: total,
+      ink: true,
+      K,
+      t0: this.time + delay,
+      dur: 1 + 0.45 * pairs,
+      r2Prev: 0,
+      remainder: 0,
+      done: false,
+      cdf: ringCdf(pairs),
+    });
   }
 
-  /** Uma gota isolada. `ink = false` é uma gota de água, que só empurra. */
+  /** Uma gota isolada de um anel só. `ink = false` é uma gota de água, que só empurra. */
   drop(x: number, y: number, R: number, ink: boolean, delay = 0): void {
     const dens = this.params.density / 100;
     const K = ink ? Math.round(Math.PI * R * R * dens * (2 / 3)) : 0;
@@ -333,6 +396,7 @@ export class InkEngine {
       r2Prev: 0,
       remainder: 0,
       done: false,
+      cdf: null,
     });
   }
 
@@ -501,15 +565,24 @@ export class InkEngine {
         n++;
         if (drop.ink && drop.K > 0) {
           const R2 = drop.R * drop.R;
+          // Quem nasce a ρ do centro nesta frame termina no raio final x·R
+          // com x² R² = ρ² + R² − r². O disco novo cobre x de lo a hi.
           const lo = Math.sqrt(Math.max(R2 - r2, 0)) / drop.R;
           const hi = Math.sqrt(Math.max(R2 - drop.r2Prev, 0)) / drop.R;
-          const want = drop.K * (cdf(hi) - cdf(lo)) + drop.remainder;
-          const count = Math.floor(want);
-          drop.remainder = want - count;
-          const rOut = Math.sqrt(dr2);
-          if (count > 0) this.queueRange(count, drop.cx, drop.cy, 0, rOut, 1);
+          const F = (x: number): number => (drop.cdf ? lookup(drop.cdf, x) : cdf(x));
+          const toRho = (x: number): number => Math.sqrt(Math.max(x * x * R2 - R2 + r2, 0));
+          const steps = drop.cdf ? SPAWN_SUBSTEPS : 1;
+          for (let s = 0; s < steps; s++) {
+            const x0 = lo + ((hi - lo) * s) / steps;
+            const x1 = lo + ((hi - lo) * (s + 1)) / steps;
+            const want = drop.K * (F(x1) - F(x0)) + drop.remainder;
+            const count = Math.floor(want);
+            drop.remainder = want - count;
+            if (count > 0) this.queueRange(count, drop.cx, drop.cy, toRho(x0), toRho(x1), 1);
+          }
           if (drop.r2Prev === 0) {
-            const halo = Math.round(drop.K * HALO_FRACTION);
+            const rOut = Math.sqrt(dr2);
+            const halo = Math.round((drop.K * HALO_FRACTION) / (drop.cdf ? Math.max(1, this.params.rings) : 1));
             if (halo > 0) this.queueRange(halo, drop.cx, drop.cy, rOut, Math.sqrt(dr2 + 0.32 * R2), 3);
           }
         }

@@ -72,8 +72,8 @@ uniform float u_cursorSigma; // largura do sopro (px)
 uniform int u_dropCount;
 uniform vec4 u_drops[8];     // cx, cy, incremento de r², 0
 uniform int u_rangeCount;
-uniform vec4 u_rangeA[16];   // id inicial, id final, cx, cy
-uniform vec4 u_rangeB[16];   // raio interno, raio externo, expoente, 0
+uniform vec4 u_rangeA[24];   // id inicial, id final, cx, cy
+uniform vec4 u_rangeB[24];   // raio interno, raio externo, expoente, 0
 uniform float u_seed;
 
 out vec4 v_state;
@@ -107,7 +107,7 @@ void main() {
   uint seed = uint(u_seed);
 
   // 1. Nascimento: a partícula cai numa faixa de spawn desta frame.
-  for (int i = 0; i < 16; i++) {
+  for (int i = 0; i < 24; i++) {
     if (i >= u_rangeCount) break;
     vec4 ra = u_rangeA[i];
     if (a_id >= ra.x && a_id < ra.y) {

@@ -67,13 +67,21 @@ Página de teste em `lab.html` + `src/lab.ts` (sai na fase 7).
   manda uniforms). Sem imagem, vídeo ou SVG.
 - **Gota:** deformação analítica do marbling (todo ponto a distância d do
   centro vai para sqrt(d² + r²)), aplicada em incrementos de r² enquanto o raio
-  abre com ease-out em 0,55 s. A gota de tinta deposita partículas no disco
-  novo de cada frame; a contagem por frame segue uma densidade parabólica
-  (zero no centro e na borda, pico no meio), então cada anel fica denso no
-  miolo e esparso nas bordas. Um halo de 8% das partículas cai logo fora da
-  borda e, ao terminar, 3 a 6 "respingos" pequenos caem ao redor. Gotas de
-  água (raio 0,7 do da tinta) só empurram. `sequence(x, y)` alterna tinta e
-  água `rings` vezes.
+  abre com ease-out. A gota deposita partículas no disco novo de cada frame
+  (subdividido em 4 faixas para o perfil ficar liso); quem nasce primeiro
+  termina na borda de fora, quem nasce por último fica no centro, como na
+  tinta de verdade.
+- **Gota contínua (ajuste pedido na revisão da fase 2):** `sequence(x, y)`
+  é UMA expansão só, de 1 + 0,45 × anéis segundos, sem etapas. A contagem de
+  partículas por frame segue uma tabela de densidade por raio final: em área
+  (a = x²) os pares tinta/água se repetem `rings` vezes, a água fica no começo
+  de cada par (o centro abre limpo) e cada faixa de tinta tem densidade
+  parabólica, densa no miolo e rala nas bordas. O raio total cobre a área de
+  todos os pares (R × sqrt(anéis / 0,67)). Um halo de 8% da primeira faixa cai
+  logo fora da borda e, ao terminar, 3 a 6 "respingos" pequenos caem ao redor.
+  `drop(x, y, R, ink)` continua existindo para uma gota de um anel só ou de
+  água pura. Medido com velocidade zero: centro limpo até 96 px, três faixas
+  com pico no meio, separadas por água, para raio 140 e 3 anéis.
 - **Fluxo:** velocidade divergente-livre = rotacional de simplex noise 3D em
   duas escalas: grande (1/760 px, alongada 0,45x na horizontal, 18 px/s) e
   pequena (1/240 px, 4 px/s), com o tempo do ruído avançando 0,05/s. Por ser
