@@ -135,7 +135,7 @@ export const content: SiteContent = {
     blocks: [
       'Curso Engenharia de Software na FIAP, turma de 2024 a 2027. No caminho, construí sistemas completos: sensores IoT em Python falando com APIs REST em Java e Spring Boot, apps em React Native, bancos Oracle, testes com JUnit e Postman. Gosto de levar uma ideia até o app funcionando na mão de alguém.',
       'Tenho experiência prática em integração de APIs, visão computacional e automação de dados: analisei imagens médicas com modelos YOLO e montei plataformas interativas com dados em tempo real. Perfil analítico e orientado a resultados, com aprendizado contínuo e gosto por resolver problemas.',
-      'Fora do código, faço fotografia urbana autoral: composição, luz e narrativa visual, com edição no Lightroom e técnicas de processamento de imagem.',
+      'Fora do código, faço fotografia urbana autoral e fotografia de eventos: composição, luz e narrativa visual, com edição no Lightroom e técnicas de processamento de imagem.',
     ],
     stack: {
       label: 'Stack e ferramentas',
