@@ -656,6 +656,11 @@ export class InkEngine {
     if (this.canvas.width !== pw || this.canvas.height !== ph) {
       this.canvas.width = pw;
       this.canvas.height = ph;
+      // Mudar o tamanho apaga o canvas, e o ResizeObserver roda depois do
+      // requestAnimationFrame do mesmo quadro: sem redesenhar aqui o navegador
+      // pintaria um quadro vazio. No celular a barra de endereço muda a altura
+      // a cada rolagem, e a tinta e o fundo claro piscavam.
+      this.render();
     }
   }
 
