@@ -201,12 +201,14 @@ Página de teste em `lab.html` + `src/lab.ts` (sai na fase 7).
 
 ### Ajustes pedidos na revisão da fase 4 (02/12/2026)
 
-- **Tinta contínua, menos e mais aglomerada:** saíram as faixas e a gota por
-  seção e as gotas automáticas do motor. A tinta é uma corrente: uma gota
-  grande e uma companheira no hero, depois cada seção que entra na tela
-  solta UMA gota perto da anterior (âncora que vai descendo), e a cada 18 a
-  30 s nasce uma gota menor junto da corrente, só onde o leitor está. Clicar
-  no fundo move a âncora. Nada reinicia de seção para seção.
+- **Tinta contínua, menos e mais aglomerada, já pronta ao abrir:** saíram
+  as faixas, as gotas por seção ao rolar e as gotas automáticas do motor. Ao
+  carregar, `seedChain` semeia uma corrente de gotas do hero ao rodapé (uma
+  companheira no hero, uma gota por seção, duas nas seções altas, cada uma
+  perto da anterior) e roda 9 s de simulação antes da primeira pintura
+  (`warmup`). Só a gota principal do hero abre ao vivo. Nada nasce ao
+  rolar; depois disso só o sopro do cursor e o clique no fundo mexem na
+  tinta.
 - **Faixa clara (`InkEngine.setLightZones`):** a seção com
   `data-theme="light"` deixa de ter fundo sólido quando a tinta está ativa
   (classe `has-ink` no html); o canvas pinta o papel naquela faixa do

@@ -5,9 +5,10 @@
  * data-quiet só ficam com menos pontos por trás, e as seções com
  * data-theme="light" viram faixas claras em que os pontos ficam cinza claro.
  *
- * A tinta é uma corrente só: poucas gotas, cada uma perto da anterior, que
- * vai descendo a página conforme as seções entram na tela. Nada reinicia
- * de seção para seção.
+ * A tinta é uma corrente só, semeada inteira ao abrir: poucas gotas, cada
+ * uma perto da anterior, do hero ao rodapé, simuladas por alguns segundos
+ * antes da primeira pintura. Nada nasce ao rolar; só o cursor (sopro) e o
+ * clique no fundo (gota) mexem na tinta depois.
  */
 import { DEFAULT_PARAMS, InkEngine, type Rect } from './ink/engine';
 import { mountPanel } from './ink/panel';
@@ -64,13 +65,39 @@ export function initSiteInk(): InkEngine | null {
 
   // A corrente de tinta: cada gota nasce perto da anterior ---------------------
   const anchor = { x: window.innerWidth * 0.66, y: window.innerHeight * 0.5 };
-  const dropNear = (scale: number, yMin: number, yMax: number): void => {
+  const dropNear = (scale: number, yMin: number, yMax: number, delay = 0): void => {
     const w = window.innerWidth;
     const x = clamp(anchor.x + rand(-260, 260), w * 0.12, w * 0.88);
     const y = clamp(anchor.y + rand(140, 380), yMin, yMax);
-    engine.sequence(x, y, scale);
+    engine.sequence(x, y, scale, delay);
     anchor.x = x;
     anchor.y = y;
+  };
+
+  /** Semeia a corrente do hero ao rodapé e adianta a simulação. */
+  const seedChain = (): void => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const hero = document.getElementById('inicio');
+    const hr = hero?.getBoundingClientRect();
+    anchor.x = w * 0.66;
+    anchor.y = hr ? hr.top + window.scrollY + hr.height * 0.42 : h * 0.45;
+    // No hero, só a companheira; a gota principal abre ao vivo logo depois.
+    engine.sequence(clamp(anchor.x - 320, w * 0.15, w * 0.85), anchor.y + 220, 0.8);
+
+    let delay = 0.4;
+    for (const s of document.querySelectorAll<HTMLElement>('main .section, footer.section')) {
+      const top = s.getBoundingClientRect().top + window.scrollY;
+      const sh = s.offsetHeight;
+      const parts = sh > h * 1.3 ? 2 : 1;
+      for (let i = 0; i < parts; i++) {
+        const yMin = top + 80 + (sh / parts) * i;
+        const yMax = top + (sh / parts) * (i + 1) - 80;
+        dropNear(rand(0.8, 1.15), yMin, Math.max(yMin + 1, yMax), delay);
+        delay += 0.5;
+      }
+    }
+    engine.warmup(9);
   };
 
   // Ponteiro: sopro ao passar, gota ao clicar no fundo ------------------------
@@ -93,36 +120,6 @@ export function initSiteInk(): InkEngine | null {
   document.documentElement.addEventListener('pointerleave', () => engine.pointerLeave());
   window.addEventListener('blur', () => engine.pointerLeave());
 
-  // Uma gota por seção, perto da corrente, quando a seção entra na tela ---------
-  const released = new WeakSet<Element>();
-  const io = new IntersectionObserver(
-    (entries) => {
-      for (const en of entries) {
-        if (!en.isIntersecting || released.has(en.target)) continue;
-        released.add(en.target);
-        const top = en.target.getBoundingClientRect().top + window.scrollY;
-        const h = window.innerHeight;
-        // Se a corrente ficou para trás, ela pula para perto da seção nova.
-        if (anchor.y < top - h * 0.6) anchor.y = top - h * 0.25;
-        dropNear(rand(0.85, 1.15), top + 80, top + h * 0.75);
-      }
-    },
-    { rootMargin: '0px 0px -8% 0px', threshold: 0 },
-  );
-  for (const s of document.querySelectorAll('main .section, footer.section')) io.observe(s);
-
-  // De tempos em tempos, uma gota menor junto da corrente, só onde o leitor está.
-  const tick = (): void => {
-    const top = window.scrollY;
-    const h = window.innerHeight;
-    if (anchor.y < top - 200 || anchor.y > top + h + 200) {
-      anchor.y = top + h * rand(0.25, 0.55);
-    }
-    dropNear(rand(0.6, 0.9), top + 60, top + h - 60);
-    window.setTimeout(tick, rand(18000, 30000));
-  };
-  window.setTimeout(tick, rand(14000, 20000));
-
   mountPanel(engine, {
     title: 'Tinta do site',
     hidden: true,
@@ -130,16 +127,16 @@ export function initSiteInk(): InkEngine | null {
     dropAt: () => [anchor.x, clamp(anchor.y, window.scrollY, window.scrollY + window.innerHeight)],
   });
 
-  // A abertura: uma gota grande à direita do título e uma companheira menor.
+  // A tinta já existe na página inteira ao abrir; só a gota principal do hero
+  // abre ao vivo, à direita do título, logo depois da primeira pintura.
+  seedChain();
   engine.start();
   window.setTimeout(() => {
     const hero = document.getElementById('inicio');
     const r = hero?.getBoundingClientRect();
-    const w = window.innerWidth;
-    anchor.x = w * 0.66;
-    anchor.y = r ? r.top + window.scrollY + r.height * 0.42 : window.innerHeight * 0.45;
-    engine.sequence(anchor.x, anchor.y, 1.4);
-    engine.sequence(clamp(anchor.x - 320, w * 0.15, w * 0.85), anchor.y + 220, 0.75, 1.6);
+    const x = window.innerWidth * 0.66;
+    const y = r ? r.top + window.scrollY + r.height * 0.42 : window.innerHeight * 0.45;
+    engine.sequence(x, y, 1.3);
   }, 400);
 
   return engine;
