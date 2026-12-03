@@ -225,7 +225,7 @@ export const content: SiteContent = {
       { image: { src: '/img/foto-5.jpg', alt: 'Flor amarela de pétalas finas em primeiro plano, contra folhagem verde desfocada', ratio: '2:3', recommended: '1340 x 2010 px' } },
       { image: { src: '/img/foto-2.jpg', alt: 'Corredor de portões torii vermelhos com inscrições em japonês, entre árvores, no santuário Fushimi Inari, em Kyoto', ratio: '2:3', recommended: '1340 x 2010 px' } },
     ],
-    more: { label: 'Ver mais', href: '[LINK PARA O PORTFÓLIO DE FOTOS]', external: true },
+    more: { label: 'Ver mais', href: 'https://www.instagram.com/modkii/', external: true },
   },
 
   contact: {
