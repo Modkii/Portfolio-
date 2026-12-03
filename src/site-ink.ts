@@ -1,5 +1,5 @@
 /**
- * Tinta do site: um canvas fixo atrás da página inteira. As partículas vivem
+ * Tinta do site: um canvas atrás da página inteira. As partículas vivem
  * em px do documento e acompanham o conteúdo ao rolar. A tinta passa por
  * trás de tudo; nos retângulos de texto (data-island e data-quiet) ela só
  * fica mais transparente, para não atrapalhar a leitura. As seções com
@@ -9,11 +9,25 @@
  * uma perto da anterior, do hero ao rodapé, simuladas por alguns segundos
  * antes da primeira pintura. Nada nasce ao rolar; só o cursor (sopro) e o
  * clique no fundo (gota) mexem na tinta depois.
+ *
+ * O canvas é fixo na janela quando o Lenis conduz o scroll (desktop). Com
+ * rolagem nativa (toque, ou movimento reduzido) a página anda antes de o JS
+ * saber, e um canvas fixo redesenhado pelo scroll chegaria atrasado: o fundo
+ * claro e a tinta balançariam contra as fotos e os textos. Nesse caso o
+ * canvas fica preso ao documento, mais alto que a janela, rola junto com a
+ * página e é só reposicionado em volta da janela a cada quadro.
  */
 import { DEFAULT_PARAMS, InkEngine, type Rect } from './ink/engine';
 
 const rand = (a: number, b: number): number => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
+
+/** Sobra do canvas preso acima e abaixo da janela, em fração da altura dela. */
+const OVERSCAN = 0.3;
+/** Passo (px) da posição do canvas preso: cai em px inteiro do canvas com qualquer DPR usado. */
+const ANCHOR_STEP = 4;
+/** Trecho de baixo da faixa clara (px) em que a borda ondulada pode estar. */
+const WAVE_ZONE = 115;
 
 /**
  * Caixa do que se vê num bloco: a união das caixas dos textos (glifos, não
@@ -52,10 +66,28 @@ export function initSiteInk(): InkEngine | null {
   const small =
     window.matchMedia('(max-width: 47.9375em)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
 
+  // Rolagem nativa: toque (o Lenis só conduz a roda do mouse) ou sem o Lenis.
+  const anchored = reduced || window.matchMedia('(pointer: coarse)').matches;
+
   const canvas = document.createElement('canvas');
   canvas.className = 'site-ink';
   canvas.setAttribute('aria-hidden', 'true');
-  document.body.prepend(canvas);
+  // Papel liso atrás do canvas preso, no miolo da seção clara: se uma rolagem
+  // muito rápida passar da sobra do canvas, aparece papel e não o preto.
+  let base: HTMLElement | null = null;
+  if (anchored) {
+    const layer = document.createElement('div');
+    layer.className = 'site-ink-layer';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.style.setProperty('--ink-overscan', String(OVERSCAN));
+    base = document.createElement('div');
+    base.className = 'site-ink-base';
+    layer.append(base, canvas);
+    document.body.prepend(layer);
+    document.documentElement.classList.add('has-ink-layer');
+  } else {
+    document.body.prepend(canvas);
+  }
   document.documentElement.classList.add('has-ink');
 
   const engine = new InkEngine(canvas, {
@@ -65,6 +97,11 @@ export function initSiteInk(): InkEngine | null {
     poolSize: small ? 1 << 17 : 1 << 18,
     maxDpr: small ? 1.5 : 2,
   });
+
+  // Altura da janela que não muda quando a barra de endereço do celular some
+  // ou volta: a do canvas (lvh), sem a sobra do canvas preso.
+  const viewHeight = (): number =>
+    canvas.clientHeight / (anchored ? 1 + 2 * OVERSCAN : 1) || window.innerHeight;
 
   // Retângulos de texto (opacidade menor) e faixas claras, em px do documento --
   const docRect = (el: Element, pad: number): Rect => {
@@ -78,7 +115,7 @@ export function initSiteInk(): InkEngine | null {
   const nav = document.querySelector<HTMLElement>('.nav');
   const spreadSeed = Math.random() * 100;
   const updateSpread = (): void => {
-    const h = window.innerHeight;
+    const h = viewHeight();
     const w = window.innerWidth;
 
     if (!lightRect) return;
@@ -100,10 +137,35 @@ export function initSiteInk(): InkEngine | null {
     const amp = 90;
     const r = eased * cover + extra;
     engine.setLightSpread({ cx, cy, r, amp, seed: spreadSeed });
+    // Com o espalhamento completo, o claro já passou de onde o canvas preso alcança.
+    base?.classList.toggle('is-on', progress >= 1);
     for (const t of litTargets) {
       t.el.classList.toggle('is-lit', Math.hypot(t.cx - cx, t.cy - cy) < r - amp);
     }
   };
+
+  // Scroll ---------------------------------------------------------------
+  // O canvas preso é recolocado em volta da janela, com a sobra dos dois lados,
+  // e desenha a partir do y do documento em que foi posto. A troca de posição
+  // e o novo desenho saem no mesmo quadro; entre um quadro e outro ele rola
+  // com a página.
+  let anchorY: number | null = null;
+  const syncScroll = (): void => {
+    const y = window.scrollY;
+    if (anchored) {
+      const origin = Math.round((y - viewHeight() * OVERSCAN) / ANCHOR_STEP) * ANCHOR_STEP;
+      if (origin !== anchorY) {
+        anchorY = origin;
+        canvas.style.transform = `translate3d(0, ${origin}px, 0)`;
+      }
+      engine.setScroll(origin);
+    } else {
+      engine.setScroll(y);
+    }
+    updateSpread();
+  };
+  window.addEventListener('scroll', syncScroll, { passive: true });
+  window.addEventListener('resize', syncScroll);
 
   const measure = (): void => {
     const text = Array.from(document.querySelectorAll('[data-island], [data-quiet]')).map((el) => docRect(el, 10));
@@ -115,13 +177,17 @@ export function initSiteInk(): InkEngine | null {
     engine.setQuietZones(text, 0.18, 24);
     engine.setLightZones(light);
     lightRect = light[0] ?? null;
+    if (base) {
+      base.style.top = `${lightRect?.y ?? 0}px`;
+      base.style.height = `${Math.max(0, (lightRect?.h ?? 0) - WAVE_ZONE)}px`;
+    }
     litTargets = lightSections.flatMap((s) =>
       Array.from(s.querySelectorAll<HTMLElement>('[data-lit]')).map((el) => {
         const box = contentBox(el);
         return { el, cx: box.left + box.width / 2, cy: box.top + window.scrollY + box.height / 2 };
       }),
     );
-    updateSpread();
+    syncScroll();
   };
   let measureRaf = 0;
   const scheduleMeasure = (): void => {
@@ -132,14 +198,6 @@ export function initSiteInk(): InkEngine | null {
   document.fonts?.ready.then(scheduleMeasure).catch(() => undefined);
   window.addEventListener('load', scheduleMeasure);
   new ResizeObserver(scheduleMeasure).observe(document.body);
-
-  // Scroll ---------------------------------------------------------------
-  const onScroll = (): void => {
-    engine.setScroll(window.scrollY);
-    updateSpread();
-  };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
 
   // A corrente de tinta: cada gota nasce perto da anterior ---------------------
   const anchor = { x: window.innerWidth * 0.66, y: window.innerHeight * 0.5 };

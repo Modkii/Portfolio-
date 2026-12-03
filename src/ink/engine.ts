@@ -470,7 +470,10 @@ export class InkEngine {
     this.params = { ...this.params, ...patch };
   }
 
-  /** Deslocamento vertical do documento (scroll) usado no render e no cursor. */
+  /**
+   * y do documento que fica no topo do canvas: o scroll, quando o canvas é
+   * fixo na janela, ou a posição do próprio canvas, quando ele rola com a página.
+   */
   setScroll(y: number): void {
     this.scrollY = y;
   }
