@@ -44,7 +44,7 @@ function linkAttrs(l: Link): string {
 function image(slot: ImageSlot, className: string): string {
   const ar = aspect(slot.ratio);
   if (slot.src) {
-    return `<img class="${className}" src="${esc(slot.src)}" alt="${esc(slot.alt)}" loading="lazy" decoding="async" style="aspect-ratio: ${ar}">`;
+    return `<img class="${className}${slot.mono ? ' is-mono' : ''}" src="${esc(slot.src)}" alt="${esc(slot.alt)}" loading="lazy" decoding="async" style="aspect-ratio: ${ar}">`;
   }
   return `<div class="placeholder ${className}" role="img" aria-label="${esc(slot.alt)}" style="aspect-ratio: ${ar}">
       <span class="micro">${esc(slot.ratio)}</span>

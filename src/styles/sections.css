@@ -139,6 +139,12 @@
   object-fit: cover;
 }
 
+/* Desenho branco sem fundo (mono): no card claro do hover, os pontos ficam pretos */
+.project:hover .project__image.is-mono,
+.project:focus-within .project__image.is-mono {
+  filter: invert(1);
+}
+
 /* Hover inverte as cores do item: no escuro vira claro, no claro vira escuro */
 .project:hover,
 .project:focus-within {
