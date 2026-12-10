@@ -158,7 +158,7 @@ export const content: SiteContent = {
       { label: 'Formação', value: 'Engenharia de Software, FIAP (2024 a 2027)' },
       { label: 'Foco', value: 'IA, visão computacional e full stack' },
       { label: 'Idiomas', value: 'Português nativo, inglês avançado' },
-      { label: 'Base', value: 'Santos e São Paulo, SP' },
+      { label: 'Local', value: 'Santos e São Paulo, SP' },
     ],
   },
 
@@ -168,6 +168,18 @@ export const content: SiteContent = {
     lead: 'Sistemas completos, do sensor IoT à API e ao aplicativo no celular.',
     linksLabel: 'Links',
     items: [
+      {
+        title: 'Cardex',
+        description:
+          'Uma Pokédex de carros para car spotting: você fotografa um carro na rua, escolhe o modelo num catálogo de 1.643 versões em 61 marcas e ele entra na coleção como um card, com uma de seis raridades. XP por carro novo, progresso por marca e por coleção, e os carros desenhados em pontos, num preto e branco em que a cor só aparece na raridade. Roda no iPhone pelo Expo Go, fora das lojas.',
+        stack: ['React Native (Expo)', 'TypeScript', 'Supabase', 'Skia', 'Reanimated'],
+        context: '2026 · App pessoal',
+        links: [
+          { label: 'Repositório', href: 'https://github.com/Modkii/cardex', external: true },
+          { label: 'Vídeo', href: 'https://youtu.be/FAzoMFHwIB4', external: true },
+        ],
+        image: { src: '/img/projeto-cardex.webp', alt: 'Logo do Cardex: carro esportivo desenhado em pontos brancos sobre fundo preto', ratio: '16:10', recommended: '1600 x 1000 px' },
+      },
       {
         title: 'Alerta Enchente',
         description:
