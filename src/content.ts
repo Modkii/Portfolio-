@@ -173,7 +173,7 @@ export const content: SiteContent = {
       {
         title: 'Cardex',
         description:
-          'Uma Pokédex de carros para car spotting: você fotografa um carro na rua, escolhe o modelo num catálogo de 1.643 versões em 61 marcas e ele entra na coleção como um card, com uma de seis raridades. XP por carro novo, progresso por marca e por coleção, e os carros desenhados em pontos, num preto e branco em que a cor só aparece na raridade. Roda no iPhone pelo Expo Go, fora das lojas.',
+          'Uma Pokédex de carros para car spotting. Nos jogos de Pokémon, a Pokédex é o catálogo onde fica registrada cada criatura que você encontra; aqui são carros: você fotografa um carro na rua, escolhe o modelo num catálogo de 1.643 versões em 61 marcas e ele entra na coleção como um card, com uma de seis raridades. XP por carro novo, progresso por marca e por coleção, e os carros desenhados em pontos, num preto e branco em que a cor só aparece na raridade. Roda no iPhone pelo Expo Go, fora das lojas.',
         stack: ['React Native (Expo)', 'TypeScript', 'Supabase', 'Skia', 'Reanimated'],
         context: '2026 · App pessoal',
         links: [
