@@ -66,7 +66,6 @@ function seen(index: number): string {
 
 export class Hud {
   private readonly nav = make('nav', 'dive-exits');
-  private readonly count = make('span', 'dive-count');
   private readonly name = make('h1', 'dive-name');
   private readonly hint = make('p', 'dive-hint');
   private readonly live = make('p', 'dive-live');
@@ -94,14 +93,13 @@ export class Hud {
     const corner = make('div', 'dive-corner');
     corner.append(soundControl(events), out);
     const place = make('div', 'dive-place');
-    place.append(this.count, this.name);
+    place.append(this.name);
     stage.append(this.nav, this.card.tools, corner, place, this.hint, this.live, this.toast, this.card.panel);
   }
 
-  /** Chegou num ponto: nome, contagem e marcadores novos. */
+  /** Chegou num ponto: nome e marcadores novos. */
   arrive(index: number, exits: Exit[], focus: boolean): void {
     const view = views[index];
-    this.count.textContent = `${String(index + 1).padStart(2, '0')}/${String(views.length).padStart(2, '0')}`;
     this.name.textContent = view.label;
     this.card.set(view.project);
     this.nav.inert = false;

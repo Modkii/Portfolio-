@@ -150,6 +150,11 @@ export class Rig {
     return this.travel !== null && views[this.travel.to].space !== this.view.space;
   }
 
+  /** Quanto dura a viagem de agora, em segundos */
+  get lasts(): number {
+    return this.reducedMotion ? FADE_S : this.crossing ? CROSS_S : TRAVEL_S;
+  }
+
   goTo(index: number, done: () => void): void {
     if (this.travel || index === this.current) return;
     const link = this.view.links.find((l) => l.to === views[index].id);
@@ -202,7 +207,7 @@ export class Rig {
   }
 
   private advance(tr: Travel, dt: number): Pose {
-    tr.t = Math.min(1, tr.t + dt / (this.reducedMotion ? FADE_S : this.crossing ? CROSS_S : TRAVEL_S));
+    tr.t = Math.min(1, tr.t + dt / this.lasts);
     const to = framing(views[tr.to], this.aspect);
 
     if (this.reducedMotion) {

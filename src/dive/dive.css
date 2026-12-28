@@ -312,14 +312,7 @@ body {
 .dive-place {
   bottom: calc(22px + env(safe-area-inset-bottom));
   left: calc(22px + env(safe-area-inset-left));
-  display: flex;
-  gap: 12px;
-  align-items: baseline;
   pointer-events: none;
-}
-
-.dive-count {
-  color: #8f9391;
 }
 
 .dive-name {

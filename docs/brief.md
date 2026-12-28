@@ -785,5 +785,8 @@ Pedidos: links "repositório" e "vídeo" mais claros em cada projeto; "deixe sem
 - **A música não está no git:** `public/dive/trilha.aac` está no `.gitignore`, porque a gravação é de terceiros e o repositório é público. Sem o arquivo a sala toca só o ruído, e é isso que vai ao ar até haver uma faixa com licença.
 - **Trocar a faixa:** o arquivo tem 0,25 s de sobra em cada ponta; `MUSIC.span` em `sound.ts` é a duração do loop.
 - **Ruído (`sound.ts`):** feito por código, uns 20 dB abaixo da música (`NOISE`).
-- **Controle (`volume.ts`):** o clique liga e abre a barra; com ela aberta, corta. Some quando o mouse sai, no toque fora, com Esc ou Tab. Volume inicial em `START`. Nada baixa nem toca antes do clique; aba escondida cala.
+- **Viagens:** "um ruido muito leve e com tonalidade calma que nem a musica". `passage()` em `sound.ts`: ar que passa e um acorde aberto em ré sustenido menor, o tom da música, sem ataque; no auge empata com ela (`MOVE`) e some em uns 2 s.
+- **Começa ligado, baixo:** `START` em `volume.ts`. A música baixa e é preparada na abertura da página. Vindo de um clique no site, toca sozinha; pelo endereço direto, só no primeiro clique, toque ou tecla, por regra dos navegadores.
+- **Controle (`volume.ts`):** o clique abre a barra; com ela aberta, corta. Some quando o mouse sai, no toque fora, com Esc ou Tab. Aba escondida cala.
+- **HUD:** saiu a contagem (01/18) do canto; ficou só o nome do lugar.
 - Candidatas com licença lida na página: Darkeyes Ambient (Rob Cawley), Cyberscapes (CC BY, exige crédito), Nexus Core (CC0), Gloomy Drone Loops (mumusi).

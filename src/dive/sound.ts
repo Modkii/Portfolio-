@@ -1,6 +1,8 @@
 /**
  * Som da sala: a música em loop e, bem baixo atrás dela, um ruído contínuo feito
- * aqui mesmo. Só toca depois do clique no HUD e cala quando a aba fica escondida.
+ * aqui mesmo; nas viagens, um sopro no tom da música. Já começa ligado, mas o
+ * navegador só deixa tocar depois do primeiro clique, toque ou tecla. Cala quando a
+ * aba fica escondida.
  */
 
 /**
@@ -13,14 +15,19 @@ const MUSIC = { url: '/dive/trilha.aac', from: 0.12, span: 123.40002083 };
 const BASS = { hz: 110, db: -6 };
 /** Volume do ruído em relação à música. É o número a mexer se ele aparecer demais. */
 const NOISE = 0.18;
+/** Volume do som das viagens em relação à música */
+const MOVE = 0.1;
+/** Tom da música, ré sustenido menor: ré#, lá# e ré#, e uma nota de cima que muda a cada viagem */
+const CHORD = [155.6, 233.1, 311.1];
+const TOPS = [349.2, 466.2, 415.3, 554.4];
 /** Segundos de ruído antes de repetir, e a emenda entre o fim e o começo */
 const LOOP = 11;
 const SEAM = 1;
 /** Entrada e saída do som, em segundos */
-const FADE = { in: 2, out: 0.4 };
+const FADE = { in: 0.8, out: 0.4 };
 
 /** Ruído rosa (grave e agudo com o mesmo peso no ouvido), sem emenda audível. */
-function hiss(ctx: BaseAudioContext): AudioBuffer {
+export function hiss(ctx: BaseAudioContext): AudioBuffer {
   const n = Math.round(LOOP * ctx.sampleRate);
   const seam = Math.round(SEAM * ctx.sampleRate);
   const buffer = ctx.createBuffer(2, n, ctx.sampleRate);
@@ -49,9 +56,9 @@ function hiss(ctx: BaseAudioContext): AudioBuffer {
  * O ruído em duas camadas: o ar grave de um lugar enorme e um chiado fino de sinal.
  * Cada uma sobe e desce no seu tempo, devagar, para o ouvido não achar a repetição.
  */
-export function bed(ctx: BaseAudioContext, to: AudioNode): void {
+export function bed(ctx: BaseAudioContext, to: AudioNode, air = hiss(ctx)): void {
   const source = ctx.createBufferSource();
-  source.buffer = hiss(ctx);
+  source.buffer = air;
   source.loop = true;
   const sway = (target: AudioParam, hz: number, depth: number): void => {
     const lfo = ctx.createOscillator();
@@ -77,27 +84,83 @@ export function bed(ctx: BaseAudioContext, to: AudioNode): void {
   source.start();
 }
 
+/**
+ * Som de uma viagem: ar que passa e um acorde bem baixo, sem ataque. Cresce no
+ * caminho e se desfaz depois da chegada.
+ */
+export function passage(ctx: BaseAudioContext, to: AudioNode, air: AudioBuffer, seconds: number, turn: number): void {
+  const t0 = ctx.currentTime;
+  const end = t0 + seconds + 5;
+  const swell = ctx.createGain();
+  swell.gain.setValueAtTime(0, t0);
+  swell.gain.linearRampToValueAtTime(MOVE, t0 + seconds * 0.65);
+  swell.gain.setTargetAtTime(0, t0 + seconds * 0.65, 0.8);
+  swell.connect(to);
+
+  const wind = ctx.createBufferSource();
+  const band = ctx.createBiquadFilter();
+  wind.buffer = air;
+  wind.loop = true;
+  band.type = 'bandpass';
+  band.Q.value = 0.8;
+  band.frequency.setValueAtTime(260, t0);
+  band.frequency.linearRampToValueAtTime(620, t0 + seconds * 0.65);
+  band.frequency.linearRampToValueAtTime(240, t0 + seconds + 2);
+  wind.connect(band).connect(swell);
+  wind.start(t0, Math.random() * LOOP);
+  wind.stop(end);
+
+  for (const [i, hz] of [...CHORD, TOPS[turn % TOPS.length]].entries()) {
+    const tone = ctx.createOscillator();
+    const part = ctx.createGain();
+    tone.frequency.value = hz;
+    part.gain.value = [0.34, 0.34, 0.2, 0.12][i];
+    tone.connect(part).connect(swell);
+    tone.start(t0);
+    tone.stop(end);
+  }
+}
+
 export class Sound {
-  private ctx: AudioContext | null = null;
-  private out!: GainNode;
+  // Tudo é montado já na abertura da página, em silêncio: quando o navegador
+  // deixar tocar, não falta baixar nem preparar nada.
+  private readonly ctx = new AudioContext();
+  private readonly out = this.ctx.createGain();
+  private readonly air = hiss(this.ctx);
   private level = 0;
-  private on = false;
+  private on = true;
   private rest = 0;
+  private trips = 0;
 
   constructor() {
-    document.addEventListener('visibilitychange', () => {
-      if (this.on) void (document.hidden ? this.ctx?.suspend() : this.ctx?.resume());
-    });
+    const noise = this.ctx.createGain();
+    noise.gain.value = NOISE;
+    this.out.gain.value = 0;
+    noise.connect(this.out).connect(this.ctx.destination);
+    bed(this.ctx, noise, this.air);
+    void this.music();
+
+    // Quem vem de um clique no site já ouve na abertura. Quem abre o endereço direto
+    // só no primeiro clique, toque ou tecla: é regra dos navegadores. Vale também
+    // para quando o celular interrompe o áudio (uma ligação, por exemplo).
+    const wake = (): void => {
+      if (this.on && !document.hidden && this.ctx.state !== 'running') void this.ctx.resume();
+    };
+    for (const type of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(type, wake, true);
+    document.addEventListener('visibilitychange', () => (document.hidden ? void this.ctx.suspend() : wake()));
+    if (document.hidden) void this.ctx.suspend();
+    else wake();
   }
 
   /** Volume, 0..1. Ao quadrado, porque o ouvido não mede em linha reta. */
   volume(v: number): void {
+    const first = this.level === 0;
     this.level = v * v;
-    if (this.on) this.ramp(this.level, 0.08);
+    if (this.on) this.ramp(this.level, first ? FADE.in : 0.08);
   }
 
-  /** A música entra quando chegar, por cima do ruído. */
-  private async music(ctx: AudioContext): Promise<void> {
+  private async music(): Promise<void> {
+    const { ctx } = this;
     try {
       const file = await fetch(MUSIC.url);
       const source = ctx.createBufferSource();
@@ -105,13 +168,14 @@ export class Sound {
       source.loop = true;
       source.loopStart = MUSIC.from;
       source.loopEnd = MUSIC.from + MUSIC.span;
-      const enter = ctx.createGain();
-      enter.gain.setValueAtTime(0, ctx.currentTime);
-      enter.gain.linearRampToValueAtTime(1, ctx.currentTime + FADE.in);
       const bass = ctx.createBiquadFilter();
       bass.type = 'lowshelf';
       bass.frequency.value = BASS.hz;
       bass.gain.value = BASS.db;
+      // Se o ruído já estiver tocando, a música entra sem tranco.
+      const enter = ctx.createGain();
+      enter.gain.setValueAtTime(0, ctx.currentTime);
+      enter.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.4);
       source.connect(bass).connect(enter).connect(this.out);
       source.start(0, MUSIC.from);
     } catch {
@@ -119,33 +183,26 @@ export class Sound {
     }
   }
 
+  /** A câmera saiu para uma viagem que dura `seconds`. */
+  move(seconds: number): void {
+    if (this.on) passage(this.ctx, this.out, this.air, seconds, this.trips++);
+  }
+
   private ramp(to: number, time: number): void {
     const { gain } = this.out;
-    const now = this.ctx!.currentTime;
+    const now = this.ctx.currentTime;
     gain.cancelScheduledValues(now);
     gain.setValueAtTime(gain.value, now);
     gain.linearRampToValueAtTime(to, now + time);
   }
 
-  /** Liga ou desliga. O navegador só deixa ligar dentro de um clique. */
+  /** Liga ou desliga. */
   set(on: boolean): void {
-    if (!this.ctx) {
-      this.ctx = new AudioContext();
-      this.out = this.ctx.createGain();
-      this.out.gain.value = 0;
-      this.out.connect(this.ctx.destination);
-      const noise = this.ctx.createGain();
-      noise.gain.value = NOISE;
-      noise.connect(this.out);
-      bed(this.ctx, noise);
-      void this.music(this.ctx);
-    }
-    const { ctx } = this;
     this.on = on;
     clearTimeout(this.rest);
-    if (on) void ctx.resume();
+    if (on) void this.ctx.resume();
     // Desligado, o áudio para de verdade, para não gastar bateria.
-    else this.rest = setTimeout(() => void ctx.suspend(), FADE.out * 1000 + 100);
+    else this.rest = setTimeout(() => void this.ctx.suspend(), FADE.out * 1000 + 100);
     this.ramp(on ? this.level : 0, on ? FADE.in : FADE.out);
   }
 }

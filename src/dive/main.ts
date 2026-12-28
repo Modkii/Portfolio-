@@ -22,6 +22,9 @@ const stage = document.querySelector<HTMLElement>('#stage');
 const canvas = document.querySelector<HTMLCanvasElement>('#dive');
 if (!stage || !canvas) throw new Error('#stage ou #dive não encontrado em deep-dive.html');
 
+// Antes de tudo: a música carrega enquanto a sala é montada.
+const sound = new Sound();
+
 // A escrita é desenhada com a fonte do site: espera por ela, mas não para sempre.
 await Promise.race([document.fonts.load(FONT, 'AÇ'), new Promise((done) => setTimeout(done, 3000))]);
 
@@ -40,7 +43,6 @@ dive.show(views[start].space);
 const buildMs = performance.now() - t0;
 const look = new LookControl(stage, () => dive.degPerPx);
 const rig = new Rig(start, look, reducedMotion);
-const sound = new Sound();
 const hud = new Hud(stage, {
   travel,
   face: (yaw, pitch) => look.face(yaw, pitch),
@@ -65,6 +67,7 @@ function travel(to: number, back = false): void {
     hud.announce(to);
     foresee();
   });
+  sound.move(rig.lasts);
 }
 
 /** As fotos e o carro começam a baixar quando a porta deles está à frente. */

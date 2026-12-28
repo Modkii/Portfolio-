@@ -1,12 +1,12 @@
 /**
  * Controle de som do HUD: o alto-falante, ligado ou cortado, e a barra de volume.
- * O clique liga o som e abre a barra; com ela aberta, liga e desliga. A barra some
+ * Começa ligado. O clique abre a barra; com ela aberta, liga e desliga. A barra some
  * quando o mouse sai (no toque, ao tocar fora) ou quando o teclado vai para outro lugar.
  */
 import { make } from './dom';
 
-/** Volume ao ligar: só um fundo */
-const START = 0.4;
+/** Volume ao entrar: só um fundo */
+const START = 0.3;
 
 // Desenhos fixos, sem nada de fora: podem entrar como HTML.
 const icon = (lines: string): string =>
@@ -32,7 +32,7 @@ export function soundControl(events: SoundEvents): HTMLElement {
   bar.setAttribute('aria-label', 'Volume do som');
   box.append(bar, button);
 
-  let on = false;
+  let on = true;
   let open = false;
   const draw = (): void => {
     button.innerHTML = on ? ON : OFF;
