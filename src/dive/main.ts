@@ -49,10 +49,7 @@ function travel(to: number, back = false): void {
 }
 
 function resize(): void {
-  const before = rig.aspect;
   rig.aspect = dive.resize();
-  // Entre retrato e paisagem o enquadramento muda, e os marcadores com ele.
-  if (!rig.moving && before < 0.8 !== rig.aspect < 0.8) hud.arrive(rig.current, exitsOf(rig.view, rig.aspect), hud.focused);
 }
 rig.aspect = dive.resize();
 hud.arrive(start, exitsOf(rig.view, rig.aspect), false);

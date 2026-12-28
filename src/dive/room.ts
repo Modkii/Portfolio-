@@ -36,7 +36,7 @@ export interface Room {
 const MAX = 340_000;
 const TAU = Math.PI * 2;
 
-export const STAIR = { x0: 2.6, x1: 12.6, z0: -13.5, steps: 18, rise: 0.4, run: 0.78, shift: 0.42 };
+export const STAIR = { x0: 4.4, x1: 12.6, z0: -13.5, steps: 18, rise: 0.4, run: 0.78, shift: 0.3 };
 const DAIS = { x: 7.5, z0: -29, z1: -39, y: 1.05 };
 export const MONO = { x: 0, y0: 2.3, y1: 8.1, z: -34, w: 2.3, d: 0.8 };
 
@@ -90,9 +90,9 @@ function floorLight(x: number, z: number): number {
   l += sideBeam(x, z) * (0.1 + 0.9 * smoothstep(0.38, 0.5, fbm(x * 0.36, z * 0.45 + 30, 2)));
   l += axisGlow(x, z) * (0.4 + 0.6 * holes);
   l += 0.5 * holes * pool(x, z, -7, -13, 4.5, 3.2);
-  l += 0.2 * pool(x, z, -3, -6.5, 3.2, 2.2) * holes;
+  l += 0.2 * pool(x, z, 0, -10, 3.2, 2.2) * holes;
   // Resto de luz ao pé do Salão, para o chão não sumir ao olhar para baixo.
-  l += 0.2 * pool(x, z, -2.5, -1.8, 5.5, 2.6);
+  l += 0.2 * pool(x, z, 0, -5.5, 5.5, 2.6);
   // Corredor: duas manchas de luz rasante de cada lado.
   l += 0.8 * pool(x + (z - 7) * 0.35, z, -5.6, 7, 0.9, 2.6);
   l += 0.7 * pool(x - (z - 6) * 0.5, z, 6, 6, 0.9, 2.6);
@@ -330,7 +330,7 @@ export function buildRoom(seed = 2077): Room {
   column(-8.4, -8.5, 0.75, 13, 0.5);
   column(-9, -17, 0.8, 14, 0.62);
   column(-9.6, -25.5, 0.85, 14, 0.5);
-  column(9.6, -5.5, 0.8, 13, 0.34);
+  column(13.4, -7, 0.8, 13, 0.34);
   b.part('colunas');
 
   /* Parede parcial que se dissolve, à esquerda --------------------- */

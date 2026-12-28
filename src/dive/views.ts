@@ -2,6 +2,9 @@ import type { LookLimits } from './look';
 
 export type Vec3 = [number, number, number];
 
+/** Meio do primeiro degrau da escadaria (STAIR em room.ts) */
+const STAIR_X = 8.5;
+
 /**
  * Caminho para um vizinho. O marcador fica num lugar da sala (`at`) ou, quando
  * o destino está atrás da câmera, numa direção a partir do enquadramento
@@ -16,14 +19,17 @@ export interface View {
   pos: Vec3;
   target: Vec3;
   fov: number;
-  /** Alvo no retrato (celular), quando o enquadramento precisa mudar */
-  portraitTarget?: Vec3;
   /** Giro máximo em graus, a partir do enquadramento */
   look: LookLimits;
   /** Vizinhos alcançáveis; todo caminho tem volta */
   links: Link[];
 }
 
+/**
+ * Tudo em simetria: a câmera fica no eixo da sala (x = 0) olhando reto para o
+ * fundo, com giro igual para os dois lados e marcadores espelhados. A Escada é
+ * a única fora do eixo, e fica centrada na própria escadaria.
+ */
 export const views: View[] = [
   {
     id: 'entrada',
@@ -37,27 +43,26 @@ export const views: View[] = [
   {
     id: 'salao',
     label: 'Salão',
-    pos: [-2.2, 2.9, -0.4],
-    target: [1.3, 2.3, -20],
+    pos: [0, 2.7, -4],
+    target: [0, 2.7, -20],
     fov: 60,
     look: { left: 38, right: 38, up: 16, down: 12 },
     links: [
-      { to: 'entrada', aim: [-33, -3] },
-      { to: 'pilares', at: [0.9, 2.2, -17] },
-      { to: 'escada', at: [4.2, 3.1, -12] },
+      { to: 'entrada', aim: [-31, -3] },
+      { to: 'pilares', at: [0, 1.9, -17] },
+      { to: 'escada', aim: [31, -3] },
     ],
   },
   {
     id: 'escada',
     label: 'Escada',
-    pos: [-2.6, 1.5, -5.5],
-    target: [4.6, 2.7, -19],
+    pos: [STAIR_X, 1.7, -5],
+    target: [STAIR_X, 3.4, -20],
     fov: 58,
-    portraitTarget: [6, 3, -19],
-    look: { left: 42, right: 26, up: 16, down: 9 },
+    look: { left: 34, right: 34, up: 16, down: 10 },
     links: [
-      { to: 'salao', aim: [-38, -8] },
-      { to: 'pilares', at: [1.1, 2.1, -15.5] },
+      { to: 'pilares', aim: [-14, -17] },
+      { to: 'salao', aim: [14, -17] },
     ],
   },
   {
@@ -69,19 +74,18 @@ export const views: View[] = [
     look: { left: 34, right: 34, up: 12, down: 20 },
     links: [
       { to: 'salao', aim: [-31, -9] },
-      { to: 'monolito', at: [-2.6, 2.9, -27.5] },
+      { to: 'monolito', at: [0, 2, -27.5] },
       { to: 'escada', aim: [31, -9] },
     ],
   },
   {
     id: 'monolito',
     label: 'Monólito',
-    pos: [-3.4, 2.7, -24.5],
-    target: [0.3, 4.6, -34],
+    pos: [0, 2.7, -24.5],
+    target: [0, 4.6, -34],
     fov: 56,
-    portraitTarget: [-0.1, 4.8, -34],
-    look: { left: 30, right: 36, up: 14, down: 14 },
-    links: [{ to: 'pilares', aim: [-27, -7] }],
+    look: { left: 34, right: 34, up: 14, down: 14 },
+    links: [{ to: 'pilares', aim: [0, -18] }],
   },
 ];
 

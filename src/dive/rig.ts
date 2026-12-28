@@ -26,7 +26,7 @@ const easeInOut = (t: number): number => t - Math.sin(t * Math.PI * 2) / (Math.P
 
 /** Enquadramento do ponto para a proporção atual da tela. */
 export function framing(v: View, aspect: number): Pose {
-  const target = aspect < 0.8 && v.portraitTarget ? v.portraitTarget : v.target;
+  const { target } = v;
   const dx = target[0] - v.pos[0];
   const dy = target[1] - v.pos[1];
   const dz = target[2] - v.pos[2];
