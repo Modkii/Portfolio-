@@ -12,6 +12,7 @@ import {
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   Group,
+  LinearSRGBColorSpace,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -37,6 +38,7 @@ import { buildCardex } from './cardex';
 import { buildCorridor } from './corridor';
 import { buildGallery } from './gallery';
 import { Photos } from './photos';
+import { Post } from './post';
 import { buildRoom } from './room';
 import type { Pose } from './rig';
 import { barFragment, barVertex, MARK_BARS, MARK_SLOTS, markVertex } from './shaders';
@@ -51,6 +53,8 @@ export interface DiveOptions {
   density: number;
   maxDpr: number;
   reducedMotion: boolean;
+  /** Redução do brilho no acabamento (2 ou 4); 0 mostra a sala crua */
+  glow?: number;
 }
 
 /** Uma sala já montada */
@@ -72,6 +76,7 @@ export class DiveScene {
   /** As que correm (água, chuva, gotas), e o reflexo delas */
   private readonly flow: RawShaderMaterial;
   private readonly flowReflected: RawShaderMaterial;
+  private readonly black = new MeshBasicMaterial({ color: new Color().setHex(BACKGROUND, LinearSRGBColorSpace), toneMapped: false });
   private readonly fog = { value: 0 };
   private readonly water = { value: 0 };
   private place!: Place;
@@ -89,13 +94,21 @@ export class DiveScene {
     u_warp: { value: 0 },
   };
   private readonly markers: RawShaderMaterial;
+  private readonly post: Post | null;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly opts: DiveOptions,
   ) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    this.renderer.setClearColor(new Color(BACKGROUND), 1);
+    // Canvas opaco: o alfa da sala é só um recado para o acabamento.
+    const look = { alpha: false, antialias: false, powerPreference: 'high-performance' } as const;
+    this.renderer = new WebGLRenderer({ canvas, context: (canvas.getContext('webgl2', look) as WebGL2RenderingContext | null) ?? undefined, ...look });
+    // As cores dos shaders já são as da tela: nada é convertido, nem na textura do acabamento.
+    this.renderer.outputColorSpace = LinearSRGBColorSpace;
+    this.renderer.setClearColor(new Color().setHex(BACKGROUND, LinearSRGBColorSpace), 1);
+    this.renderer.info.autoReset = false;
+    const glow = opts.glow ?? (opts.maxDpr > 1 ? 2 : 4);
+    this.post = glow ? new Post(this.shared, glow) : null;
     this.scene.matrixWorldAutoUpdate = false;
     this.camera.rotation.order = 'YXZ';
 
@@ -138,7 +151,7 @@ export class DiveScene {
     this.scene.add(marks);
     this.photos = new Photos(this.shared);
     // No celular o carro perde menos pontos que a sala: ele é o assunto.
-    this.car = new Car(this.quad(), bars(0, { CAR: '' }), BACKGROUND, Math.min(1, Math.max(opts.density, 0.5)));
+    this.car = new Car(this.quad(), bars(0, { CAR: '' }), this.black, Math.min(1, Math.max(opts.density, 0.5)));
   }
 
   /** Passa para a sala pedida, montando-a na primeira vez. */
@@ -177,7 +190,7 @@ export class DiveScene {
     const room = BUILD[space]();
     const drawn = room.keep + Math.round((room.count - room.keep) * this.opts.density);
     // Primeiro os volumes pretos: o teste de profundidade corta o que está atrás.
-    const occluders = new Mesh(this.occluderGeometry(room), new MeshBasicMaterial({ color: BACKGROUND, toneMapped: false }));
+    const occluders = new Mesh(this.occluderGeometry(room), this.black);
     const geometry = this.barGeometry(room, drawn);
     const bars = new Mesh(geometry, this.bars);
     bars.renderOrder = 1;
@@ -236,7 +249,8 @@ export class DiveScene {
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.renderer.getDrawingBufferSize(this.shared.u_res.value);
+    const { x, y } = this.renderer.getDrawingBufferSize(this.shared.u_res.value);
+    this.post?.resize(x, y);
     this.shared.u_px.value = dpr;
     this.photos.fit(w / h);
     return w / h;
@@ -306,7 +320,10 @@ export class DiveScene {
     if (this.place.group === this.car.points.parent) this.car.update(dt, this.opts.reducedMotion);
     this.shared.u_time.value = time;
     this.shared.u_warp.value = warp;
+    this.renderer.info.reset();
+    this.renderer.setRenderTarget(this.post?.target ?? null);
     this.renderer.render(this.scene, this.camera);
+    this.post?.render(this.renderer);
   }
 
   /** Quad de uma barrinha: x de -0,5 a 0,5 e y de 0 a 1. */

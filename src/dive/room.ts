@@ -12,7 +12,7 @@ import { cells, makeKit, plank, worn, type P3, type Placed } from './kit';
 import { linkSpots, type StoneLink } from './stones';
 import { views } from './views';
 import { inscribe } from './inscription';
-import { ABOUT_COLS, aboutLeft, aboutRight, CONTACT_COLS, contactLines, contactLinks, galleryName, projectsName } from './texts';
+import { ABOUT_COLS, aboutLeft, aboutRight, CONTACT_COLS, contactLines, contactLinks, entryName, entryRole, galleryName, projectsName } from './texts';
 import { hash2, mix, mulberry32, noise2, smoothstep } from './noise';
 
 const TAU = Math.PI * 2;
@@ -33,30 +33,38 @@ const PILLAR = { x: 5.4, z: -29.6, yaw: 0.35, w: 5.4, d: 5, y0: 0, y1: 17 };
 const CROWN = { x: 17, z: -30, y0: 16.8, y1: 25.2 };
 const SKY = { x: 7.6, y: 28.6, z: -33 };
 /**
- * Teto: vigas enormes, cada uma mais baixa quanto mais perto de quem olha,
- * cortadas ao meio por uma fenda no eixo. `y` é a face de baixo da viga; `up`, a
- * do forro que vem atrás dela. Do Salão, a linha de visão até o letreiro da
- * Fotografia passa rente por baixo de todas.
+ * Teto: vigas de concreto encaixadas em alturas diferentes, com lajes curtas
+ * penduradas nelas. Medidas em x0, x1, y0, y1, z0 (fundo), z1 (frente). O fundo de
+ * cada uma fica acima de três linhas de visão: do Salão e da Escada até o
+ * letreiro da Fotografia, e do Salão e da Entrada até o rasgo de luz.
  */
-const CLEFT = 2.8;
-const BEAMS = [
-  { z: -7, d: 1.8, y: 7.2, up: 13.6 },
-  { z: -12.5, d: 1.8, y: 11.4, up: 17.8 },
-  { z: -17.5, d: 1.8, y: 15.3, up: 15.3 },
+type Beam = [number, number, number, number, number, number];
+/** De parede a parede, passando pelo eixo */
+const CROSS: Beam[] = [
+  [-17, 17, 8.8, 12.2, -7.8, -6.2],
+  [-17, 17, 12.4, 15, -13.4, -12],
+  [-17, 17, 17.1, 18.2, -19, -17.4],
+  [-1.5, 1.5, 10.9, 13.4, -10.8, -9.2],
 ];
-const OVERHEAD = 9.8; // forro logo acima do Salão
-/** Altura do teto em cada z */
-function ceiling(z: number): number {
-  for (let i = BEAMS.length - 1; i >= 0; i--) {
-    const m = BEAMS[i];
-    if (z <= m.z) return z >= m.z - m.d ? m.y : m.up;
-  }
-  return OVERHEAD;
-}
+/** Dos dois lados do eixo, espelhadas: as compridas, e as lajes que descem delas */
+const SIDES: Beam[] = [
+  [2.4, 3.9, 10.4, 13.2, -16, 0.9],
+  [6.4, 8, 10.7, 13.9, -12.8, 0.9],
+  [10.6, 12, 16.2, 19, -20.5, -5],
+  [13.4, 15, 7.4, 10.2, -9, 0.9],
+  [4.6, 5.8, 8, 11.6, -8.6, -4.6],
+  [9, 10.2, 10.9, 14.6, -12.6, -9],
+  [4.2, 5.6, 12.8, 17.2, -17, -14.5],
+];
+/** Laje preta acima das vigas, aberta no eixo */
+const ROOF = { y: 20.6, in: 2.8, z: -21 };
 /** Duas lâminas de concreto na água, tombando sobre o caminho até encostar no teto */
 const FIN = { in: 4.6, out: 5.4, topIn: 2.5, topOut: 3.1, front: -13.6, back: -18.2, lean: 4.2, h: 13.6 };
 /** Paredes de fora: nascem longe e se deitam sobre quem passa */
 const LEAN = { foot: 19, slope: 0.5, z0: 1, z1: -12, top: 26 };
+/** Entrada: duas pedras encostadas na parede do portal, e a verga com o nome e o cargo */
+const STONE = { x: 6.2, w: 5, h: 6.3, z: 2.75 };
+const LINTEL = { y0: 7.6, y1: 8.6, z: 3.4, name: 5.4, role: 3.7 };
 /** Topo do texto em cada pedra */
 const TEXT_TOP = { mono: 7.8, pillar: 8.1 };
 /** Largura da escrita do Contato, e onde cada ponto dela cai no monólito */
@@ -112,7 +120,7 @@ function floorLight(x: number, z: number): number {
 
 export function buildRoom(seed = 2077): Room {
   const rnd = mulberry32(seed);
-  const b = new Builder(rnd, 360_000);
+  const b = new Builder(rnd, 440_000);
   const boxes: OccluderBox[] = [];
   const tubes: OccluderTube[] = [];
   const { span, box, put, dust, slab, ridge, quad, crumble, rain } = makeKit(b, boxes);
@@ -154,6 +162,13 @@ export function buildRoom(seed = 2077): Room {
   const panels = (u: number, y: number, cu: number, cy: number, salt: number, lit = 0.45): number => {
     const h = hash2(Math.floor(u / cu) + salt * 131, Math.floor(y / cy) + salt * 57);
     return h < lit ? 0.25 + 0.75 * (h / lit) : 0.06;
+  };
+
+  /** Marca da forma: tábuas em pé, cada uma com um tom, e o veio dentro delas. 0..1 */
+  const board = (u: number, v: number, salt: number): number => {
+    const col = Math.floor(u / 0.24);
+    const joint = u / 0.24 - col < 0.12 ? 0.35 : 1;
+    return joint * (0.45 + 0.55 * hash2(col + salt * 13, salt)) * (0.55 + 0.45 * noise2(col * 2.7 + salt, v * 1.4));
   };
 
   /* Escrita: vem primeiro na lista, para nunca ser rareada ----------- */
@@ -200,7 +215,13 @@ export function buildRoom(seed = 2077): Room {
       }
     }
   };
-  for (const p of [contact, ...about, ...signs]) put(p);
+  // Entrada: o nome e o cargo, no meio da verga.
+  const plate = (text: string, w: number, top: number, seed: number): Placed => ({
+    marks: inscribe([{ text }], text.length, w, '', seed),
+    at: (x, y) => [x - w / 2, top - y, LINTEL.z + 0.07],
+  });
+  const entry = [plate(entryName, LINTEL.name, 8.54, 47), plate(entryRole, LINTEL.role, 8.07, 53)];
+  for (const p of [contact, ...about, ...signs, ...entry]) put(p);
   const keep = b.count;
   b.part('escrita');
 
@@ -282,10 +303,45 @@ export function buildRoom(seed = 2077): Room {
   box(-14, 14, 8.6, 40, 1, 24);
   for (const z of [3.4, 5.6, 7.8]) {
     box(-14, 14, 7.6, 9, z - 0.9, z);
-    quad([-9.6, 7.6, z + 0.04], [9.6, 7.6, z + 0.04], [9.6, 8.6, z + 0.04], [-9.6, 8.6, z + 0.04], 1600, 1.2, (u, v) => 0.5 * plank(u, v, 21) * worn(u, z, 23));
+    quad([-9.6, 7.6, z + 0.04], [9.6, 7.6, z + 0.04], [9.6, 8.6, z + 0.04], [-9.6, 8.6, z + 0.04], 1600, 1.2, (u, v) => (z === LINTEL.z && Math.abs(u - 9.6) < LINTEL.name / 2 + 0.3 ? 0.03 : 0.5) * plank(u, v, 21) * worn(u, z, 23));
     ridge([-9.6, 7.6, z + 0.05], [9.6, 7.6, z + 0.05], 900, 0.55, 0.55);
   }
-  crumble([-9, 7.6, 3.4], [9, 7.6, 3.4], 26, 0.7, 0.5, 0.7, hidesSign);
+  crumble([-9, 7.6, 3.4], [9, 7.6, 3.4], 26, 0.7, 0.5, 0.7, (x, y, z, half) => Math.abs(x) < LINTEL.name / 2 + 0.6 || hidesSign(x, y, z, half));
+  for (const s of [-1, 1]) {
+    // Pedra de concreto, em três fiadas de tábuas, com a luz do Salão pegando a quina de dentro.
+    const [x0, x1] = [s * STONE.x - STONE.w / 2, s * STONE.x + STONE.w / 2];
+    box(x0, x1, -1, STONE.h, PORTAL.z - 0.5, STONE.z);
+    quad([x0, 0, STONE.z + 0.02], [x1, 0, STONE.z + 0.02], [x1, STONE.h, STONE.z + 0.02], [x0, STONE.h, STONE.z + 0.02], 7500, 1.4, (u, v) => {
+      const row = Math.floor(v / 2.1);
+      if (v - row * 2.1 < 0.09) return 0;
+      const near = s < 0 ? u / STONE.w : 1 - u / STONE.w;
+      return 1.25 * board(u, v, 131 + row * 5) * (0.35 + 0.65 * worn(u + s * 9, v, 137 + row)) * mix(0.3, 1, near * near) * mix(1, 0.7, v / STONE.h);
+    });
+    ridge([x0, STONE.h, STONE.z], [x1, STONE.h, STONE.z], 420, 0.85, 0.85);
+    for (const x of [x0, x1]) ridge([x, 0, STONE.z + 0.02], [x, STONE.h, STONE.z + 0.02], 420, Math.abs(x) < STONE.x ? 1.05 : 0.5, Math.abs(x) < STONE.x ? 0.7 : 0.3, 0.2);
+    ridge([x0, 0.03, STONE.z + 0.04], [x1, 0.03, STONE.z + 0.04], 300, 0.75, 0.75, 0.045);
+
+    // Muretas ao longo do caminho, que levam o olho até o portal.
+    const [m0, m1] = [s * 2.75, s * 3.35];
+    box(Math.min(m0, m1), Math.max(m0, m1), -1, 0.42, 4.6, 11.4);
+    quad([m0, 0, 11.4], [m0, 0, 4.6], [m0, 0.4, 4.6], [m0, 0.4, 11.4], 1500, 0.8, (u, v, m) => 0.75 * board(u, v, 141) * mix(0.35, 1, m));
+    quad([m0, 0.43, 11.4], [m0, 0.43, 4.6], [m1, 0.43, 4.6], [m1, 0.43, 11.4], 1500, 0.7, (u, v, m) => 0.5 * plank(u, v, 143) * mix(0.4, 1, m));
+    ridge([m0, 0.43, 11.4], [m0, 0.43, 4.6], 900, 0.45, 1.05, 0.05);
+
+    // Laterais: nichos de arquivo entre pilastras, e um fio de dados no canto.
+    const wallX = s * 9.55;
+    quad([wallX, 0, 14], [wallX, 0, 2], [wallX, 7.6, 2], [wallX, 7.6, 14], 7000, 1.3, (u, v, m, t) => 1.35 * cells(u, v, 2, 1.5, 61 + s) * worn(u, v, 63 + s) * mix(0.55, 1, m) * (1 - 0.5 * t));
+    for (const z of [4.6, 8, 11.4]) {
+      box(Math.min(s * 8.7, s * 10), Math.max(s * 8.7, s * 10), -1, 8, z - 0.7, z);
+      quad([s * 8.66, 0, z], [s * 8.66, 0, z - 0.7], [s * 8.66, 7.6, z - 0.7], [s * 8.66, 7.6, z], 700, 1, (u, v, _, t) => 0.9 * board(u, v, 151) * (1 - 0.5 * t));
+      ridge([s * 8.7, 0, z + 0.03], [s * 8.7, 7.6, z + 0.03], 420, 0.95, 0.35, 0.22);
+    }
+    rain(s * 9, 3, 0.8, 0.5, 0, 7.4, 520, 1.3);
+    // Dois fios de luz no chão, do ponto de chegada até a passagem.
+    ridge([s * 1.3, 0.02, 14], [s * 1.3, 0.02, 2], 1100, 0.3, 0.95, 0.045);
+  }
+  // Juntas das lajes, atravessando entre as muretas.
+  for (let z = 3.2; z < 13; z += 2.4) ridge([-2.7, 0.01, z], [2.7, 0.01, z], 240, 0.45, 0.45, 0.035);
   b.part('corredor');
 
   /**
@@ -396,42 +452,54 @@ export function buildRoom(seed = 2077): Room {
   });
   b.part('projetos');
 
-  /* Teto: blocos que descem em direção a quem entra, com a fenda no eixo -- */
+  /* Teto: vigas encaixadas, com a luz do rasgo entrando pelo eixo -------- */
   box(-40, 40, SKY.y, 60, CROWN.z - 0.2, 1);
   for (const s of [-1, 1]) {
-    const slabBox = (z0: number, z1: number, y: number): void => box(Math.min(s * CLEFT, s * 26), Math.max(s * CLEFT, s * 26), y, 60, z1, z0);
-    slabBox(1, BEAMS[0].z, OVERHEAD);
-    // Forro sobre a cabeça: caixotões fundos, com a luz do fundo raspando.
-    const soffit = (z0: number, z1: number, y: number, n: number, bright: number): void =>
-      quad([s * CLEFT, y - 0.12, z0], [s * 19, y - 0.12, z0], [s * 19, y - 0.12, z1], [s * CLEFT, y - 0.12, z1], n, 1.5, (u, v, m, t) => bright * cells(u, v, 2.1, 1.5, 7 + Math.round(y)) * (0.4 + 0.6 * worn(u, z0 - v, 31)) * mix(0.5, 1, t) * mix(1, 0.45, m));
-    soffit(1, BEAMS[0].z, OVERHEAD, 5500, 1.3);
-    BEAMS.forEach((m, i) => {
-      const back = m.z - m.d;
-      const next = BEAMS[i + 1]?.z ?? back;
-      slabBox(m.z, back, m.y);
-      if (next < back) {
-        slabBox(back, next, m.up);
-        soffit(back, next, m.up, 2600, 1.4);
-      }
-      soffit(m.z, back, m.y, 2600, 1.9);
-      // Frente da viga: quase preta, lavada por baixo; o alto some.
-      const face = i ? 4.6 : 2.8;
-      quad([s * CLEFT, m.y, m.z + 0.05], [s * 18, m.y, m.z + 0.05], [s * 18, m.y + face, m.z + 0.05], [s * CLEFT, m.y + face, m.z + 0.05], 6500, 1.55, (u, v, k, t) => 2.4 * plank(u, v, 90 + i) * (0.25 + 0.75 * worn(u + s * 9, v, 60 + i)) * (1 - 0.6 * t) * mix(1, 0.55, k));
-      ridge([s * CLEFT, m.y, m.z + 0.06], [s * 18, m.y, m.z + 0.06], 2200, 1.3, 0.7, 0.1);
-      ridge([s * CLEFT, m.y, back], [s * 18, m.y, back], 700, 1.1, 0.4, 0.06);
-      crumble([s * CLEFT, m.y, m.z - 0.3], [s * 15, m.y, m.z - 0.3], 22, 0.8, 0.7, 1.2, hidesSign);
-      crumble([s * CLEFT, m.y, back + 0.4], [s * CLEFT, m.y, m.z - 0.2], 5, 0.7, 1.6, 1.1, hidesSign);
-      // Quina da fenda, subindo.
-      ridge([s * CLEFT, m.y, m.z + 0.05], [s * CLEFT, m.y + 11, m.z + 0.05], 900, 1.1, 0.15, 0.3);
-    });
-    // Paredes da fenda: a luz do rasgo vem do fundo e morre na direção da entrada.
-    for (let k = 0; k < 10_000; k++) {
-      const z = span(BEAMS[2].z - BEAMS[2].d, 1);
-      const y = ceiling(z) + 13 * Math.pow(rnd(), 1.5);
-      const l = 1.25 * smoothstep(6, -20, z) * plank(z + 40, y, 33 + s) * worn(z, y, 35 + s) * (1 - 0.6 * smoothstep(14, 27, y));
-      if (y > SKY.y || rnd() > 0.02 + 1.6 * l) continue;
-      b.add(s * (CLEFT - 0.04), y, z, 0.034, span(0.08, 0.18), l * (0.7 + 0.4 * rnd()));
+    box(Math.min(s * ROOF.in, s * 26), Math.max(s * ROOF.in, s * 26), ROOF.y, 60, ROOF.z, 1);
+    quad([s * ROOF.in, ROOF.y - 0.12, 1], [s * 13, ROOF.y - 0.12, 1], [s * 13, ROOF.y - 0.12, ROOF.z], [s * ROOF.in, ROOF.y - 0.12, ROOF.z], 4000, 1.9, (u, v, _, t) => 1.1 * cells(u, v, 2.1, 1.5, 7) * worn(u, v, 31) * mix(0.4, 1, t));
+    ridge([s * ROOF.in, ROOF.y, ROOF.z], [s * 13, ROOF.y, ROOF.z], 700, 0.9, 0.4, 0.1);
+  }
+  /**
+   * Uma viga: o lado virado para o eixo é o claro, a frente fica no meio-tom e o
+   * fundo quase preto, para as três faces se separarem como no concreto.
+   */
+  const beam = ([x0, x1, y0, y1, z0, z1]: Beam, salt: number): void => {
+    box(x0, x1, y0, y1, z0, z1);
+    const e = 0.05;
+    const mid = (x0 + x1) / 2;
+    /** A luz vem do fundo e do eixo; longe deles, morre. */
+    const lit = (x: number, z: number): number => mix(0.75, 1, smoothstep(2, -12, z)) * mix(1, 0.7, smoothstep(5, 15, Math.abs(x)));
+    const per = (area: number, density: number): number => Math.round(area * density);
+    const [w, h, d] = [x1 - x0, y1 - y0, z1 - z0];
+    const face = (f: number, k: number) => (u: number, v: number): number => f * board(u, v, salt + k) * (0.6 + 0.4 * worn(u + salt * 7, v, salt + 60)) * mix(1, 0.6, v / h);
+    const front = face(1.5, 1);
+    quad([x0, y0, z1 + e], [x1, y0, z1 + e], [x1, y1, z1 + e], [x0, y1, z1 + e], per(w * h, 78), 1.85, (u, v) => front(u, v) * lit(x0 + u, z1));
+    for (const [x, sx] of [[x0 - e, -1], [x1 + e, 1]] as const) {
+      // Lado que olha para o eixo da sala: o mais claro.
+      const side = face(Math.abs(mid) < 2 ? 1.3 : sx * mid < 0 ? 2.6 : 0.8, 3 + sx);
+      if (Math.abs(x) > 16) continue;
+      quad([x, y0, z1], [x, y0, z0], [x, y1, z0], [x, y1, z1], per(d * h, 78), 1.85, (u, v) => side(u, v) * lit(x, z1 - u));
     }
+    quad([x0, y0 - 0.1, z1], [x1, y0 - 0.1, z1], [x1, y0 - 0.1, z0], [x0, y0 - 0.1, z0], per(w * d, 75), 1.6, (u, v) => 0.62 * plank(v, u, salt + 9) * lit(x0 + u, z1 - v));
+    // Quinas: é o que desenha o encaixe.
+    const edge = (p: P3, q: P3, l: number, tall = 0.09): void => ridge(p, q, Math.round(36 * Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])), l * lit(p[0], p[2]), l * lit(q[0], q[2]), tall);
+    edge([x0, y0, z1 + e], [x1, y0, z1 + e], 1.5, 0.11);
+    edge([x0, y0, z0], [x1, y0, z0], 0.9, 0.08);
+    for (const x of [x0, x1]) {
+      if (Math.abs(x) > 16) continue;
+      edge([x, y0, z1], [x, y0, z0], Math.abs(x) <= Math.abs(mid) ? 1.5 : 1, 0.11);
+      edge([x, y0, z1 + e], [x, y1, z1 + e], 1.2, 0.3);
+    }
+  };
+  CROSS.forEach((m, i) => beam(m, 200 + i * 11));
+  SIDES.forEach(([x0, x1, ...rest], i) => {
+    beam([x0, x1, ...rest], 260 + i * 11);
+    beam([-x1, -x0, ...rest], 360 + i * 11);
+  });
+  // O sinal ainda falha em alguns encontros.
+  for (const s of [-1, 1]) {
+    crumble([s * 3.9, 12.4, -12.7], [s * 15, 12.4, -12.7], 9, 0.7, 0.5, 1, hidesSign);
+    crumble([s * 5.9, 8.8, -7], [s * 13, 8.8, -7], 9, 0.6, 0.5, 1, hidesSign);
   }
   b.part('teto');
 

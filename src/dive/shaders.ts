@@ -38,6 +38,7 @@ in vec2 a_gait;          // começo da volta e jeito: 0 corre, 1 cai, 2 gota
 
 out vec3 v_color;
 out float v_y;
+out float v_set;    // 1 cenário, perto de 0 o que é para ler
 
 float hash(float n) { return fract(sin(n) * 43758.5453); }
 
@@ -54,6 +55,7 @@ vec3 palette(float l) {
 
 void main() {
   float seed = a_dim.w;
+  v_set = 1.0 - 0.75 * a_fx.w;
   vec3 p = a_pos;
   float h = a_dim.y;
   float t = u_time * u_motion;
@@ -200,10 +202,11 @@ export const barFragment = /* glsl */ `#version 300 es
 precision mediump float;
 in vec3 v_color;
 in float v_y;
+in float v_set;
 out vec4 o_color;
 void main() {
   // topo mais claro que a base: a barrinha parece escorrer
-  o_color = vec4(mix(vec3(0.031, 0.035, 0.039), v_color, 0.55 + 0.45 * v_y), 1.0);
+  o_color = vec4(mix(vec3(0.031, 0.035, 0.039), v_color, 0.55 + 0.45 * v_y), v_set);
 }
 `;
 
@@ -229,10 +232,12 @@ uniform vec4 u_marks[${MARK_SLOTS}];  // posição e destaque; destaque < 0 é v
 
 out vec3 v_color;
 out float v_y;
+out float v_set;    // 1 cenário, perto de 0 o que é para ler
 
 float hash(float n) { return fract(sin(n) * 43758.5453); }
 
 void main() {
+  v_set = 0.4;
   int slot = gl_InstanceID / ${MARK_BARS};
   float i = float(gl_InstanceID - slot * ${MARK_BARS});
   vec4 m = u_marks[slot];

@@ -767,3 +767,13 @@ Pedidos: links "repositório" e "vídeo" mais claros em cada projeto; "deixe sem
 - **Sobre:** os três parágrafos, a stack e os dados do site, em 33 letras por linha.
 - **Contato:** GitHub, LinkedIn, Instagram e currículo abrem em outra aba (o currículo abre, não baixa). E-mail e telefone abrem o aplicativo e também copiam, com aviso na tela; o e-mail já vai com assunto e saudação.
 - **Leitura:** nos dois pontos o texto desceu e a câmera olha menos para cima.
+
+### Fase 4: acabamento da imagem, teto do Salão e Entrada
+
+- **Acabamento (`src/dive/post.ts`):** a sala vai para uma textura; dela sai um brilho reduzido (½ no PC, ¼ no celular) e um passe de tela cheia junta brilho que escorre, bordas fora de foco com leve separação de cores, vinheta e grão. São 4 draw calls a mais. `?cru` mostra a sala sem ele.
+- **Máscara de leitura:** o alfa da sala marca letras e fotos. Em volta delas não há desfoque, cor nem vinheta, para nada ficar mais difícil de ler.
+- **Cinza, não azul:** o brilho é neutralizado, e nas viagens as cores quase não se separam, porque abriam franjas azuis.
+- **Viagem:** escurece, borra a partir do centro e chega nítida.
+- **Teto do Salão:** pedido com a foto de vigas de concreto encaixadas. `CROSS` e `SIDES` em `room.ts` dão as medidas; o fundo de cada viga fica acima das linhas de visão até o letreiro da Fotografia e até o rasgo de luz. O chão não mudou.
+- **Salão:** o ponto recuou 1,7 m ("algo bem leve") e olha um pouco mais para cima.
+- **Entrada:** "deve ser crua mas não tanto". Só o nome e o cargo, na verga; o resto já está no Sobre. O que enche a sala são pedras de concreto, muretas, pilastras e dois fios de luz no chão.

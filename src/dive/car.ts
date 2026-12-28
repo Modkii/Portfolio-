@@ -3,7 +3,7 @@
  * (scripts/stl_para_pontos.py), com mais deles nas quinas. A luz é calculada no
  * shader, porque ele gira. Uma casca preta por dentro esconde o lado de trás.
  */
-import { BufferAttribute, BufferGeometry, InstancedBufferAttribute, Mesh, MeshBasicMaterial, RawShaderMaterial, Vector3, Vector4, type InstancedBufferGeometry, type IUniform } from 'three';
+import { BufferAttribute, BufferGeometry, InstancedBufferAttribute, Mesh, RawShaderMaterial, Vector3, Vector4, type InstancedBufferGeometry, type IUniform, type Material } from 'three';
 
 import { STAND } from './cardex';
 import { mulberry32 } from './noise';
@@ -29,14 +29,15 @@ export class Car {
     private readonly quad: InstancedBufferGeometry,
     /** Material das barrinhas, já com o ramo CAR ligado */
     material: RawShaderMaterial,
-    background: number,
+    /** Preto da casca */
+    black: Material,
     private readonly density: number,
   ) {
     Object.assign(material.uniforms, { u_car: { value: this.place }, u_scale: { value: SCALE }, u_build: this.build });
     quad.instanceCount = 0;
     this.points = new Mesh(quad, material);
     this.points.renderOrder = 1;
-    this.shell = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ color: background, toneMapped: false }));
+    this.shell = new Mesh(new BufferGeometry(), black);
     this.shell.visible = this.points.visible = false;
   }
 

@@ -9,6 +9,7 @@ import { make } from './dom';
 import type { DiveScene } from './scene';
 import { contactSpots } from './room';
 import { stoneLinks, type StoneLink } from './stones';
+import { entryName, entryRole } from './texts';
 import { indexOf, views, type Vec3 } from './views';
 
 /** Um caminho a partir do ponto atual, já na posição da sala. */
@@ -53,6 +54,7 @@ const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(
 /** O que há à frente do ponto, para quem usa leitor de tela. */
 function seen(index: number): string {
   const { photos: list, project, id } = views[index];
+  if (id === 'entrada') return ` ${entryName}, ${entryRole}.`;
   if (id === 'sobre') return ` ${[content.about.lead, ...content.about.blocks].join(' ')}`;
   if (id === 'contato') return ` ${content.contact.lead}`;
   if (project !== undefined) return ` ${content.projects.items[project].description}`;

@@ -68,7 +68,7 @@ void main() {
 
   c = mix(BG, c, u_ready * step(seed, u_ready * 1.02));
   float fog = exp(-pow(max(v_d - 14.0, 0.0) * 0.0125, 1.3));
-  o_color = vec4(mix(BG, c, fog * (1.0 - 0.45 * u_warp)), 1.0);
+  o_color = vec4(mix(BG, c, fog * (1.0 - 0.45 * u_warp)), 0.0);  // alfa 0: o acabamento não mexe na foto
 }
 `;
 

@@ -133,8 +133,8 @@ export const views: View[] = [
     id: 'salao',
     label: 'Salão',
     space: 'sala',
-    pos: [0, 1.4, -2],
-    target: [0, 5.9, -20],
+    pos: [0, 1.4, -0.3],
+    target: [0, 6.6, -20],
     fov: 64,
     look: { left: 38, right: 38, up: 26, down: 12 },
     links: [

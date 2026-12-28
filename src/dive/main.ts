@@ -13,7 +13,8 @@ import { views } from './views';
  * Deep dive: o Salão, a Fotografia e a ala de Projetos, com marcadores, viagem e HUD.
  * O mouse ou o dedo olham em volta (look.ts); clicar num marcador viaja até o
  * vizinho (rig.ts). Teclado: Tab ou setas escolhem, Enter viaja, Esc volta (ou fecha a ficha).
- * Parâmetros: ?debug (medidas, e teclas 1 a 9 vão direto), ?pv=1..18, ?n=0..1.
+ * Parâmetros: ?debug (medidas, e teclas 1 a 9 vão direto), ?pv=1..18, ?n=0..1,
+ * ?cru (sem o acabamento de post.ts).
  */
 const params = new URLSearchParams(location.search);
 const stage = document.querySelector<HTMLElement>('#stage');
@@ -31,6 +32,7 @@ const dive = new DiveScene(canvas, {
   density: n > 0 && n <= 1 ? n : phone ? 0.25 : 1,
   maxDpr: phone ? 1 : 1.5,
   reducedMotion,
+  glow: params.has('cru') ? 0 : undefined,
 });
 const start = Math.min(Math.max(Math.trunc(Number(params.get('pv')) || 1), 1), views.length) - 1;
 dive.show(views[start].space);
