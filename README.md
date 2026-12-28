@@ -22,7 +22,7 @@ ruído, inspirado no ciberespaço de Cyberpunk 2077, em que cada seção é um l
   Cardex, Alerta Enchente, Lupa, Portão Zero e SampleView.
 - **O mesmo conteúdo:** textos, fotos e links saem de `src/content.ts`, como no
   site. Repositórios, vídeos, currículo e contatos abrem de dentro da sala.
-- **Som:** ruído leve, um som calmo nas viagens, volume e mudo.
+- **Som:** música de fundo baixa, ruído leve, um som calmo nas viagens, volume e mudo.
 - **Desempenho:** quatro níveis de qualidade, escolhidos pela placa e ajustados
   sozinhos. O Three.js só é baixado por quem demonstra que vai entrar.
 
@@ -97,10 +97,11 @@ volta, Tab e Enter pelo teclado, Esc para voltar.
 **Para testar:** `?debug` mostra FPS e nível, `?q=0` a `?q=3` fixa o nível de
 qualidade e `?cru` tira o acabamento da imagem.
 
-**Música:** o repositório não traz nenhuma, porque a faixa usada nos testes é de
-terceiros. Sem o arquivo `public/dive/trilha.aac` a sala toca só o ruído e o som
-das viagens. Para pôr uma, use uma faixa com licença para publicar e ajuste
-`MUSIC.span` em `src/dive/sound.ts` com a duração do loop.
+**Música:** `public/dive/trilha.aac` é um trecho de *SUBSTATION*, em loop e bem
+baixo. A gravação é de terceiros e os direitos são de quem a fez: ela está aqui
+só como fundo deste portfólio, não para reuso. Para trocar, substitua o arquivo
+e ajuste `MUSIC.span` em `src/dive/sound.ts` com a duração do loop. Sem o
+arquivo, a sala toca só o ruído e o som das viagens.
 
 ## Acessibilidade e movimento
 

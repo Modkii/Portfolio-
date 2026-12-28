@@ -782,7 +782,7 @@ Pedidos: links "repositório" e "vídeo" mais claros em cada projeto; "deixe sem
 
 - Pedidos: "colocar um ruido leve invés de chuva"; depois, música em loop com o ruído bem mais baixo, ícone em vez de texto, barra de volume que some sem o mouse, e "deixe o volume inicial mais baixo, é so para ficar no fundo".
 - **Música:** a primeira (*Rite of Passage*, trilha de Cyberpunk 2077) saiu por dar "um ar muito pesado para um currículo". A atual é um trecho de *SUBSTATION*, de 4:41 a 6:50, em loop de 2min03, com o grave profundo 6 dB mais baixo.
-- **A música não está no git:** `public/dive/trilha.aac` está no `.gitignore`, porque a gravação é de terceiros e o repositório é público. Sem o arquivo a sala toca só o ruído, e é isso que vai ao ar até haver uma faixa com licença.
+- **A música vai no git e no site:** a gravação é de terceiros e sem licença confirmada. Ficou de fora até a publicação; avisado disso, o Gabriel decidiu incluí-la ("é algo pequeno entao pode deixar a musica"). Se um dia pedirem a remoção, basta apagar `public/dive/trilha.aac`: a sala toca só o ruído.
 - **Trocar a faixa:** o arquivo tem 0,25 s de sobra em cada ponta; `MUSIC.span` em `sound.ts` é a duração do loop.
 - **Ruído (`sound.ts`):** feito por código, uns 20 dB abaixo da música (`NOISE`).
 - **Viagens:** "um ruido muito leve e com tonalidade calma que nem a musica". `passage()` em `sound.ts`: ar que passa e um acorde aberto em ré sustenido menor, o tom da música, sem ataque. As duas primeiras versões não se ouviam: o acorde caía nas notas graves da própria música. Agora fica uma oitava acima, com o sopro entre 400 e 1150 Hz, passa uns 12 dB da música no auge (`MOVE`) e se desfaz em uns 3 s.

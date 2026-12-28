@@ -3,5 +3,3 @@ dist
 .DS_Store
 *.local
 .playwright-mcp
-# trilha da sala: gravação de terceiros, não vai para o repositório público
-public/dive/trilha.*
