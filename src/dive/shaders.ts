@@ -44,7 +44,7 @@ void main() {
   float t = u_time * u_motion;
 
   // Poeira de dados: sobe devagar e recomeça.
-  if (a_fx.y > 0.0) p.y = mod(p.y + t * (0.12 + 0.35 * hash(seed * 91.7)) * a_fx.y, 13.0);
+  if (a_fx.y > 0.0) p.y = mod(p.y + t * (0.12 + 0.35 * hash(seed * 91.7)) * a_fx.y, 26.0);
 
   // Tremulação: respiração lenta mais um salto curto e raro.
   float slot = floor(t * 9.0 + seed * 37.0);
@@ -67,6 +67,9 @@ void main() {
   float light = a_dim.z;
   light *= 0.86 + 0.14 * sin(t * (1.1 + 3.0 * hash(seed * 7.0)) + seed * 80.0);
   light *= mix(1.0, 0.72 + 0.28 * sin(t * 1.3 - p.y * 0.5), a_fx.z);
+  // Sombra que atravessa a sala do fundo para a frente, como algo enorme passando.
+  float wave = 0.5 + 0.5 * sin(p.z * 0.11 - t * 0.55 + sin(p.x * 0.09) * 0.8);
+  light *= 1.0 - 0.5 * smoothstep(0.62, 1.0, wave) * (1.0 - 0.75 * text) * step(0.001, u_motion);
   light += jump * 0.25 * step(0.05, light);
   light *= 1.0 - 0.68 * u_warp;
   light *= exp(-pow(max(d - 6.0, 0.0) * u_fog, 1.3));

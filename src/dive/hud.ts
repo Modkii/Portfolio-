@@ -135,7 +135,12 @@ export class Hud {
     // Dois caminhos na mesma borda: empilha, para os botões não se cobrirem.
     for (const side of ['left', 'right']) {
       const pile = spots.filter((s) => s.side === side).sort((a, b) => b.y - a.y);
-      for (let i = 1; i < pile.length; i++) pile[i].y = Math.min(pile[i].y, pile[i - 1].y - BUTTON);
+      pile.forEach((s, i) => {
+        if (i) s.y = Math.min(s.y, pile[i - 1].y - BUTTON);
+        // Nem cobrir o nome de um marcador solto, que fica acima do losango.
+        const hit = spots.find((o) => !o.side && Math.abs(o.x - s.x) < 140 && Math.abs(o.y - 36 - s.y) < 28);
+        if (hit) s.y = hit.y - 36 - BUTTON * 0.6;
+      });
     }
     scene.setMarkers(
       spots.map(({ m, side, x, y }) => {
