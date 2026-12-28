@@ -24,6 +24,8 @@ export class Car {
   private readonly build: IUniform<number> = { value: 0 };
   private asked = false;
   private ready = false;
+  private count = 0;
+  private density = 1;
 
   constructor(
     private readonly quad: InstancedBufferGeometry,
@@ -31,7 +33,6 @@ export class Car {
     material: RawShaderMaterial,
     /** Preto da casca */
     black: Material,
-    private readonly density: number,
   ) {
     Object.assign(material.uniforms, { u_car: { value: this.place }, u_scale: { value: SCALE }, u_build: this.build });
     quad.instanceCount = 0;
@@ -79,13 +80,20 @@ export class Car {
     g.setAttribute('a_dim', new InstancedBufferAttribute(dim, 4));
     g.setAttribute('a_fx', new InstancedBufferAttribute(new Uint8Array(n * 4), 4, true));
     g.setAttribute('a_normal', new InstancedBufferAttribute(normal, 4, true));
-    g.instanceCount = Math.round(n * this.density);
+    this.count = n;
+    this.thin(this.density);
 
     const s = this.shell.geometry;
     s.setAttribute('position', new BufferAttribute(Float32Array.from(shell, (v) => v / 1e4), 3));
     s.setIndex(new BufferAttribute(index, 1));
     this.ready = true;
     this.points.visible = true;
+  }
+
+  /** Desenha só uma parte dos pontos, 0..1. */
+  thin(density: number): void {
+    this.density = density;
+    this.quad.instanceCount = Math.round(this.count * density);
   }
 
   /** Monta-se ponto a ponto na chegada e depois gira devagar. */

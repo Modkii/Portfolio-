@@ -791,3 +791,14 @@ Pedidos: links "repositório" e "vídeo" mais claros em cada projeto; "deixe sem
 - **Projetos:** "retire essas datas": saíram das pedras e das fichas a numeração (03/05) e o ano do Cardex. No site atual nada mudou.
 - **HUD:** saiu a contagem (01/18) do canto; ficou só o nome do lugar.
 - Candidatas com licença lida na página: Darkeyes Ambient (Rob Cawley), Cyberscapes (CC BY, exige crédito), Nexus Core (CC0), Gloomy Drone Loops (mumusi).
+
+### Fase 5: desempenho, celular e o que fazer quando não dá (28/12/2026)
+
+- **Quatro níveis (`quality.ts`):** alto (sala inteira, até 482 mil barrinhas), médio (220 mil), baixo (120 mil, celular) e mínimo (60 mil), cada um com teto de DPR e de px do buffer. O brief pedia 120 mil no médio: com isso o concreto virava poeira, e o chip fraco tinha folga. Com menos barrinhas, cada uma engrossa. Letras nunca saem.
+- **Escolha e ajuste:** o nível vem do nome da placa, do toque e da memória. Com a câmera parada, abaixo de 50 fps (29 no celular) desce um. Se descer tudo não adiantar, quem segura é o aparelho (economia de bateria, tela de 30 Hz), e volta à imagem boa. Nunca sobe além do nível da abertura.
+- **Medidas, ms por quadro na sala mais pesada:** RX 7900 GRE, alto, 1,0 em 1440x900; chip integrado do Ryzen 9 7900X, médio, 10,4 em 1080p (60 fps pedem 16,7). Em 4K o chip integrado desce para o baixo e estabiliza perto de 60 fps. 7 a 13 draw calls. Dá para repetir no chip fraco com `--use-adapter-luid` no Chrome.
+- **Carregamento:** 191 KB gzip de JS no modo; a página principal continua sem Three.js. Celular médio simulado (CPU 4x mais lenta, 4G): sala pronta em 1,6 s; pausas de até 0,8 s ao entrar numa sala nova, com a tela já preta. A montagem ficou uns 30% mais rápida, com as salas idênticas byte a byte.
+- **`main.ts` virou porta de entrada:** sem WebGL 2, ou se a sala falhar, aparece um recado curto com "Voltar ao site", sem baixar o Three.js nem a música. A sala está em `start.ts`.
+- **Movimento reduzido:** imagem parada e viagem como corte com fade. Placa perdida e recuperada volta a desenhar.
+- **`?debug`** mostra FPS, nível, barrinhas e draw calls; `?q=0..3` fixa o nível.
+- **Falta:** medir num iPhone de verdade. Giroscópio (opcional no brief) não foi feito.

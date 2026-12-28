@@ -71,9 +71,21 @@ export class Builder {
   add(x: number, y: number, z: number, w: number, h: number, light: number, red = 0, rise = 0, pulse = 0, text = 0): void {
     if (this.count >= this.max || light < 0.01) return;
     const i = this.count++;
-    this.pos.set([x, y, z], i * 3);
-    this.dim.set([w, h, light, this.rnd()], i * 4);
-    this.fx.set([red * 255, rise * 255, pulse * 255, text * 255], i * 4);
+    // Direto nas listas: são centenas de milhares, e criar um array por barrinha pesa no celular.
+    const { pos, dim, fx } = this;
+    const p = i * 3;
+    const q = i * 4;
+    pos[p] = x;
+    pos[p + 1] = y;
+    pos[p + 2] = z;
+    dim[q] = w;
+    dim[q + 1] = h;
+    dim[q + 2] = light;
+    dim[q + 3] = this.rnd();
+    fx[q] = red * 255;
+    fx[q + 1] = rise * 255;
+    fx[q + 2] = pulse * 255;
+    fx[q + 3] = text * 255;
   }
 
   /** Barrinha comum: tamanho sorteado, com poucas grandes e poucas muito altas. */
@@ -166,7 +178,13 @@ export class Flow {
       const j = this.kept + Math.floor(this.rnd() * (i + 1 - this.kept));
       [rows[i], rows[j]] = [rows[j], rows[i]];
     }
-    const take = (from: number, n: number): Float32Array => Float32Array.from({ length: rows.length * n }, (_, i) => rows[Math.floor(i / n)][from + (i % n)]);
+    const take = (from: number, n: number): Float32Array => {
+      const out = new Float32Array(rows.length * n);
+      rows.forEach((row, i) => {
+        for (let k = 0; k < n; k++) out[i * n + k] = row[from + k];
+      });
+      return out;
+    };
     return { count: rows.length, keep: this.kept, pos: take(0, 3), dim: take(3, 4), fx: new Uint8Array(rows.length * 4), path: take(7, 4), gait: take(11, 2) };
   }
 }
@@ -177,17 +195,23 @@ export class Flow {
  * (as `keep` primeiras) ficam de fora.
  */
 function shuffle(b: Builder, keep: number): void {
-  const swap = (arr: Float32Array | Uint8Array, i: number, j: number, n: number): void => {
-    for (let k = 0; k < n; k++) {
-      const t = arr[i * n + k];
-      arr[i * n + k] = arr[j * n + k];
-      arr[j * n + k] = t;
-    }
-  };
+  const { pos, dim } = b;
+  // Os quatro bytes de uma vez.
+  const fx = new Uint32Array(b.fx.buffer);
   for (let i = b.count - 1; i > keep; i--) {
     const j = keep + Math.floor(b.rnd() * (i - keep + 1));
-    swap(b.pos, i, j, 3);
-    swap(b.dim, i, j, 4);
-    swap(b.fx, i, j, 4);
+    for (let k = 0; k < 3; k++) {
+      const t = pos[i * 3 + k];
+      pos[i * 3 + k] = pos[j * 3 + k];
+      pos[j * 3 + k] = t;
+    }
+    for (let k = 0; k < 4; k++) {
+      const t = dim[i * 4 + k];
+      dim[i * 4 + k] = dim[j * 4 + k];
+      dim[j * 4 + k] = t;
+    }
+    const t = fx[i];
+    fx[i] = fx[j];
+    fx[j] = t;
   }
 }

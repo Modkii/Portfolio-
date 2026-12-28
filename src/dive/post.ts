@@ -162,13 +162,13 @@ export class Post {
   /** `scale`: o brilho é tirado a 1/scale do tamanho da tela e borrado à metade disso. */
   constructor(
     shared: Record<'u_res' | 'u_px' | 'u_time' | 'u_motion' | 'u_warp', IUniform>,
-    private readonly scale: number,
+    private scale: number,
   ) {
     const small = (): WebGLRenderTarget => new WebGLRenderTarget(1, 1, { minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false, depthBuffer: false });
     [this.small, this.ping, this.pong] = [small(), small(), small()];
     const pass = (fragmentShader: string, uniforms: Record<string, IUniform>): RawShaderMaterial =>
       new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: vertex, fragmentShader, uniforms: { u_from: { value: null }, ...uniforms }, depthTest: false, depthWrite: false });
-    this.bright = pass(bright, { u_texel: { value: new Vector2() }, u_spread: { value: scale / 2 } });
+    this.bright = pass(bright, { u_texel: { value: new Vector2() }, u_spread: { value: 0 } });
     this.blur = pass(blur, { u_step: { value: this.along }, u_run: { value: 0 } });
     this.finish = pass(finish, { ...shared, u_glow: { value: this.pong.texture } });
 
@@ -180,7 +180,9 @@ export class Post {
     this.scene.add(this.screen);
   }
 
-  resize(w: number, h: number): void {
+  resize(w: number, h: number, scale = this.scale): void {
+    this.scale = scale;
+    this.bright.uniforms.u_spread.value = scale / 2;
     this.target.setSize(w, h);
     const at = (k: number): [number, number] => [Math.max(1, Math.round(w / k)), Math.max(1, Math.round(h / k))];
     this.small.setSize(...at(this.scale));

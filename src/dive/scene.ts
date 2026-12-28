@@ -34,6 +34,8 @@ import { buildLupa } from './lupa';
 import { buildPortao } from './portao';
 import { buildSample } from './sample';
 import { Car } from './car';
+import { openGl } from './gl';
+import type { Tier } from './quality';
 import { buildCardex } from './cardex';
 import { buildCorridor } from './corridor';
 import { buildGallery } from './gallery';
@@ -49,20 +51,33 @@ export const BACKGROUND = 0x08090a;
 const BUILD: Record<Space, () => Room> = { sala: buildRoom, foto: buildGallery, proj: buildCorridor, cardex: buildCardex, alerta: buildAlerta, lupa: buildLupa, portao: buildPortao, sample: buildSample };
 
 export interface DiveOptions {
-  /** Fração das barrinhas desenhadas, 0..1 */
-  density: number;
-  maxDpr: number;
+  /** O nível da abertura */
+  tier: Tier;
   reducedMotion: boolean;
-  /** Redução do brilho no acabamento (2 ou 4); 0 mostra a sala crua */
-  glow?: number;
+  /** 0 mostra a sala crua, sem o acabamento */
+  glow?: 0;
 }
 
 /** Uma sala já montada */
 interface Place {
   room: Room;
-  drawn: number;
   group: Group;
+  bars: InstancedBufferGeometry;
+  /** Reflexo na água, e o que corre */
+  image?: InstancedBufferGeometry;
+  flow?: InstancedBufferGeometry;
+  /** Barrinhas desenhadas agora, e a fração que isso é das que podem faltar */
+  drawn: number;
+  density: number;
 }
+
+/** Fração das barrinhas soltas que cabe no nível. As letras ficam sempre, e nenhuma sala some. */
+function densityOf({ count, keep, flow }: Room, tier: Tier): number {
+  const kept = keep + (flow?.keep ?? 0);
+  return Math.min(1, Math.max(0.12, (tier.bars - kept) / (count + (flow?.count ?? 0) - kept)));
+}
+
+const part = (count: number, keep: number, density: number): number => keep + Math.round((count - keep) * density);
 
 export class DiveScene {
   readonly renderer: WebGLRenderer;
@@ -79,6 +94,9 @@ export class DiveScene {
   private readonly black = new MeshBasicMaterial({ color: new Color().setHex(BACKGROUND, LinearSRGBColorSpace), toneMapped: false });
   private readonly fog = { value: 0 };
   private readonly water = { value: 0 };
+  /** Com menos barrinhas, cada uma cresce um pouco */
+  private readonly size = { value: 1 };
+  private tier: Tier;
   private place!: Place;
   private readonly scene = new Scene();
   private readonly viewProj = new Matrix4();
@@ -100,15 +118,13 @@ export class DiveScene {
     private readonly canvas: HTMLCanvasElement,
     private readonly opts: DiveOptions,
   ) {
-    // Canvas opaco: o alfa da sala é só um recado para o acabamento.
-    const look = { alpha: false, antialias: false, powerPreference: 'high-performance' } as const;
-    this.renderer = new WebGLRenderer({ canvas, context: (canvas.getContext('webgl2', look) as WebGL2RenderingContext | null) ?? undefined, ...look });
+    this.tier = opts.tier;
+    this.renderer = new WebGLRenderer({ canvas, context: openGl(canvas) ?? undefined });
     // As cores dos shaders já são as da tela: nada é convertido, nem na textura do acabamento.
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
     this.renderer.setClearColor(new Color().setHex(BACKGROUND, LinearSRGBColorSpace), 1);
     this.renderer.info.autoReset = false;
-    const glow = opts.glow ?? (opts.maxDpr > 1 ? 2 : 4);
-    this.post = glow ? new Post(this.shared, glow) : null;
+    this.post = opts.glow === 0 ? null : new Post(this.shared, opts.tier.glow);
     this.scene.matrixWorldAutoUpdate = false;
     this.camera.rotation.order = 'YXZ';
 
@@ -121,7 +137,7 @@ export class DiveScene {
         fragmentShader: barFragment.replace('#version 300 es\n', ''),
         uniforms: {
           ...this.shared,
-          u_size: { value: Math.pow(1 / opts.density, 0.2) },
+          u_size: this.size,
           u_fog: this.fog,
           u_mirror: { value: mirror },
           u_water: this.water,
@@ -150,8 +166,7 @@ export class DiveScene {
     marks.matrixAutoUpdate = false;
     this.scene.add(marks);
     this.photos = new Photos(this.shared);
-    // No celular o carro perde menos pontos que a sala: ele é o assunto.
-    this.car = new Car(this.quad(), bars(0, { CAR: '' }), this.black, Math.min(1, Math.max(opts.density, 0.5)));
+    this.car = new Car(this.quad(), bars(0, { CAR: '' }), this.black);
   }
 
   /** Passa para a sala pedida, montando-a na primeira vez. */
@@ -164,13 +179,36 @@ export class DiveScene {
     this.place = place;
     this.fog.value = place.room.fog;
     this.water.value = place.room.water ?? 0;
+    this.thin();
     if (space === 'foto') this.loadPhotos();
     if (space === 'cardex') this.loadCar();
   }
 
+  /** Troca a qualidade na hora, sem montar nada de novo. */
+  setTier(tier: Tier): void {
+    this.tier = tier;
+    this.resize();
+    this.thin();
+  }
+
+  /** Quantas barrinhas da sala de agora são desenhadas. */
+  private thin(): void {
+    const { place } = this;
+    const { room, bars, image, flow } = place;
+    const density = densityOf(room, this.tier);
+    place.density = density;
+    place.drawn = bars.instanceCount = part(room.count, room.keep, density);
+    // A lista é embaralhada, então metade dela já dá o reflexo, mais ralo, como se espera.
+    if (image) image.instanceCount = part(room.count, room.keep, density / 2);
+    // A água perde menos que o concreto, e o carro menos que a sala: são eles que se mexem.
+    if (flow && room.flow) flow.instanceCount = part(room.flow.count, room.flow.keep, Math.max(density, 0.35));
+    if (room === this.places.get('cardex')?.room) this.car.thin(Math.max(density, 0.5));
+    this.size.value = Math.pow(1 / density, 0.3);
+  }
+
   /** Começa a baixar as fotos; chamado já ao pé da escada. */
   loadPhotos(): void {
-    this.photos.load(this.renderer, this.opts.maxDpr > 1 ? 1333 : 800);
+    this.photos.load(this.renderer, this.tier.dpr > 1 ? 1333 : 800);
   }
 
   /** Começa a baixar o carro; chamado já no corredor. */
@@ -178,38 +216,42 @@ export class DiveScene {
     void this.car.load();
   }
 
-  get room(): Room {
-    return this.place.room;
+  /** Barrinhas desenhadas agora e as que a sala tem, com as que correm */
+  get drawn(): number {
+    return this.place.drawn + (this.place.flow?.instanceCount ?? 0);
   }
 
-  get drawn(): number {
-    return this.place.drawn;
+  get total(): number {
+    return this.place.room.count + (this.place.room.flow?.count ?? 0);
   }
 
   private build(space: Space): Place {
     const room = BUILD[space]();
-    const drawn = room.keep + Math.round((room.count - room.keep) * this.opts.density);
+    // Do nível da abertura não se sobe: o que ele não desenha nem fica na memória.
+    const most = part(room.count, room.keep, densityOf(room, this.opts.tier));
+    room.pos = room.pos.slice(0, most * 3);
+    room.dim = room.dim.slice(0, most * 4);
+    room.fx = room.fx.slice(0, most * 4);
     // Primeiro os volumes pretos: o teste de profundidade corta o que está atrás.
     const occluders = new Mesh(this.occluderGeometry(room), this.black);
-    const geometry = this.barGeometry(room, drawn);
+    const geometry = this.barGeometry(room);
     const bars = new Mesh(geometry, this.bars);
     bars.renderOrder = 1;
     const group = new Group();
+    const place: Place = { room, group, bars: geometry, drawn: 0, density: 1 };
     group.add(occluders, bars, ...(space === 'foto' ? this.photos.meshes : space === 'cardex' ? [this.car.shell, this.car.points] : []));
     for (const m of group.children) {
       m.frustumCulled = false;
       m.matrixAutoUpdate = false;
     }
     if (room.flow) {
-      const { count, keep, pos, dim, fx, path, gait } = room.flow;
-      const g = this.quad();
+      const { pos, dim, fx, path, gait } = room.flow;
+      const g = (place.flow = this.quad());
       g.setAttribute('a_pos', new InstancedBufferAttribute(pos, 3));
       g.setAttribute('a_dim', new InstancedBufferAttribute(dim, 4));
       g.setAttribute('a_fx', new InstancedBufferAttribute(fx, 4, true));
       g.setAttribute('a_path', new InstancedBufferAttribute(path, 4));
       g.setAttribute('a_gait', new InstancedBufferAttribute(gait, 2));
-      // No celular a água perde menos que o concreto: é ela que se mexe.
-      g.instanceCount = keep + Math.round((count - keep) * Math.min(1, Math.max(this.opts.density, 0.35)));
       for (const material of room.water === undefined ? [this.flow] : [this.flow, this.flowReflected]) {
         const m = new Mesh(g, material);
         m.renderOrder = 1;
@@ -219,15 +261,13 @@ export class DiveScene {
       }
     }
     if (room.water !== undefined) {
-      // Reflexo de verdade: a sala espelhada na água. A lista é embaralhada, então
-      // metade dela já dá a imagem, mais rala, como se espera de um reflexo.
+      // Reflexo de verdade: a sala espelhada na água.
       const under = new Mesh(occluders.geometry, occluders.material);
       under.scale.y = -1;
       under.position.y = room.water * 2;
       under.updateMatrix();
-      const half = geometry.clone();
+      const half = (place.image = this.quad());
       for (const name of ['a_pos', 'a_dim', 'a_fx']) half.setAttribute(name, geometry.getAttribute(name));
-      half.instanceCount = room.keep + Math.round((drawn - room.keep) * 0.5);
       const image = new Mesh(half, this.reflected);
       image.renderOrder = 1;
       for (const m of [under, image]) {
@@ -238,20 +278,21 @@ export class DiveScene {
       group.updateMatrixWorld(true);
     }
     this.scene.add(group);
-    return { room, drawn, group };
+    return place;
   }
 
   /** Ajusta o buffer ao tamanho da tela; devolve a proporção. */
   resize(): number {
     const w = this.canvas.clientWidth || innerWidth;
     const h = this.canvas.clientHeight || innerHeight;
-    const dpr = Math.min(devicePixelRatio || 1, this.opts.maxDpr);
+    const dpr = Math.min(devicePixelRatio || 1, this.tier.dpr, Math.sqrt((this.tier.mega * 1e6) / (w * h)));
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     const { x, y } = this.renderer.getDrawingBufferSize(this.shared.u_res.value);
-    this.post?.resize(x, y);
-    this.shared.u_px.value = dpr;
+    this.post?.resize(x, y, this.tier.glow);
+    // Com menos de 1 px por px de tela, as barrinhas mais finas sumiriam.
+    this.shared.u_px.value = Math.max(1, dpr);
     this.photos.fit(w / h);
     return w / h;
   }
@@ -336,12 +377,11 @@ export class DiveScene {
     return g;
   }
 
-  private barGeometry(room: Room, drawn: number): InstancedBufferGeometry {
+  private barGeometry(room: Room): InstancedBufferGeometry {
     const g = this.quad();
     g.setAttribute('a_pos', new InstancedBufferAttribute(room.pos, 3));
     g.setAttribute('a_dim', new InstancedBufferAttribute(room.dim, 4));
     g.setAttribute('a_fx', new InstancedBufferAttribute(room.fx, 4, true));
-    g.instanceCount = drawn;
     return g;
   }
 

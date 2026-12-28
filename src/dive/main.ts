@@ -2,149 +2,26 @@ import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/500.css';
 import './dive.css';
 
-import { Hud } from './hud';
-import { FONT } from './inscription';
-import { LookControl } from './look';
-import { bearing, exitsOf, Rig } from './rig';
-import { DiveScene } from './scene';
-import { Sound } from './sound';
-import { views } from './views';
+import { make } from './dom';
+import { openGl } from './gl';
 
-/*
- * Deep dive: o Salão, a Fotografia e a ala de Projetos, com marcadores, viagem e HUD.
- * O mouse ou o dedo olham em volta (look.ts); clicar num marcador viaja até o
- * vizinho (rig.ts). Teclado: Tab ou setas escolhem, Enter viaja, Esc volta (ou fecha a ficha).
- * Parâmetros: ?debug (medidas, e teclas 1 a 9 vão direto), ?pv=1..18, ?n=0..1,
- * ?cru (sem o acabamento de post.ts).
- */
-const params = new URLSearchParams(location.search);
-const stage = document.querySelector<HTMLElement>('#stage');
+/** Porta de entrada: só baixa a sala (start.ts, com o Three.js) se o navegador der conta. */
 const canvas = document.querySelector<HTMLCanvasElement>('#dive');
-if (!stage || !canvas) throw new Error('#stage ou #dive não encontrado em deep-dive.html');
 
-// Antes de tudo: a música carrega enquanto a sala é montada.
-const sound = new Sound();
+function sorry(text: string): void {
+  canvas?.remove();
+  const box = make('div', 'dive-sorry');
+  const back = make('a', 'dive-exit', 'Voltar ao site');
+  back.href = '/';
+  box.append(make('h1', '', 'Sem conexão com a sala'), make('p', '', text), back);
+  document.querySelector('#stage')?.replaceChildren(box);
+}
 
-// A escrita é desenhada com a fonte do site: espera por ela, mas não para sempre.
-await Promise.race([document.fonts.load(FONT, 'AÇ'), new Promise((done) => setTimeout(done, 3000))]);
-
-const phone = matchMedia('(pointer: coarse)').matches;
-const n = Number(params.get('n'));
-const t0 = performance.now();
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const dive = new DiveScene(canvas, {
-  density: n > 0 && n <= 1 ? n : phone ? 0.25 : 1,
-  maxDpr: phone ? 1 : 1.5,
-  reducedMotion,
-  glow: params.has('cru') ? 0 : undefined,
-});
-const start = Math.min(Math.max(Math.trunc(Number(params.get('pv')) || 1), 1), views.length) - 1;
-dive.show(views[start].space);
-const buildMs = performance.now() - t0;
-const look = new LookControl(stage, () => dive.degPerPx);
-const rig = new Rig(start, look, reducedMotion);
-const hud = new Hud(stage, {
-  travel,
-  face: (yaw, pitch) => look.face(yaw, pitch),
-  faceAt: (at) => {
-    const { yaw, pitch } = bearing(rig.view, rig.aspect, at);
-    look.face(yaw, pitch);
-  },
-  sound: (on) => sound.set(on),
-  volume: (v) => sound.volume(v),
-});
-/** Pontos por onde passou, para o Esc voltar */
-const trail: number[] = [];
-
-function travel(to: number, back = false): void {
-  if (rig.moving || to === rig.current) return;
-  const from = rig.current;
-  const keyboard = hud.focused && document.activeElement?.matches(':focus-visible') === true;
-  hud.leave();
-  rig.goTo(to, () => {
-    if (!back) trail.push(from);
-    hud.arrive(to, exitsOf(rig.view, rig.aspect), keyboard);
-    hud.announce(to);
-    foresee();
+if (!canvas || !openGl(canvas)) {
+  sorry('Este espaço é desenhado em 3D, e este navegador não tem WebGL 2 ou está com ele desligado. O mesmo conteúdo está no site.');
+} else {
+  import('./start').catch((e: unknown) => {
+    console.error(e);
+    sorry('Algo falhou ao montar o espaço. Recarregue a página para tentar de novo, ou veja o mesmo conteúdo no site.');
   });
-  sound.move(rig.lasts);
 }
-
-/** As fotos e o carro começam a baixar quando a porta deles está à frente. */
-function foresee(): void {
-  if (rig.view.links.some((l) => l.to === 'foto')) dive.loadPhotos();
-  if (rig.view.space === 'proj') dive.loadCar();
-}
-
-function resize(): void {
-  // Celular girado: o ponto pode ter outro lugar, e os marcadores vão junto.
-  if (rig.fit(dive.resize())) hud.arrive(rig.current, exitsOf(rig.view, rig.aspect), false);
-}
-rig.fit(dive.resize());
-hud.arrive(start, exitsOf(rig.view, rig.aspect), false);
-addEventListener('resize', resize);
-foresee();
-
-addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.altKey || e.metaKey || rig.moving) return;
-  if (hud.reading) {
-    if (e.key === 'Escape') hud.closeCard();
-    return;
-  }
-  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') hud.step(1);
-  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') hud.step(-1);
-  else if (e.key === 'Escape') {
-    const back = trail.pop();
-    if (back !== undefined) travel(back, true);
-  } else if (params.has('debug') && Number(e.key) >= 1 && Number(e.key) <= views.length) travel(Number(e.key) - 1);
-  else return;
-  e.preventDefault();
-});
-
-let debug: HTMLPreElement | null = null;
-if (params.has('debug')) {
-  debug = document.createElement('pre');
-  debug.className = 'dive-debug';
-  document.body.append(debug);
-}
-
-let raf = 0;
-let frames = 0;
-let since = performance.now();
-let last = since;
-let fade = 1;
-function frame(now: number): void {
-  raf = requestAnimationFrame(frame);
-  const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1);
-  last = now;
-  const pose = rig.update(dt, now / 1000);
-  dive.show(rig.space);
-  dive.setPose(pose);
-  hud.update(dive, dt, rig.crossing);
-  if (rig.fade !== fade) canvas!.style.opacity = String((fade = rig.fade));
-  dive.render(now / 1000, rig.warp, dt);
-  frames++;
-  if (debug && now - since > 500) {
-    const fps = (frames * 1000) / (now - since);
-    debug.textContent = [
-      `${fps.toFixed(0)} fps`,
-      `${dive.drawn.toLocaleString('pt-BR')} de ${dive.room.count.toLocaleString('pt-BR')} barrinhas`,
-      `${dive.renderer.info.render.calls} draw calls`,
-      `montagem ${buildMs.toFixed(0)} ms`,
-      `ponto ${rig.current + 1}: ${rig.view.label} | yaw ${look.yaw.toFixed(1)} pitch ${look.pitch.toFixed(1)}`,
-    ].join('\n');
-    frames = 0;
-    since = now;
-  }
-}
-
-function sync(): void {
-  cancelAnimationFrame(raf);
-  if (!document.hidden) {
-    frames = 0;
-    last = since = performance.now();
-    raf = requestAnimationFrame(frame);
-  }
-}
-document.addEventListener('visibilitychange', sync);
-sync();

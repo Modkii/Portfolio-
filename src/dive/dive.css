@@ -191,6 +191,32 @@ body {
   }
 }
 
+/* Sem WebGL 2, ou a sala falhou: recado curto e o caminho de volta. */
+.dive-sorry {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 16px;
+  box-sizing: border-box;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 24px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.dive-sorry h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.dive-sorry p {
+  margin: 0 0 8px;
+}
+
 /* HUD */
 .dive-corner,
 .dive-place,
