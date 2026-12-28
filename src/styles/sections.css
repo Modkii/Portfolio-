@@ -63,35 +63,85 @@
   margin: 0;
 }
 
-/* 03 Projetos --------------------------------------------------- */
-.projects {
+/* 03 Projetos: carrossel ---------------------------------------- */
+/* Um card no centro e um de cada lado (src/carousel.ts liga data-pos).
+   Os laterais saem da largura do conteúdo; a seção corta na borda da tela. */
+.section:has(.carousel) {
+  overflow-x: clip;
+}
+
+.carousel {
+  --card-w: min(38rem, 78vw);
+  --card-step: calc(var(--card-w) * 0.89 + var(--gap));
+  --card-ease: cubic-bezier(0.65, 0, 0.35, 1);
+  --card-ms: 700ms;
   margin-top: var(--s-8);
-  border-top: var(--line-w) solid var(--line);
+}
+
+.carousel__stage {
+  position: relative;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.carousel__track {
+  display: grid;
+  justify-items: center;
+  align-items: start;
 }
 
 .project {
-  display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  column-gap: var(--gap);
-  align-items: start;
-  padding: var(--s-4) var(--s-2);
-  margin-inline: calc(-1 * var(--s-2));
-  border-bottom: var(--line-w) solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  width: var(--card-w);
+  padding: var(--s-2);
+  border: var(--line-w) solid var(--line);
   background: transparent;
   color: var(--fg);
 }
 
-.project__num {
-  grid-column: 1 / span 1;
-  padding-top: 0.5rem;
-  color: var(--fg-3);
+/* Sem JS: lista empilhada. Com JS: todos no mesmo lugar da grade. */
+.carousel.is-ready .project {
+  grid-area: 1 / 1;
+  transform: translateX(calc(var(--x, 2) * var(--card-step))) scale(var(--s, 0.78));
+  opacity: var(--o, 0);
+  transition:
+    transform var(--card-ms) var(--card-ease),
+    opacity var(--card-ms) var(--card-ease),
+    background-color 0.3s ease,
+    color 0.3s ease;
+}
+
+.carousel:not(.is-ready) .project + .project {
+  margin-top: var(--s-4);
+}
+
+.project[data-pos='0'] { --x: 0; --s: 1; --o: 1; z-index: 2; }
+.project[data-pos='1'] { --x: 1; --s: 0.78; --o: 1; z-index: 1; }
+.project[data-pos='-1'] { --x: -1; --s: 0.78; --o: 1; z-index: 1; }
+.project[data-pos='2'] { --x: 2; --s: 0.6; --o: 0; }
+.project[data-pos='-2'] { --x: -2; --s: 0.6; --o: 0; }
+
+/* Laterais: só a imagem em pontos; texto e borda somem. */
+.carousel.is-ready .project:not(.is-current) {
+  cursor: pointer;
+  border-color: transparent;
 }
 
 .project__body {
-  grid-column: 2 / span 6;
   display: grid;
   gap: var(--s-3);
   align-content: start;
+  transition: opacity var(--card-ms) var(--card-ease);
+}
+
+.carousel.is-ready .project:not(.is-current) .project__body {
+  opacity: 0;
+}
+
+.project__num {
+  color: var(--fg-3);
 }
 
 .project__title {
@@ -131,7 +181,7 @@
 }
 
 .project__media {
-  grid-column: 9 / span 4;
+  margin: 0;
 }
 
 .project__image {
@@ -140,14 +190,14 @@
 }
 
 /* Desenho branco sem fundo (mono): no card claro do hover, os pontos ficam pretos */
-.project:hover .project__image.is-mono,
-.project:focus-within .project__image.is-mono {
+.project.is-current:hover .project__image.is-mono,
+.project.is-current:focus-within .project__image.is-mono {
   filter: invert(1);
 }
 
-/* Hover inverte as cores do item: no escuro vira claro, no claro vira escuro */
-.project:hover,
-.project:focus-within {
+/* Hover inverte as cores do card central: no escuro vira claro, no claro vira escuro */
+.project.is-current:hover,
+.project.is-current:focus-within {
   --bg: var(--paper);
   --fg: var(--black);
   --fg-2: var(--gray-40);
@@ -158,14 +208,66 @@
   color: var(--fg);
 }
 
-[data-theme='light'] .project:hover,
-[data-theme='light'] .project:focus-within {
+[data-theme='light'] .project.is-current:hover,
+[data-theme='light'] .project.is-current:focus-within {
   --bg: var(--black);
   --fg: var(--paper);
   --fg-2: var(--gray-80);
   --fg-3: var(--gray-60);
   --line: var(--line-on-dark);
   --block: var(--block-on-dark);
+}
+
+.carousel__controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+}
+
+@media (max-width: 47.9375em) {
+  .carousel__controls {
+    justify-content: center;
+  }
+}
+
+.carousel:not(.is-ready) .carousel__controls {
+  display: none;
+}
+
+.carousel__btn {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: var(--line-w) solid var(--line);
+  color: var(--fg);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.carousel__btn:hover {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.carousel__count {
+  min-width: 7ch;
+  text-align: center;
+  color: var(--fg-2);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 64em) {
+  .carousel {
+    --card-w: min(40rem, 46vw);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carousel {
+    --card-ms: 1ms;
+  }
 }
 
 /* Bloco cinza no lugar de uma imagem ---------------------------- */
@@ -385,13 +487,6 @@
     grid-column: 7 / -1;
   }
 
-  .project__body {
-    grid-column: 2 / span 7;
-  }
-
-  .project__media {
-    grid-column: 9 / -1;
-  }
 }
 
 @media (max-width: 47.9375em) {
@@ -401,22 +496,6 @@
     grid-column: 1 / -1;
   }
 
-  .project {
-    row-gap: var(--s-3);
-  }
-
-  .project__num {
-    grid-column: 1 / -1;
-    padding-top: 0;
-  }
-
-  .project__body {
-    grid-column: 1 / -1;
-  }
-
-  .project__media {
-    grid-column: 1 / -1;
-  }
 
   .photo--1,
   .photo--2,

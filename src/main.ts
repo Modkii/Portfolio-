@@ -6,6 +6,7 @@ import './styles/base.css';
 import './styles/layout.css';
 import './styles/sections.css';
 
+import { initCarousels } from './carousel';
 import { content } from './content';
 import { initPhotoReveals } from './photo-reveal';
 import { renderPage } from './render';
@@ -36,5 +37,6 @@ applyMeta();
 mount();
 initReveals();
 initPhotoReveals();
+initCarousels();
 initSiteInk();
 initSmoothScroll();

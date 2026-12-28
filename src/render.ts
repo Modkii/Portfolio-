@@ -41,10 +41,10 @@ function linkAttrs(l: Link): string {
 }
 
 /** Imagem real ou bloco cinza com a proporção e a dimensão recomendada. */
-function image(slot: ImageSlot, className: string): string {
+function image(slot: ImageSlot, className: string, loading: 'lazy' | 'eager' = 'lazy'): string {
   const ar = aspect(slot.ratio);
   if (slot.src) {
-    return `<img class="${className}${slot.mono ? ' is-mono' : ''}" src="${esc(slot.src)}" alt="${esc(slot.alt)}" loading="lazy" decoding="async" style="aspect-ratio: ${ar}">`;
+    return `<img class="${className}${slot.mono ? ' is-mono' : ''}" src="${esc(slot.src)}" alt="${esc(slot.alt)}" loading="${loading}" decoding="async" style="aspect-ratio: ${ar}">`;
   }
   return `<div class="placeholder ${className}" role="img" aria-label="${esc(slot.alt)}" style="aspect-ratio: ${ar}">
       <span class="micro">${esc(slot.ratio)}</span>
@@ -160,34 +160,48 @@ function about(c: SiteContent['about']): string {
 }
 
 /* 03 Projetos ----------------------------------------------------------- */
-function project(p: Project, index: number): string {
+/* Carrossel horizontal: um projeto no centro e um de cada lado. O JS em
+   src/carousel.ts posiciona os cards (data-pos) e liga os pontos das imagens.
+   Sem JS, os cards ficam empilhados como lista. */
+function project(p: Project, index: number, total: number): string {
   const stack = p.stack.map((s) => `<li>${esc(s)}</li>`).join('');
   const links = p.links
     .map((l) => `<a href="${esc(l.href)}"${externalAttrs(l.external)}>${esc(l.label)}</a>`)
     .join('\n          ');
 
   return `
-      <li class="project">
-        <span class="project__num label" aria-hidden="true" data-quiet>${pad2(index + 1)}</span>
-        <div class="project__body" data-island>
-          <h3 class="project__title display" data-reveal>${esc(p.title)}</h3>
-          <p class="project__desc" data-reveal>${esc(p.description)}</p>
+      <li class="project" aria-roledescription="slide" aria-label="${index + 1} de ${total}: ${esc(p.title)}">
+        <figure class="project__media">
+          <div class="reveal-frame" data-dots-manual style="aspect-ratio: ${aspect(p.image.ratio)}">${image(p.image, 'project__image', 'eager')}</div>
+        </figure>
+        <div class="project__body">
+          <span class="project__num label" aria-hidden="true">${pad2(index + 1)} / ${pad2(total)}</span>
+          <h3 class="project__title display">${esc(p.title)}</h3>
+          <p class="project__desc">${esc(p.description)}</p>
           <ul class="project__stack label">${stack}</ul>
           <p class="project__meta label">
             <span class="project__context">${esc(p.context)}</span>
             ${links}
           </p>
         </div>
-        <figure class="project__media" data-island>
-          <div class="reveal-frame" style="aspect-ratio: ${aspect(p.image.ratio)}">${image(p.image, 'project__image')}</div>
-        </figure>
       </li>`;
 }
 
 function projects(c: SiteContent['projects']): string {
+  const total = c.items.length;
   return `
-    <ol class="projects">${c.items.map(project).join('')}
-    </ol>`;
+    <div class="carousel" data-carousel role="region" aria-roledescription="carrossel" aria-label="${esc(c.title)}">
+      <div class="carousel__controls">
+        <button class="carousel__btn label" type="button" data-carousel-prev aria-label="Projeto anterior">&larr;</button>
+        <span class="carousel__count label" data-carousel-count aria-hidden="true">${pad2(1)} / ${pad2(total)}</span>
+        <button class="carousel__btn label" type="button" data-carousel-next aria-label="Próximo projeto">&rarr;</button>
+      </div>
+      <div class="carousel__stage" data-island>
+        <ol class="projects carousel__track">${c.items.map((p, i) => project(p, i, total)).join('')}
+        </ol>
+      </div>
+      <p class="sr-only" aria-live="polite" data-carousel-status></p>
+    </div>`;
 }
 
 /* 04 Fotografia --------------------------------------------------------- */
