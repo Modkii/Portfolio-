@@ -16,10 +16,14 @@ const BASS = { hz: 110, db: -6 };
 /** Volume do ruído em relação à música. É o número a mexer se ele aparecer demais. */
 const NOISE = 0.18;
 /** Volume do som das viagens em relação à música */
-const MOVE = 0.21;
-/** Tom da música, ré sustenido menor: ré#, lá# e ré#, e uma nota de cima que muda a cada viagem */
-const CHORD = [155.6, 233.1, 311.1];
-const TOPS = [349.2, 466.2, 415.3, 554.4];
+const MOVE = 0.75;
+/**
+ * Tom da música, ré sustenido menor: ré#, lá# e ré#, e uma nota de cima que muda a
+ * cada viagem. Uma oitava acima do grave da música, para não se esconder nele nem
+ * sumir em caixa pequena.
+ */
+const CHORD = [311.1, 466.2, 622.3];
+const TOPS = [698.5, 932.3, 830.6, 1108.7];
 /** Segundos de ruído antes de repetir, e a emenda entre o fim e o começo */
 const LOOP = 11;
 const SEAM = 1;
@@ -103,9 +107,9 @@ export function passage(ctx: BaseAudioContext, to: AudioNode, air: AudioBuffer, 
   wind.loop = true;
   band.type = 'bandpass';
   band.Q.value = 0.8;
-  band.frequency.setValueAtTime(260, t0);
-  band.frequency.linearRampToValueAtTime(620, t0 + seconds * 0.65);
-  band.frequency.linearRampToValueAtTime(240, t0 + seconds + 2);
+  band.frequency.setValueAtTime(420, t0);
+  band.frequency.linearRampToValueAtTime(1150, t0 + seconds * 0.65);
+  band.frequency.linearRampToValueAtTime(380, t0 + seconds + 2);
   wind.connect(band).connect(swell);
   wind.start(t0, Math.random() * LOOP);
   wind.stop(end);
@@ -114,7 +118,7 @@ export function passage(ctx: BaseAudioContext, to: AudioNode, air: AudioBuffer, 
     const tone = ctx.createOscillator();
     const part = ctx.createGain();
     tone.frequency.value = hz;
-    part.gain.value = [0.34, 0.34, 0.2, 0.12][i];
+    part.gain.value = [0.2, 0.16, 0.1, 0.05][i];
     tone.connect(part).connect(swell);
     tone.start(t0);
     tone.stop(end);
