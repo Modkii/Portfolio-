@@ -28,12 +28,11 @@ export const STONE_COLS = 27;
 const [cardex, alerta, portao, lupa, sample] = projects.items;
 type Project = (typeof projects.items)[number];
 const sentences = (text: string): string[] => text.split(/(?<=\.) /);
-const pad = (n: number): string => String(n).padStart(2, '0');
 /** Parágrafos, com um respiro antes de cada um */
 const paragraphs = (texts: string[]): Line[] => texts.flatMap((text) => [gap, ...wrap(text, STONE_COLS)]);
 
-/** Número e contexto, como no card do site */
-export const projectTag = (p: Project): string => `${pad(projects.items.indexOf(p) + 1)}/${pad(projects.items.length)} · ${p.context}`;
+/** De onde veio o projeto, sem o ano: aqui não há datas nem numeração */
+export const projectContext = (p: Project): string => p.context.replace(/^\d{4} · /, '');
 /** O que ainda está por preencher em content.ts, entre colchetes, não aparece aqui. */
 export const projectStack = (p: Project): string[] => p.stack.filter((item) => !item.startsWith('['));
 
@@ -41,7 +40,7 @@ export const projectStack = (p: Project): string[] => p.stack.filter((item) => !
 const front = (p: Project, texts: string[], name = [p.title]): Line[] => [
   ...name.map((text) => ({ text, scale: 2 })),
   gap,
-  ...wrap(projectTag(p), STONE_COLS),
+  ...wrap(projectContext(p), STONE_COLS),
   ...paragraphs(texts),
 ];
 /** Links do projeto lado a lado, como no card do site; sem links, sem linha */

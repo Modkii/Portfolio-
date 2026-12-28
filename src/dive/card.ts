@@ -5,7 +5,7 @@
  */
 import { content, type Link } from '../content';
 import { make } from './dom';
-import { projectStack, projectTag } from './texts';
+import { projectContext, projectStack } from './texts';
 
 /** `of` diz de quem é o link, para quem usa leitor de tela */
 export function anchor(link: Link, className: string, of = ''): HTMLAnchorElement {
@@ -64,7 +64,7 @@ export class ProjectCard {
     links.append(...p.links.map((l) => anchor(l, 'dive-tool', p.title)));
     const body = make('div', 'dive-card-body');
     body.append(
-      make('p', 'dive-card-tag', projectTag(p)),
+      make('p', 'dive-card-tag', projectContext(p)),
       make('h2', 'dive-card-title', p.title),
       make('p', '', p.description),
       make('h3', 'dive-card-heading', 'Tecnologias'),

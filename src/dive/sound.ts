@@ -16,7 +16,7 @@ const BASS = { hz: 110, db: -6 };
 /** Volume do ruído em relação à música. É o número a mexer se ele aparecer demais. */
 const NOISE = 0.18;
 /** Volume do som das viagens em relação à música */
-const MOVE = 0.1;
+const MOVE = 0.21;
 /** Tom da música, ré sustenido menor: ré#, lá# e ré#, e uma nota de cima que muda a cada viagem */
 const CHORD = [155.6, 233.1, 311.1];
 const TOPS = [349.2, 466.2, 415.3, 554.4];
@@ -90,11 +90,11 @@ export function bed(ctx: BaseAudioContext, to: AudioNode, air = hiss(ctx)): void
  */
 export function passage(ctx: BaseAudioContext, to: AudioNode, air: AudioBuffer, seconds: number, turn: number): void {
   const t0 = ctx.currentTime;
-  const end = t0 + seconds + 5;
+  const end = t0 + seconds + 7;
   const swell = ctx.createGain();
   swell.gain.setValueAtTime(0, t0);
   swell.gain.linearRampToValueAtTime(MOVE, t0 + seconds * 0.65);
-  swell.gain.setTargetAtTime(0, t0 + seconds * 0.65, 0.8);
+  swell.gain.setTargetAtTime(0, t0 + seconds * 0.65, 1.1);
   swell.connect(to);
 
   const wind = ctx.createBufferSource();
