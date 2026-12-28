@@ -2,8 +2,8 @@ import type { LookLimits } from './look';
 
 export type Vec3 = [number, number, number];
 
-/** Meio do primeiro degrau da escadaria (STAIR em room.ts) */
-const STAIR_X = 8.5;
+/** Meio dos caminhos laterais, espelhados (igual a SIDE_X em room.ts) */
+const SIDE_X = 11.5;
 
 /**
  * Caminho para um vizinho. O marcador fica num lugar da sala (`at`) ou, quando
@@ -33,8 +33,9 @@ export interface View {
 
 /**
  * Tudo em simetria: a câmera fica no eixo da sala (x = 0) olhando reto para o
- * fundo, com giro igual para os dois lados e marcadores espelhados. A Escada é
- * a única fora do eixo, e fica centrada na própria escadaria.
+ * fundo, com giro igual para os dois lados e marcadores espelhados. Projetos e
+ * Escada são um o espelho do outro, cada um centrado na própria entrada. O
+ * caminho de volta fica sempre embaixo, no meio.
  */
 export const views: View[] = [
   {
@@ -49,26 +50,39 @@ export const views: View[] = [
   {
     id: 'salao',
     label: 'Salão',
-    pos: [0, 1.3, -3],
-    target: [0, 4.6, -20],
+    pos: [0, 1.4, -2],
+    target: [0, 4.9, -20],
     fov: 64,
     look: { left: 38, right: 38, up: 26, down: 12 },
     links: [
-      { to: 'entrada', aim: [-31, -10] },
+      { to: 'projetos', aim: [-31, -10] },
       { to: 'sobre', at: [0, 1.9, -17] },
       { to: 'escada', aim: [31, -10] },
+      { to: 'entrada', aim: [0, -24] },
+    ],
+  },
+  {
+    id: 'projetos',
+    label: 'Projetos',
+    pos: [-SIDE_X, 1.5, -3],
+    target: [-SIDE_X, 5.4, -20],
+    fov: 60,
+    look: { left: 34, right: 34, up: 24, down: 10 },
+    links: [
+      { to: 'salao', aim: [-14, -19] },
+      { to: 'sobre', aim: [14, -19] },
     ],
   },
   {
     id: 'escada',
     label: 'Escada',
-    pos: [STAIR_X, 1.7, -5],
-    target: [STAIR_X, 4.8, -20],
+    pos: [SIDE_X, 1.5, -3],
+    target: [SIDE_X, 6.4, -20],
     fov: 60,
     look: { left: 34, right: 34, up: 24, down: 10 },
     links: [
-      { to: 'sobre', aim: [-14, -17] },
-      { to: 'salao', aim: [14, -17] },
+      { to: 'sobre', aim: [-14, -19] },
+      { to: 'salao', aim: [14, -19] },
     ],
   },
   {
@@ -80,9 +94,10 @@ export const views: View[] = [
     tall: { pos: [0, 1.7, -15.5], fov: 46, yaw: 21 },
     look: { left: 34, right: 34, up: 24, down: 20 },
     links: [
-      { to: 'salao', aim: [-29, -20] },
+      { to: 'projetos', aim: [-29, -20] },
       { to: 'contato', at: [0, 2.3, -28.5] },
       { to: 'escada', aim: [29, -20] },
+      { to: 'salao', aim: [0, -32] },
     ],
   },
   {

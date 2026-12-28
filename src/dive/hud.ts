@@ -29,6 +29,7 @@ interface Marker {
 
 /** Folga até a borda da tela, em px: em cima e embaixo ficam os textos. */
 const EDGE = { x: 30, top: 84, bottom: 124 };
+const BOTTOM_WIDE = 80; // em tela larga os textos ficam nos cantos, e o meio está livre
 const BUTTON = 52; // altura do botão, igual a .dive-marker
 
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
@@ -124,13 +125,14 @@ export class Hud {
   update(scene: DiveScene, dt: number): void {
     const w = innerWidth;
     const h = innerHeight;
+    const bottom = h - (w > 700 ? (h < 500 ? 68 : BOTTOM_WIDE) : EDGE.bottom);
     const k = 1 - Math.exp(-12 * dt);
     const spots = this.markers.map((m) => {
       const p = scene.project(m.exit.at);
       // Atrás da câmera a projeção espelha: vale só o lado.
       const px = p.front ? p.x : p.x < w / 2 ? w : 0;
-      const side = px < EDGE.x ? 'left' : px > w - EDGE.x ? 'right' : p.y < EDGE.top ? 'up' : p.y > h - EDGE.bottom ? 'down' : '';
-      return { m, side, x: clamp(px, EDGE.x, w - EDGE.x), y: clamp(p.y, EDGE.top, h - EDGE.bottom) };
+      const side = px < EDGE.x ? 'left' : px > w - EDGE.x ? 'right' : p.y < EDGE.top ? 'up' : p.y > bottom ? 'down' : '';
+      return { m, side, x: clamp(px, EDGE.x, w - EDGE.x), y: clamp(p.y, EDGE.top, bottom) };
     });
     // Dois caminhos na mesma borda: empilha, para os botões não se cobrirem.
     for (const side of ['left', 'right']) {
@@ -138,7 +140,7 @@ export class Hud {
       pile.forEach((s, i) => {
         if (i) s.y = Math.min(s.y, pile[i - 1].y - BUTTON);
         // Nem cobrir o nome de um marcador solto, que fica acima do losango.
-        const hit = spots.find((o) => !o.side && Math.abs(o.x - s.x) < 140 && Math.abs(o.y - 36 - s.y) < 28);
+        const hit = spots.find((o) => (!o.side || o.side === 'down') && Math.abs(o.x - s.x) < 140 && Math.abs(o.y - 36 - s.y) < 28);
         if (hit) s.y = hit.y - 36 - BUTTON * 0.6;
       });
     }

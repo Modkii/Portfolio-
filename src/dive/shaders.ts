@@ -53,7 +53,7 @@ void main() {
   float text = a_fx.w;
   jump *= mix(1.0, step(0.9, hash(slot * 0.71 + seed * 97.0)), text);
   p.y += jump * (hash(slot + seed) - 0.5) * 0.25;
-  h *= 1.0 + mix(0.18, 0.04, text) * sin(t * (0.8 + 2.4 * seed) + seed * 40.0) + jump * 1.5;
+  h *= 1.0 + mix(0.18, 0.0, text) * sin(t * (0.8 + 2.4 * seed) + seed * 40.0) + jump * 1.5;
 
   // Viagem: o sinal escorre na vertical e fiadas inteiras saem do lugar.
   h *= 1.0 + u_warp * (2.0 + 9.0 * hash(seed * 23.0));

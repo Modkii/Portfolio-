@@ -28,7 +28,7 @@ const n = Number(params.get('n'));
 const t0 = performance.now();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const dive = new DiveScene(canvas, {
-  density: n > 0 && n <= 1 ? n : phone ? 0.27 : 1,
+  density: n > 0 && n <= 1 ? n : phone ? 0.25 : 1,
   maxDpr: phone ? 1 : 1.5,
   reducedMotion,
 });

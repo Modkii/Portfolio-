@@ -142,6 +142,15 @@ body {
   left: auto;
 }
 
+/* Celular deitado: sem altura para o nome em cima da seta, ele vai ao lado. */
+@media (max-height: 500px) {
+  .dive-marker[data-edge='down'] .dive-label {
+    bottom: 50%;
+    left: 40px;
+    transform: translateY(50%);
+  }
+}
+
 /* HUD */
 .dive-exit,
 .dive-place,

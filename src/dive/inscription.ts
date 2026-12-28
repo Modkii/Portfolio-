@@ -12,6 +12,13 @@ const ADVANCE = 0.6;
 const PX = 8; // px por tira no desenho de amostra
 const EM = (STRIPS * PX) / ADVANCE;
 const FOOT = 1.05; // linha de base, em corpos a partir do topo
+const CAP = 0.73; // altura das maiúsculas da JetBrains Mono, em corpos
+/**
+ * Letras de canto redondo que viram esquadro. D, B, P e R ficam como na fonte:
+ * sem o canto, o D viraria um O.
+ */
+const SQUARE = /[CGJOQSUÇÓÔÕÚ0235689]/;
+const CORNER = 0.14; // até onde uma ponta é puxada para o topo ou para a base
 
 export interface Line {
   text: string;
@@ -39,8 +46,11 @@ type Run = [number, number, number];
 const cache = new Map<string, Run[]>();
 let ctx: CanvasRenderingContext2D | null = null;
 
-function runsOf(char: string): Run[] {
-  const known = cache.get(char);
+/** Letra em tiras. `cut` traça a diagonal dentro do O, que o separa do zero. */
+function runsOf(char: string, cut: boolean): Run[] {
+  const slashed = cut && /[OÓÔÕ]/.test(char);
+  const key = slashed ? `${char}/` : char;
+  const known = cache.get(key);
   if (known) return known;
   const w = STRIPS * PX;
   const h = Math.ceil(EM * 1.4);
@@ -55,6 +65,7 @@ function runsOf(char: string): Run[] {
   }
   ctx.clearRect(0, 0, w, h);
   ctx.fillText(char, 0, EM * FOOT);
+  const roof = FOOT - CAP;
   const data = ctx.getImageData(0, 0, w, h).data;
   const runs: Run[] = [];
   for (let s = 0; s < STRIPS; s++) {
@@ -70,7 +81,21 @@ function runsOf(char: string): Run[] {
       }
     }
   }
-  cache.set(char, runs);
+  if (SQUARE.test(char)) {
+    for (const run of runs) {
+      if (run[1] > roof - 0.02 && run[1] < roof + CORNER) run[1] = roof;
+      if (run[2] < FOOT + 0.02 && run[2] > FOOT - CORNER) run[2] = FOOT;
+    }
+  }
+  if (slashed) {
+    // Uma barrinha por tira do miolo, subindo da esquerda para a direita.
+    const inner = [3, 4, 5];
+    inner.forEach((s, i) => {
+      const mid = FOOT - CAP * (0.31 + 0.19 * i);
+      runs.push([s, mid - 0.075, mid + 0.075]);
+    });
+  }
+  cache.set(key, runs);
   return runs;
 }
 
@@ -104,15 +129,17 @@ export function inscribe(lines: Line[], cols: number, width: number, red: string
     const em = adv / ADVANCE;
     const strip = adv / STRIPS;
     let col = 0;
+    // No e-mail o O fica limpo, para ninguém ler um zero.
+    const cut = !text.includes('@');
     for (const [i, word] of text.toUpperCase().split(' ').entries()) {
       const isRed = !painted && word.replace(/[^\p{L}]/gu, '') === red;
       if (isRed) painted = true;
       // Cada palavra com uma força, como sinal que chega desigual.
       const power = 0.86 + 0.36 * hash2(i * 3 + seed, r + 11);
       for (const char of word) {
-        for (const [s, a, b] of runsOf(char)) {
+        for (const [s, a, b] of runsOf(char, cut)) {
           const n = hash2(col * STRIPS + s, r * 7 + seed);
-          marks.push({ x: col * adv + (s + 0.5) * strip, y: y + FOOT * em, up: (FOOT - b) * em, w: strip * 0.82, h: (b - a) * em * (0.94 + 0.1 * n), light: power * (0.92 + 0.3 * n), red: isRed, dust: false });
+          marks.push({ x: col * adv + (s + 0.5) * strip, y: y + FOOT * em, up: (FOOT - b) * em, w: strip * 0.88, h: (b - a) * em, light: power * (1 + 0.18 * n), red: isRed, dust: false });
         }
         col++;
       }

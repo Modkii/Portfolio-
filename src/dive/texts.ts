@@ -5,7 +5,11 @@ import { wrap, type Line } from './inscription';
 const gap: Line = { text: '' };
 const title = (text: string): Line[] => [{ text, scale: 2 }, gap];
 
-const { about, contact } = content;
+const { about, contact, projects, photography } = content;
+
+/** Nomes gravados sobre as entradas das outras salas */
+export const projectsName = projects.title;
+export const galleryName = photography.title;
 
 export const ABOUT_COLS = 18;
 export const CONTACT_COLS = 26;
