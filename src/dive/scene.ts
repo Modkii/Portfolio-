@@ -27,6 +27,7 @@ import { barFragment, barVertex } from './shaders';
 import type { View } from './views';
 
 export const BACKGROUND = 0x08090a;
+const NECK = 0.45; // m
 
 export interface DiveOptions {
   /** Fração das barrinhas desenhadas, 0..1 */
@@ -44,6 +45,9 @@ export class DiveScene {
   private readonly viewProj = new Matrix4();
   private readonly bars: RawShaderMaterial;
   private view: View | null = null;
+  /** Direção do enquadramento, em radianos */
+  private baseYaw = 0;
+  private basePitch = 0;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -52,6 +56,7 @@ export class DiveScene {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.setClearColor(new Color(BACKGROUND), 1);
     this.scene.matrixWorldAutoUpdate = false;
+    this.camera.rotation.order = 'YXZ';
 
     this.room = buildRoom();
     this.drawn = Math.round(this.room.count * opts.density);
@@ -104,8 +109,13 @@ export class DiveScene {
       const minH = (46 * Math.PI) / 180;
       const need = (2 * Math.atan(Math.tan(minH / 2) / aspect) * 180) / Math.PI;
       this.camera.fov = Math.min(Math.max(v.fov, need), 84);
-      this.camera.position.set(...v.pos);
-      this.camera.lookAt(...(aspect < 0.8 && v.portraitTarget ? v.portraitTarget : v.target));
+      const [tx, ty, tz] = aspect < 0.8 && v.portraitTarget ? v.portraitTarget : v.target;
+      const dx = tx - v.pos[0];
+      const dy = ty - v.pos[1];
+      const dz = tz - v.pos[2];
+      this.baseYaw = Math.atan2(-dx, -dz);
+      this.basePitch = Math.atan2(dy, Math.hypot(dx, dz));
+      this.look(0, 0);
     }
     this.camera.updateProjectionMatrix();
 
@@ -113,6 +123,23 @@ export class DiveScene {
     const size = this.renderer.getDrawingBufferSize(u.u_res.value as Vector2);
     u.u_focal.value = size.y / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     u.u_px.value = dpr;
+  }
+
+  /** Gira a partir do enquadramento (graus; positivo é direita e cima). */
+  look(yaw: number, pitch: number): void {
+    const v = this.view;
+    if (!v) return;
+    const y = (yaw * Math.PI) / 180;
+    const p = (pitch * Math.PI) / 180;
+    this.camera.rotation.set(this.basePitch + p, this.baseYaw - y, 0);
+    // A cabeça gira em torno do pescoço: o leve deslocamento dá profundidade.
+    const side = Math.sin(y) * NECK;
+    this.camera.position.set(v.pos[0] + Math.cos(this.baseYaw) * side, v.pos[1] + Math.sin(p) * NECK * 0.4, v.pos[2] - Math.sin(this.baseYaw) * side);
+  }
+
+  /** Graus que um px de tela cobre no centro da imagem. */
+  get degPerPx(): number {
+    return this.camera.fov / (this.canvas.clientHeight || innerHeight);
   }
 
   render(time: number): void {

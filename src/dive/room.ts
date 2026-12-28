@@ -91,9 +91,11 @@ function floorLight(x: number, z: number): number {
   l += axisGlow(x, z) * (0.4 + 0.6 * holes);
   l += 0.5 * holes * pool(x, z, -7, -13, 4.5, 3.2);
   l += 0.2 * pool(x, z, -3, -6.5, 3.2, 2.2) * holes;
+  // Resto de luz ao pé do Salão, para o chão não sumir ao olhar para baixo.
+  l += 0.2 * pool(x, z, -2.5, -1.8, 5.5, 2.6);
   // Corredor: duas manchas de luz rasante de cada lado.
   l += 0.8 * pool(x + (z - 7) * 0.35, z, -5.6, 7, 0.9, 2.6);
-  l += 0.45 * pool(x - (z - 6) * 0.5, z, 6, 6, 0.8, 2.4);
+  l += 0.7 * pool(x - (z - 6) * 0.5, z, 6, 6, 0.9, 2.6);
   return l * mix(1, 0.25, smoothstep(12, 17, Math.abs(x)));
 }
 
@@ -245,7 +247,7 @@ export function buildRoom(seed = 2077): Room {
     }
     // Parede do portal e laterais do corredor, quase apagadas.
     wall('z', PORTAL.z, side < 0 ? -10 : 3.4, side < 0 ? -3.4 : 10, 0, 7, 90, (u, y) => 0.5 * panels(u, y, 1.7, 0.9, 3 + side));
-    wall('x', side * 9.6, 2, 16, 0, 6.5, 70, (u, y) => 0.5 * panels(u, y, 2.6, 0.7, 9 + side, 0.35), { out: -side * 0.05 });
+    wall('x', side * 9.6, 2, 16, 0, 6.5, 110, (u, y) => 0.75 * panels(u, y, 2.6, 0.7, 9 + side, 0.35), { out: -side * 0.05 });
     // Sanca: faixa inclinada de luz no canto do teto.
     b.scatter(26, 330, () => {
       const z = span(2.2, 12);
@@ -293,6 +295,17 @@ export function buildRoom(seed = 2077): Room {
     // Ponta esquerda de cada degrau.
     b.scatter(S.run * S.rise * 2, 240, () => [x0 - 0.03, y - rnd() * S.rise, z0 - rnd() * S.run, 0.2 * fade]);
   }
+  // Lateral esquerda: também recua em degraus, então cada altura tem seu plano.
+  const back = S.z0 - S.steps * S.run;
+  b.scatter(S.steps * S.rise * S.steps * S.run * 0.55, 210, () => {
+    const i = Math.floor(rnd() * S.steps);
+    const z = span(S.z0 - i * S.run, back);
+    const edge = rnd() < 0.45;
+    const y = (i + 1) * S.rise - (edge ? 0.06 * rnd() : rnd() * S.rise);
+    const broken = smoothstep(0.38, 0.62, noise2(z * 0.8 + i * 5, i * 2.1));
+    const near = mix(1, 0.4, i / S.steps) * mix(1, 0.35, (S.z0 - z) / (S.z0 - back));
+    return [S.x0 + i * S.shift - 0.04, y, z, near * (edge ? 0.12 + 0.5 * broken : 0.05 + 0.16 * broken)];
+  });
   b.part('escada');
 
   /* Bloco claro ao lado da escada --------------------------------- */
@@ -322,7 +335,7 @@ export function buildRoom(seed = 2077): Room {
 
   /* Parede parcial que se dissolve, à esquerda --------------------- */
   box(-16.5, -14.6, -1.5, 4.2, -33, -5);
-  wall('x', -14.6, -33, -5, -0.4, 13, 100, (u, y) => 0.62 * panels(u, y, 2.3, 1.25, 31, 0.5) * (1 - y / 17) * (0.35 + 0.65 * noise2(u * 0.3, 4)), { dissolve: 0.7 });
+  wall('x', -14.6, -33, -5, -0.4, 13, 130, (u, y) => 0.9 * panels(u, y, 2.3, 1.25, 31, 0.5) * (1 - y / 17) * (0.35 + 0.65 * noise2(u * 0.3, 4)), { dissolve: 0.7 });
   // Fundo da escada: poucos fragmentos.
   wall('z', -30, 7.6, 16, 2, 13, 65, (u, y) => 0.34 * panels(u, y, 1.6, 0.8, 47, 0.35), { dissolve: 0.5 });
   b.part('paredes');
