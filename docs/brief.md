@@ -707,10 +707,20 @@ Pedidos: "algo puxado para o brutalismo extremo, com formatos fortes"; depois "c
 
 Pedidos: seguir a planta ("para os projetos siga a imagem, como sera mais complicado separe por salas e etapas"), carro "feito somente por pontos e falhas como o fundo", e depois "retire um pouco o quanto precisa andar, quando entra na sala de projetos ja se pode clicar imediatamente nas salas 1 e 2" e "deixe as outras 3 salas em uma unica andada".
 
-- **Planta:** à esquerda, da entrada para o fundo, Lupa, PortãoZero e SampleView; à direita, Cardex e Alerta Enchente; no fundo, a fenda de luz igual à da Fotografia, com o botão Voltar ao Salão.
-- **Só duas paradas:** da chegada se alcançam Lupa e Cardex; um avanço depois, as outras três. `DOORS` em `views.ts` diz lado, lugar e se a sala já abriu. As fechadas têm uma grade de sinal no vão e ainda não têm marcador.
+- **Planta:** à esquerda, da entrada para o fundo, Alerta Enchente, PortãoZero e SampleView; à direita, Cardex e Lupa (a pedido, Lupa e Alerta Enchente trocaram de lugar na etapa 2); no fundo, a fenda de luz igual à da Fotografia, com o botão Voltar ao Salão.
+- **Só duas paradas:** da chegada se alcançam Alerta Enchente e Cardex; um avanço depois, as outras três. `DOORS` em `views.ts` diz lado, lugar e se a sala já abriu. As fechadas têm uma grade de sinal no vão e ainda não têm marcador.
 - **Corredor (`corridor.ts`):** paredes de blocos, andar de cima avançado com celas, e uma lâmina depois de cada porta, com o nome do projeto virado para quem chega.
 - **Cardex (`cardex.ts`):** paredes como um arquivo de cards, uma prensa de concreto suspensa sobre o carro e duas pedras com os textos de `src/content.ts`.
 - **Carro (`car.ts`):** 40 mil pontos tirados do STL por `scripts/stl_para_pontos.py` (75 MB viram 526 KB, em `public/dive/carro.bin`). Só ficam os pontos visíveis por fora, com mais deles nas quinas. Ele se monta na chegada, gira devagar e tem falhas: pedaços que se soltam e voltam, e uma linha de leitura. Com movimento reduzido fica parado. O STL original não entra no repositório.
 - As ferramentas de concreto que as salas dividem foram para `kit.ts`, sem mudar o Salão.
-- **Próximas etapas, uma sala por vez:** Alerta Enchente, Lupa, PortãoZero, SampleView. A porta do SampleView fica atrás da lâmina do PortãoZero: a viagem até ela vai precisar de curva.
+- **Próximas etapas, uma sala por vez:** Lupa, PortãoZero, SampleView. A porta do SampleView fica atrás da lâmina do PortãoZero: a viagem até ela vai precisar de curva.
+
+### Ala de Projetos, etapa 2: Alerta Enchente
+
+Pedidos: "troque o lugar da lupa pelo alerta enchente, e para essa sala simule rios atravessando o chao, algumas cachoeiras no fundo (como cataratas despejando informaçoes com glitchs), uma chuva constante e as pedras como se tivessem gotas caindo", e depois "deixe as informaçoes das cachoeiras menores (simbolos e letras bem menores) tambem aumente o tamanho delas, para serem como cataratas".
+
+- **Sala (`alerta.ts`):** o pé de uma barragem. Três cataratas tomam o fundo, com o texto do projeto e símbolos em letra miúda; blocos inteiros da água saltam de lado, como falha.
+- **Chão:** três rios em degraus, que comem lajes inteiras. A água reflete só as cataratas, como a do Salão. Nas paredes, três linhas de cheia, uma por nível de alerta.
+- **Gotas:** descem, param e descem de novo. Sobre as letras são só um fio fraco, para o texto vir primeiro.
+- **O que se move** é uma lista à parte (`Flow` em `builder.ts`, ramo FLOW em `shaders.ts`): cada barrinha tem o próprio percurso, e a placa de vídeo faz a conta. Com movimento reduzido tudo para.
+- As duas pedras de texto são as mesmas em todas as salas de projeto (`stones.ts`).

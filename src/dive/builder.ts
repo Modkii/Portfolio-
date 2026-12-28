@@ -33,6 +33,8 @@ export interface Room {
   fog: number;
   boxes: OccluderBox[];
   tubes: OccluderTube[];
+  /** O que corre: água, chuva, gotas */
+  flow?: Stream;
   /** Quantas barrinhas cada parte usou (para o ?debug) */
   parts: Record<string, number>;
 }
@@ -111,10 +113,61 @@ export class Builder {
   }
 
   /** Embaralha e entrega a sala pronta. */
-  finish(keep: number, volumes: Pick<Room, 'floor' | 'water' | 'fog' | 'boxes' | 'tubes'>): Room {
+  finish(keep: number, volumes: Pick<Room, 'floor' | 'water' | 'fog' | 'boxes' | 'tubes' | 'flow'>): Room {
     shuffle(this, keep);
     const n = this.count;
     return { count: n, keep, pos: this.pos.slice(0, n * 3), dim: this.dim.slice(0, n * 4), fx: this.fx.slice(0, n * 4), parts: this.parts, ...volumes };
+  }
+}
+
+/** Barrinhas que correm, prontas para a placa de vídeo */
+export interface Stream {
+  count: number;
+  /** Quantas, no começo da lista, nunca são cortadas */
+  keep: number;
+  pos: Float32Array;
+  dim: Float32Array;
+  fx: Uint8Array;
+  /** Percurso inteiro (x, y, z) e voltas por segundo */
+  path: Float32Array;
+  /** Onde a volta começa, de 0 a 1, e o jeito de andar */
+  gait: Float32Array;
+}
+
+/** Corre reto; cai acelerando, com falhas; ou desce aos poucos, como gota na pedra */
+const GAIT = { run: 0, fall: 1, drop: 2 };
+
+/**
+ * Lista das barrinhas que correm: cada uma sai de um lugar, anda o próprio
+ * percurso e recomeça. O shader faz a conta (ramo FLOW em shaders.ts).
+ */
+export class Flow {
+  private readonly rows: number[][] = [];
+  private kept = 0;
+
+  constructor(
+    private readonly rnd: Rng,
+    private readonly max: number,
+  ) {}
+
+  add(x: number, y: number, z: number, w: number, h: number, light: number, path: [number, number, number], speed: number, phase: number, gait: keyof typeof GAIT): void {
+    if (this.rows.length < this.max) this.rows.push([x, y, z, w, h, light, this.rnd(), ...path, speed, phase % 1, GAIT[gait]]);
+  }
+
+  /** O que já entrou aparece inteiro também no celular. */
+  keep(): void {
+    this.kept = this.rows.length;
+  }
+
+  /** Embaralha o resto, para o celular poder desenhar só uma parte. */
+  finish(): Stream {
+    const { rows } = this;
+    for (let i = rows.length - 1; i > this.kept; i--) {
+      const j = this.kept + Math.floor(this.rnd() * (i + 1 - this.kept));
+      [rows[i], rows[j]] = [rows[j], rows[i]];
+    }
+    const take = (from: number, n: number): Float32Array => Float32Array.from({ length: rows.length * n }, (_, i) => rows[Math.floor(i / n)][from + (i % n)]);
+    return { count: rows.length, keep: this.kept, pos: take(0, 3), dim: take(3, 4), fx: new Uint8Array(rows.length * 4), path: take(7, 4), gait: take(11, 2) };
   }
 }
 

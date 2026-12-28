@@ -31,6 +31,11 @@ uniform float u_build;   // 0 solto no ar, 1 montado
 uniform vec3 u_eye;
 #endif
 
+#ifdef FLOW
+in vec4 a_path;          // percurso e voltas por segundo
+in vec2 a_gait;          // começo da volta e jeito: 0 corre, 1 cai, 2 gota
+#endif
+
 out vec3 v_color;
 out float v_y;
 
@@ -79,6 +84,28 @@ void main() {
   light *= max(step(-0.06, facing), 0.8 * max(torn, air)) * step(0.02, landed);
 #endif
 
+#ifdef FLOW
+  float lap = fract(a_gait.x + t * a_path.w);
+  float along = lap;
+  bool falls = a_gait.y > 0.5 && a_gait.y < 1.5;
+  if (falls) along = lap * (0.45 + 0.55 * lap);
+  else if (a_gait.y > 1.5) {
+    // Gota: escorre, para, escorre, e muda um pouco de caminho.
+    float leg = lap * 11.0;
+    along = (floor(leg) + smoothstep(0.3, 1.0, fract(leg))) / 11.0;
+    p.x += (hash(floor(leg) + floor(a_gait.x * 997.0)) - 0.5) * 0.07;
+  }
+  p += a_path.xyz * along;
+  light *= smoothstep(0.0, 0.05, lap) * (1.0 - smoothstep(0.94, 1.0, lap));
+  if (falls) {
+    // Falha na catarata: blocos inteiros saltam para o lado, acesos, e voltam.
+    vec2 chunk = floor(vec2(p.x / 1.1, p.y / 0.8));
+    float bad = step(0.93, hash(dot(chunk, vec2(13.1, 71.7)) + floor(t * 4.0) * 3.7));
+    p.x += bad * (hash(chunk.y * 3.3 + floor(t * 4.0)) - 0.5) * 1.3;
+    light *= 1.0 + 0.9 * bad;
+  }
+#endif
+
   // Poeira de dados: sobe devagar e recomeça.
   if (a_fx.y > 0.0) p.y = mod(p.y + t * (0.12 + 0.35 * hash(seed * 91.7)) * a_fx.y, 26.0);
 
@@ -89,6 +116,9 @@ void main() {
   float text = a_fx.w;
 #ifdef CAR
   jump *= 0.06;
+#endif
+#ifdef FLOW
+  jump *= 0.15;
 #endif
   jump *= mix(1.0, step(0.9, hash(slot * 0.71 + seed * 97.0)), text);
   p.y += jump * (hash(slot + seed) - 0.5) * 0.25;
@@ -116,6 +146,10 @@ void main() {
     p.y = u_water - over - h;
     p.x += sin(p.y * 3.1 + t * 0.9) * 0.035 + (hash(floor(p.y * 5.0)) - 0.5) * 0.12;
     if (over < 0.0 || a_fx.y > 0.0) h = 0.0;
+#ifdef FLOW
+    // Na água só se vê o reflexo das cataratas, não o da chuva nem o dos rios.
+    if (!falls) h = 0.0;
+#endif
   }
 
   vec4 lo = u_viewProj * vec4(p, 1.0);

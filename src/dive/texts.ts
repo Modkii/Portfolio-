@@ -18,27 +18,54 @@ export const CONTACT_COLS = 26;
 export const projectSign = (i: number): Line[] =>
   projects.items[i].title.split(/ |(?<=\p{Ll})(?=\p{Lu})/u).map((text) => ({ text }));
 
-const [cardex] = projects.items;
-export const CARDEX_COLS = 24;
+/** Letras por linha nas pedras das salas de projeto */
+export const STONE_COLS = 24;
+
+const [cardex, alerta] = projects.items;
+const sentences = (text: string): string[] => text.split(/(?<=\.) /);
 /** Descrição em frases; a segunda explica a Pokédex antes de chegar aos carros */
-const [what, how, ...rest] = cardex.description.split(/(?<=\.) /);
+const [what, how, ...rest] = sentences(cardex.description);
 
 /** Pedra esquerda do Cardex: o que é */
 export const cardexLeft: Line[] = [
   ...title(cardex.title),
-  ...wrap(cardex.context, CARDEX_COLS),
+  ...wrap(cardex.context, STONE_COLS),
   gap,
-  ...wrap(what, CARDEX_COLS),
+  ...wrap(what, STONE_COLS),
   gap,
-  ...wrap(how?.split(': ').pop() ?? '', CARDEX_COLS),
+  ...wrap(how?.split(': ').pop() ?? '', STONE_COLS),
 ];
 
 /** Pedra direita: do que é feito */
 export const cardexRight: Line[] = [
   ...title('Stack'),
-  ...cardex.stack.flatMap((item) => wrap(item, CARDEX_COLS)),
-  ...rest.flatMap((text) => [gap, ...wrap(text, CARDEX_COLS)]),
+  ...cardex.stack.flatMap((item) => wrap(item, STONE_COLS)),
+  ...rest.flatMap((text) => [gap, ...wrap(text, STONE_COLS)]),
 ];
+
+const [warns, ...guards] = sentences(alerta.description);
+
+/** Pedra esquerda do Alerta Enchente: o que é */
+export const alertaLeft: Line[] = [
+  ...alerta.title.split(' ').map((text) => ({ text, scale: 2 })),
+  gap,
+  ...wrap(alerta.context, STONE_COLS),
+  gap,
+  ...wrap(warns, STONE_COLS),
+];
+
+/** Pedra direita: do que é feito */
+export const alertaRight: Line[] = [
+  ...title('Stack'),
+  ...alerta.stack.flatMap((item) => wrap(item, STONE_COLS)),
+  ...guards.flatMap((text) => [gap, ...wrap(text, STONE_COLS)]),
+];
+
+/** O que as cataratas despejam: o projeto inteiro, letra por letra, no meio de símbolos */
+const SIGNS = '<>/{}[]#%+=*&$;:|01';
+export const alertaStream = [...`${alerta.stack.join('')}${alerta.description}`.toUpperCase().replace(/[^\p{L}\d]/gu, '')].flatMap((char, i) =>
+  i % 2 ? [char, SIGNS[(i * 7) % SIGNS.length]] : [char],
+);
 
 /** Pilar esquerdo: quem é */
 export const aboutLeft: Line[] = [

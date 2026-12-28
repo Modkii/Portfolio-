@@ -3,7 +3,7 @@ import type { LookLimits } from './look';
 export type Vec3 = [number, number, number];
 
 /** Cada espaço tem a própria sala e as próprias coordenadas */
-export type Space = 'sala' | 'foto' | 'proj' | 'cardex';
+export type Space = 'sala' | 'foto' | 'proj' | 'cardex' | 'alerta';
 
 /** Meio dos caminhos laterais, espelhados (igual a SIDE_X em room.ts) */
 const SIDE_X = 11.5;
@@ -49,14 +49,16 @@ const HALL_IN: Vec3 = [0, 1.6, 11];
  * fechadas ainda não têm sala.
  */
 export const DOORS = [
-  { project: 3, side: -1, z: -10, fin: 2.55, open: false },
-  { project: 0, side: 1, z: -14, fin: 2.55, open: true },
+  { project: 1, side: -1, z: -12, fin: 2.55, open: true },
+  { project: 0, side: 1, z: -12, fin: 2.55, open: true },
   { project: 2, side: -1, z: -32, fin: 3.55, open: false },
-  { project: 1, side: 1, z: -36, fin: 2.55, open: false },
+  { project: 3, side: 1, z: -36, fin: 2.55, open: false },
   { project: 4, side: -1, z: -41, fin: 2.55, open: false },
 ];
-const CARDEX_OUT: Vec3 = [7, 1.6, -14];
-const CARDEX_IN: Vec3 = [0, 1.6, 18];
+/** Pelas duas primeiras portas, e a entrada das salas de projeto */
+const RIGHT_DOOR: Vec3 = [6.6, 1.6, -13];
+const LEFT_DOOR: Vec3 = [-6.6, 1.6, -13];
+const ROOM_IN: Vec3 = [0, 1.6, 18];
 
 /** Pelo eixo, antes das lâminas */
 const AROUND: [number, number] = [0, -11];
@@ -222,7 +224,8 @@ export const views: View[] = [
   ]),
   // Duas paradas bastam: da primeira se entra em duas salas; da outra, em três.
   passage('corredor', 'Corredor', 1, [
-    { to: 'cardex', at: [5, 1.9, -14], door: { out: CARDEX_OUT, into: CARDEX_IN, turnOut: -Math.PI / 2 } },
+    { to: 'alerta', at: [-3.6, 0.7, -12.4], door: { out: LEFT_DOOR, into: ROOM_IN, turnOut: Math.PI / 2 } },
+    { to: 'cardex', at: [3.6, 0.7, -12.4], door: { out: RIGHT_DOOR, into: ROOM_IN, turnOut: -Math.PI / 2 } },
     { to: 'corredor-fundo', at: [0, 1.7, -17] },
     { to: 'projetos', aim: [0, -30], door: { out: HALL_IN, into: GATES_END } },
   ]),
@@ -240,7 +243,7 @@ export const views: View[] = [
     look: { left: 34, right: 34, up: 24, down: 12 },
     links: [
       { to: 'cardex-carro', at: [0, 0.6, 4.2] },
-      { to: 'corredor', aim: [0, -30], door: { out: CARDEX_IN, into: CARDEX_OUT, turnIn: -Math.PI / 2 } },
+      { to: 'corredor', aim: [0, -30], door: { out: ROOM_IN, into: RIGHT_DOOR, turnIn: -Math.PI / 2 } },
     ],
     project: 0,
   },
@@ -255,6 +258,18 @@ export const views: View[] = [
     look: { left: 44, right: 44, up: 26, down: 14 },
     links: [{ to: 'cardex', aim: [0, -30] }],
     project: 0,
+  },
+  {
+    id: 'alerta',
+    label: 'Alerta Enchente',
+    space: 'alerta',
+    pos: [0, 1.6, 11.5],
+    target: [0, 4.4, -5],
+    fov: 62,
+    tall: { pos: [0, 1.6, 8.7], fov: 52, yaw: 35.5 },
+    look: { left: 38, right: 38, up: 24, down: 14 },
+    links: [{ to: 'corredor', aim: [0, -30], door: { out: ROOM_IN, into: LEFT_DOOR, turnIn: Math.PI / 2 } }],
+    project: 1,
   },
 ];
 

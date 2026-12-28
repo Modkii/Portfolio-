@@ -3,22 +3,18 @@
  * suspensa e, embaixo dela, o carro (car.ts). As informações ficam em duas
  * pedras, uma de cada lado. Entra-se em z = 18.
  */
-import { Builder, onFace, type Face, type OccluderBox, type Room } from './builder';
-import { inscribe, type Line } from './inscription';
-import { block, cells, makeKit, type Placed } from './kit';
+import { Builder, type OccluderBox, type Room } from './builder';
+import { block, cells, makeKit } from './kit';
 import { hash2, mix, mulberry32, noise2, smoothstep } from './noise';
-import { CARDEX_COLS, cardexLeft, cardexRight } from './texts';
+import { stoneBodies, stoneFaces, stoneText } from './stones';
+import { cardexLeft, cardexRight } from './texts';
 import { views } from './views';
 
 const ROOM = { x: 13, near: 20, far: -19, h: 17 };
 /** Meio do carro e altura do piso em que ele está */
 export const STAND = { x: 0, y: 0.36, z: -4.5, r: 5.2 };
-/** Pedras com o texto: largura, espessura e topo do texto */
-const STONE = { x: 8.4, z: -3, yaw: 0.58, w: 5.6, d: 3, text: 4.8, top: 10.2 };
 /** Prensa suspensa sobre o carro */
 const PRESS = { x: 4.2, y: 7.4, z0: -2.2, z1: -11 };
-
-const faces: Face[] = [-1, 1].map((s) => ({ x: s * STONE.x, z: STONE.z, yaw: -s * STONE.yaw }));
 
 function floorLight(x: number, z: number): number {
   const r = Math.hypot(x - STAND.x, z - STAND.z);
@@ -39,17 +35,11 @@ export function buildCardex(seed = 1643): Room {
   const rnd = mulberry32(seed);
   const b = new Builder(rnd, 300_000);
   const boxes: OccluderBox[] = [];
-  const { span, box, put, dust, ridge, quad, crumble, rain } = makeKit(b, boxes);
+  const kit = makeKit(b, boxes);
+  const { span, box, put, dust, ridge, quad, crumble, rain } = kit;
 
   /* Texto --------------------------------------------------------------------- */
-  const stone = (f: Face, lines: Line[], red: string, seed: number): Placed => ({
-    marks: inscribe(lines, CARDEX_COLS, STONE.text, red, seed),
-    at: (x, y) => {
-      const [px, pz] = onFace(f, x - STONE.text / 2, STONE.d / 2 + 0.06);
-      return [px, STONE.top - y, pz];
-    },
-  });
-  const texts = [stone(faces[0], cardexLeft, 'RARIDADES', 81), stone(faces[1], cardexRight, 'PONTOS', 82)];
+  const texts = [stoneText(stoneFaces[0], cardexLeft, 'RARIDADES', 81), stoneText(stoneFaces[1], cardexRight, 'PONTOS', 82)];
   texts.forEach(put);
   const keep = b.count;
   texts.forEach(dust);
@@ -67,36 +57,7 @@ export function buildCardex(seed = 1643): Room {
   b.part('arquivo');
 
   /* Pedras ------------------------------------------------------------------------ */
-  faces.forEach((f, i) => {
-    const s = Math.sign(f.x);
-    const { w, d } = STONE;
-    boxes.push({ min: [f.x - w / 2, -1, f.z - d / 2], max: [f.x + w / 2, H, f.z + d / 2], yaw: f.yaw });
-    for (let k = 0; k < 24_000; k++) {
-      const u = span(-w / 2, w / 2);
-      const y = H * Math.pow(rnd(), 1.2);
-      const label = y > 0.7 && y < STONE.top + 0.2 && Math.abs(u) < STONE.text / 2 + 0.2 ? 0.1 : 1;
-      const l = 1.3 * label * block(u + 9, y, 1.4, 1.4, i + 5) * (1 - 0.55 * smoothstep(8, H, y));
-      if (rnd() > 0.02 + 1.6 * l) continue;
-      const [x, z] = onFace(f, u, d / 2 + 0.03);
-      b.add(x, y, z, 0.034, span(0.09, 0.18), l * span(0.7, 1.1));
-    }
-    // Lado virado para o carro.
-    for (let k = 0; k < 7000; k++) {
-      const v = rnd();
-      const y = H * Math.pow(rnd(), 1.3);
-      const l = (0.35 + 0.6 * v) * (0.3 + 0.7 * hash2(Math.floor(y / 0.42), i + 30)) * (1 - 0.8 * smoothstep(3, H, y));
-      if (rnd() > 0.02 + 1.6 * l) continue;
-      const [x, z] = onFace(f, -s * (w / 2 + 0.03), d / 2 - v * d);
-      b.add(x, y, z, 0.034, span(0.09, 0.18), l * span(0.7, 1.1));
-    }
-    for (const [u, bright] of [[-s * w / 2, 1.2], [s * w / 2, 0.6]]) {
-      const [x, z] = onFace(f, u, d / 2);
-      ridge([x, 0, z], [x, H, z], 1300, bright, bright * 0.4, 0.3);
-    }
-    const [cx, cz] = onFace(f, -s * (w / 2), d / 2 - 0.3);
-    const [ex, ez] = onFace(f, s * (w / 2), d / 2 - 0.3);
-    crumble([cx, 11.4, cz], [ex, 13.5, ez], 20, 0.9, 1, 0.8);
-  });
+  stoneBodies(b, boxes, kit, H);
   b.part('pedras');
 
   /* Prensa: um bloco do tamanho da sala parado em cima do carro -------------------- */

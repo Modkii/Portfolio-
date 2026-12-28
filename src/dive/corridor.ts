@@ -1,6 +1,6 @@
 /**
  * Corredor dos Projetos: um cânion de concreto com cinco portas, na ordem da
- * planta: Lupa, PortãoZero e SampleView à esquerda; Cardex e Alerta Enchente à
+ * planta: Alerta Enchente, PortãoZero e SampleView à esquerda; Cardex e Lupa à
  * direita. Depois de cada porta uma lâmina avança sobre o caminho, com o nome do
  * projeto virado para quem chega. No fundo, a mesma fenda de luz da Fotografia.
  *

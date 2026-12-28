@@ -28,6 +28,7 @@ import {
 } from 'three';
 
 import type { Room } from './builder';
+import { buildAlerta } from './alerta';
 import { Car } from './car';
 import { buildCardex } from './cardex';
 import { buildCorridor } from './corridor';
@@ -40,7 +41,7 @@ import type { Space, Vec3 } from './views';
 
 export const BACKGROUND = 0x08090a;
 
-const BUILD: Record<Space, () => Room> = { sala: buildRoom, foto: buildGallery, proj: buildCorridor, cardex: buildCardex };
+const BUILD: Record<Space, () => Room> = { sala: buildRoom, foto: buildGallery, proj: buildCorridor, cardex: buildCardex, alerta: buildAlerta };
 
 export interface DiveOptions {
   /** Fração das barrinhas desenhadas, 0..1 */
@@ -65,6 +66,9 @@ export class DiveScene {
   private readonly bars: RawShaderMaterial;
   /** As mesmas barrinhas, de cabeça para baixo na água */
   private readonly reflected: RawShaderMaterial;
+  /** As que correm (água, chuva, gotas), e o reflexo delas */
+  private readonly flow: RawShaderMaterial;
+  private readonly flowReflected: RawShaderMaterial;
   private readonly fog = { value: 0 };
   private readonly water = { value: 0 };
   private place!: Place;
@@ -110,6 +114,8 @@ export class DiveScene {
       });
     this.bars = bars(0);
     this.reflected = bars(1);
+    this.flow = bars(0, { FLOW: '' });
+    this.flowReflected = bars(1, { FLOW: '' });
     // Marcadores por cima de tudo: um losango de barrinhas por vizinho.
     this.markers = new RawShaderMaterial({
       glslVersion: GLSL3,
@@ -177,6 +183,24 @@ export class DiveScene {
     for (const m of group.children) {
       m.frustumCulled = false;
       m.matrixAutoUpdate = false;
+    }
+    if (room.flow) {
+      const { count, keep, pos, dim, fx, path, gait } = room.flow;
+      const g = this.quad();
+      g.setAttribute('a_pos', new InstancedBufferAttribute(pos, 3));
+      g.setAttribute('a_dim', new InstancedBufferAttribute(dim, 4));
+      g.setAttribute('a_fx', new InstancedBufferAttribute(fx, 4, true));
+      g.setAttribute('a_path', new InstancedBufferAttribute(path, 4));
+      g.setAttribute('a_gait', new InstancedBufferAttribute(gait, 2));
+      // No celular a água perde menos que o concreto: é ela que se mexe.
+      g.instanceCount = keep + Math.round((count - keep) * Math.min(1, Math.max(this.opts.density, 0.35)));
+      for (const material of room.water === undefined ? [this.flow] : [this.flow, this.flowReflected]) {
+        const m = new Mesh(g, material);
+        m.renderOrder = 1;
+        m.frustumCulled = false;
+        m.matrixAutoUpdate = false;
+        group.add(m);
+      }
     }
     if (room.water !== undefined) {
       // Reflexo de verdade: a sala espelhada na água. A lista é embaralhada, então
