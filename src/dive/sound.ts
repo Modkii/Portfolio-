@@ -1,10 +1,18 @@
 /**
- * Som da sala: um ruído leve e contínuo, feito aqui, sem baixar arquivo. Só toca
- * depois do clique no botão do HUD e cala quando a aba fica escondida.
+ * Som da sala: a música em loop e, bem baixo atrás dela, um ruído contínuo feito
+ * aqui mesmo. Só toca depois do clique no HUD e cala quando a aba fica escondida.
  */
 
-/** Volume do ruído no alto-falante. É o número a mexer se ele estiver forte ou fraco. */
-const LEVEL = 0.5;
+/**
+ * Música: fica fora do git (a gravação não é nossa, e o repositório é público).
+ * Sem o arquivo, a sala toca só o ruído. O arquivo tem 0,25 s de sobra em cada
+ * ponta, com a continuação do loop, para a volta cair dentro do áudio.
+ */
+const MUSIC = { url: '/dive/trilha.aac', from: 0.12, span: 123.40002083 };
+/** Grave profundo da música, em dB: um pouco menos, para ela não pesar */
+const BASS = { hz: 110, db: -6 };
+/** Volume do ruído em relação à música. É o número a mexer se ele aparecer demais. */
+const NOISE = 0.18;
 /** Segundos de ruído antes de repetir, e a emenda entre o fim e o começo */
 const LOOP = 11;
 const SEAM = 1;
@@ -72,6 +80,7 @@ export function bed(ctx: BaseAudioContext, to: AudioNode): void {
 export class Sound {
   private ctx: AudioContext | null = null;
   private out!: GainNode;
+  private level = 0;
   private on = false;
   private rest = 0;
 
@@ -81,6 +90,43 @@ export class Sound {
     });
   }
 
+  /** Volume, 0..1. Ao quadrado, porque o ouvido não mede em linha reta. */
+  volume(v: number): void {
+    this.level = v * v;
+    if (this.on) this.ramp(this.level, 0.08);
+  }
+
+  /** A música entra quando chegar, por cima do ruído. */
+  private async music(ctx: AudioContext): Promise<void> {
+    try {
+      const file = await fetch(MUSIC.url);
+      const source = ctx.createBufferSource();
+      source.buffer = await ctx.decodeAudioData(await file.arrayBuffer());
+      source.loop = true;
+      source.loopStart = MUSIC.from;
+      source.loopEnd = MUSIC.from + MUSIC.span;
+      const enter = ctx.createGain();
+      enter.gain.setValueAtTime(0, ctx.currentTime);
+      enter.gain.linearRampToValueAtTime(1, ctx.currentTime + FADE.in);
+      const bass = ctx.createBiquadFilter();
+      bass.type = 'lowshelf';
+      bass.frequency.value = BASS.hz;
+      bass.gain.value = BASS.db;
+      source.connect(bass).connect(enter).connect(this.out);
+      source.start(0, MUSIC.from);
+    } catch {
+      // Sem o arquivo, ou sem rede: fica o ruído.
+    }
+  }
+
+  private ramp(to: number, time: number): void {
+    const { gain } = this.out;
+    const now = this.ctx!.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(gain.value, now);
+    gain.linearRampToValueAtTime(to, now + time);
+  }
+
   /** Liga ou desliga. O navegador só deixa ligar dentro de um clique. */
   set(on: boolean): void {
     if (!this.ctx) {
@@ -88,17 +134,18 @@ export class Sound {
       this.out = this.ctx.createGain();
       this.out.gain.value = 0;
       this.out.connect(this.ctx.destination);
-      bed(this.ctx, this.out);
+      const noise = this.ctx.createGain();
+      noise.gain.value = NOISE;
+      noise.connect(this.out);
+      bed(this.ctx, noise);
+      void this.music(this.ctx);
     }
-    const { ctx, out } = this;
+    const { ctx } = this;
     this.on = on;
     clearTimeout(this.rest);
     if (on) void ctx.resume();
     // Desligado, o áudio para de verdade, para não gastar bateria.
     else this.rest = setTimeout(() => void ctx.suspend(), FADE.out * 1000 + 100);
-    const now = ctx.currentTime;
-    out.gain.cancelScheduledValues(now);
-    out.gain.setValueAtTime(out.gain.value, now);
-    out.gain.linearRampToValueAtTime(on ? LEVEL : 0, now + (on ? FADE.in : FADE.out));
+    this.ramp(on ? this.level : 0, on ? FADE.in : FADE.out);
   }
 }

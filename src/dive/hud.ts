@@ -11,6 +11,7 @@ import { contactSpots } from './room';
 import { stoneLinks, type StoneLink } from './stones';
 import { entryName, entryRole } from './texts';
 import { indexOf, views, type Vec3 } from './views';
+import { soundControl, type SoundEvents } from './volume';
 
 /** Um caminho a partir do ponto atual, já na posição da sala. */
 export interface Exit {
@@ -25,13 +26,12 @@ export interface Exit {
   button?: string;
 }
 
-export interface HudEvents {
+export interface HudEvents extends SoundEvents {
   travel: (to: number) => void;
   /** Foco por teclado: a câmera vira para o marcador */
   face: (yaw: number, pitch: number) => void;
   /** O mesmo, para um lugar qualquer da sala */
   faceAt: (at: Vec3) => void;
-  sound: (on: boolean) => void;
 }
 
 interface Marker {
@@ -91,17 +91,8 @@ export class Hud {
       : 'Mova o mouse para olhar. Clique num marcador para ir.';
     const out = make('a', 'dive-exit', 'Desconectar');
     out.href = '/';
-    // O texto diz o que o clique faz.
-    const sound = make('button', 'dive-sound', 'Ligar som');
-    sound.type = 'button';
-    let on = false;
-    sound.addEventListener('click', () => {
-      on = !on;
-      sound.textContent = on ? 'Desligar som' : 'Ligar som';
-      this.events.sound(on);
-    });
     const corner = make('div', 'dive-corner');
-    corner.append(sound, out);
+    corner.append(soundControl(events), out);
     const place = make('div', 'dive-place');
     place.append(this.count, this.name);
     stage.append(this.nav, this.card.tools, corner, place, this.hint, this.live, this.toast, this.card.panel);

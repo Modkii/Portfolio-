@@ -208,7 +208,6 @@ body {
 
 .dive-exit,
 .dive-sound {
-  padding: 13px 16px;
   border: 1px solid rgb(201 204 202 / 34%);
   background: rgb(8 9 10 / 60%);
   color: inherit;
@@ -218,16 +217,88 @@ body {
   transition: border-color 0.18s, color 0.18s;
 }
 
+.dive-exit {
+  padding: 13px 16px;
+}
+
+/* Alto-falante e barra de volume, que abre para a esquerda dentro da mesma moldura. */
+.dive-sound {
+  display: flex;
+  align-items: stretch;
+}
+
+.dive-sound-button {
+  display: grid;
+  width: 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.dive-sound-bar {
+  --v: 0%;
+  width: 0;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  opacity: 0;
+  visibility: hidden;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: width 0.18s, margin 0.18s, opacity 0.18s, visibility 0.18s;
+}
+
+.is-open .dive-sound-bar {
+  width: 104px;
+  margin-left: 14px;
+  opacity: 1;
+  visibility: visible;
+  /* visível já no primeiro instante, para o teclado chegar nela */
+  transition-property: width, margin, opacity;
+}
+
+.dive-sound-bar::-webkit-slider-runnable-track {
+  height: 2px;
+  background: linear-gradient(to right, #ecefee var(--v), rgb(201 204 202 / 30%) var(--v));
+}
+
+.dive-sound-bar::-moz-range-track {
+  height: 2px;
+  background: linear-gradient(to right, #ecefee var(--v), rgb(201 204 202 / 30%) var(--v));
+}
+
+.dive-sound-bar::-webkit-slider-thumb {
+  width: 8px;
+  height: 18px;
+  margin-top: -8px;
+  background: #ecefee;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.dive-sound-bar::-moz-range-thumb {
+  width: 8px;
+  height: 18px;
+  border: 0;
+  border-radius: 0;
+  background: #ecefee;
+}
+
 .dive-exit:hover,
 .dive-exit:focus-visible,
-.dive-sound:hover,
-.dive-sound:focus-visible {
+.dive-sound:hover {
   border-color: #ecefee;
   color: #ecefee;
 }
 
 .dive-exit:focus-visible,
-.dive-sound:focus-visible {
+.dive-sound-button:focus-visible,
+.dive-sound-bar:focus-visible {
   outline: 1px solid #ecefee;
   outline-offset: 3px;
 }

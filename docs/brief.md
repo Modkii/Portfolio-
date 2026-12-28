@@ -780,7 +780,10 @@ Pedidos: links "repositório" e "vídeo" mais claros em cada projeto; "deixe sem
 
 ### Som da sala (28/12/2026)
 
-- Pedido: "colocar um ruido leve invés de chuva", com música de fundo depois, no estilo ambiente escuro de Cyberpunk.
-- **Ruído (`src/dive/sound.ts`):** feito por código, sem arquivo: ruído rosa em duas camadas (ar grave e chiado fino) que sobem e descem devagar, repetindo a cada 11 s sem emenda. Fica entre −36 e −30 dBFS. O volume é a constante `LEVEL`.
-- **Botão "Ligar som / Desligar som":** ao lado do Desconectar. Nada toca antes do clique; com a aba escondida, o som para.
-- **Música:** falta escolher a faixa. A dos vídeos de referência não pode ir para o site. Candidatas com licença lida na página: Darkeyes Ambient (Rob Cawley), Cyberscapes (CC BY, exige crédito), Nexus Core (CC0), Gloomy Drone Loops (mumusi).
+- Pedidos: "colocar um ruido leve invés de chuva"; depois, música em loop com o ruído bem mais baixo, ícone em vez de texto, barra de volume que some sem o mouse, e "deixe o volume inicial mais baixo, é so para ficar no fundo".
+- **Música:** a primeira (*Rite of Passage*, trilha de Cyberpunk 2077) saiu por dar "um ar muito pesado para um currículo". A atual é um trecho de *SUBSTATION*, de 4:41 a 6:50, em loop de 2min03, com o grave profundo 6 dB mais baixo.
+- **A música não está no git:** `public/dive/trilha.aac` está no `.gitignore`, porque a gravação é de terceiros e o repositório é público. Sem o arquivo a sala toca só o ruído, e é isso que vai ao ar até haver uma faixa com licença.
+- **Trocar a faixa:** o arquivo tem 0,25 s de sobra em cada ponta; `MUSIC.span` em `sound.ts` é a duração do loop.
+- **Ruído (`sound.ts`):** feito por código, uns 20 dB abaixo da música (`NOISE`).
+- **Controle (`volume.ts`):** o clique liga e abre a barra; com ela aberta, corta. Some quando o mouse sai, no toque fora, com Esc ou Tab. Volume inicial em `START`. Nada baixa nem toca antes do clique; aba escondida cala.
+- Candidatas com licença lida na página: Darkeyes Ambient (Rob Cawley), Cyberscapes (CC BY, exige crédito), Nexus Core (CC0), Gloomy Drone Loops (mumusi).

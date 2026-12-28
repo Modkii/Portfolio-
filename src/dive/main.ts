@@ -49,6 +49,7 @@ const hud = new Hud(stage, {
     look.face(yaw, pitch);
   },
   sound: (on) => sound.set(on),
+  volume: (v) => sound.volume(v),
 });
 /** Pontos por onde passou, para o Esc voltar */
 const trail: number[] = [];
