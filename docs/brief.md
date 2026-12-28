@@ -730,8 +730,9 @@ Pedidos: "troque o lugar da lupa pelo alerta enchente, e para essa sala simule r
 Pedido: "vamos agora para Lupa, simule uma favela no chao, com morros a sua volta". A planta já pedia "no chão um reflexo simulando uma comunidade (reflexo justo como no salão)".
 
 - **Sala (`lupa.ts`):** quem entra fica no alto de uma laje. Embaixo, as casas se apertam nas duas margens de um córrego preto, que as reflete; dos lados e no fundo sobem os morros. Uma escadaria com postes de luz sobe o do fundo, no eixo do olhar, e vigas de concreto fecham o alto.
-- **Casas:** cerca de 350, cada uma com andares, janelas, laje e às vezes caixa d'água, ferro de espera ou antena. Diante das pedras elas ficam baixas, para não tapar o texto.
+- **Escala:** a primeira versão ficou longe e apagada ("deixe a comunidade mais proxima ao usuario [...] quero algo um pouco mais forte"). Agora as casas são grandes e encostam na laje de quem olha, e ficam miúdas e apertadas morro acima.
+- **Casas:** tijolo em fiadas, pilares e lajes à mostra, porta, janelas com grade, e às vezes caixa d'água, ferro de espera ou antena. `ceiling()` limita a altura delas pela linha do olhar, para não taparem o texto das pedras.
 - **Relatos:** as colunas de luz com mira em volta são os alertas do app no mapa.
-- **No celular** metade das janelas e das beiradas de laje nunca é cortada, para as casas não sumirem.
+- **No celular** duas em cada cinco janelas e beiradas de laje nunca são cortadas, para as casas não sumirem.
 - O item `[TECNOLOGIAS]`, ainda por preencher em `src/content.ts`, não vai para a pedra.
 - **Cuidado:** a cena espelha também os blocos que escondem o que está atrás. Numa sala com água, nenhum bloco pode descer muito abaixo dela, ou o espelho dele sobe na frente de tudo.

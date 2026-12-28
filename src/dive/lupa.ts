@@ -12,46 +12,70 @@ import { hash2, mix, mulberry32, noise2, smoothstep } from './noise';
 import { STONE, stoneBodies, stoneFaces, stoneText } from './stones';
 import { lupaLeft, lupaRight } from './texts';
 
-const ROOM = { x: 19, near: 20, far: -31, h: 20 };
-const WATER = -2.6;
+const ROOM = { x: 16, near: 20, far: -22, h: 20 };
+const WATER = -2.1;
 /** Laje onde se está, e o córrego lá embaixo */
-const DECK = { x: 3.4, z: 7.6 };
-const CREEK = { half: 2.1, end: -7 };
-const STAIR = { half: 1, end: -28.5 };
+const DECK = { x: 2.3, z: 7.8 };
+const CREEK = { half: 1.5, end: -3.4 };
+const STAIR = { half: 0.95, end: -19.4 };
 /** Altura de um andar */
-const STOREY = 1.05;
-const EYE = { y: 1.6, z: 11.5 };
+const STOREY = 1.5;
+/** Distância entre uma casa e a vizinha: menor que a casa, elas se encostam */
+const PITCH = 2.35;
+/** De onde se olha: no PC, e com o celular em pé */
+const EYES = [11.5, 8.7];
+const EYE = { y: 1.6, z: EYES[0] };
 const BEAMS = [
   { z: 3.4, y: 11.4, d: 2 },
-  { z: -13, y: 15.2, d: 2.4 },
+  { z: -9, y: 15.6, d: 2.4 },
 ];
 
 /** O morro: baixo no meio, subindo para os lados e para o fundo. */
 function ground(x: number, z: number): number {
   const ax = Math.abs(x);
-  const side = 2.1 * smoothstep(1.6, 7, ax) + 12.5 * smoothstep(7.5, 18.5, ax);
+  const side = 1.9 * smoothstep(1.4, 5, ax) + 13 * smoothstep(7.6, 14.5, ax);
   // O do fundo é um cume só, mais alto no meio.
-  const back = 15 * smoothstep(-6, -29, z) * (1 - 0.42 * smoothstep(1.5, 12, ax));
+  const back = 15.5 * smoothstep(-2.5, -20, z) * (1 - 0.4 * smoothstep(1.5, 11, ax));
   return WATER + 0.25 + Math.max(side, back) + 0.3 * Math.min(side, back);
 }
 
 /** Casa em cima de uma pedra, da laje, do córrego ou da escadaria não entra. */
 function free(x: number, z: number): boolean {
   const ax = Math.abs(x);
-  if (z > DECK.z - 1.2 && ax < DECK.x + 1.2) return false;
-  if (ax < (z > CREEK.end ? CREEK.half + 0.95 : STAIR.half + 0.95)) return false;
+  if (z > DECK.z - 1.4 && ax < DECK.x + 1.3) return false;
+  if (ax < (z > CREEK.end ? CREEK.half + 1.25 : STAIR.half + 0.8)) return false;
   return stoneFaces.every((f) => {
     const dx = x - f.x;
     const dz = z - f.z;
     const u = Math.cos(f.yaw) * dx - Math.sin(f.yaw) * dz;
     const v = Math.sin(f.yaw) * dx + Math.cos(f.yaw) * dz;
-    return Math.abs(u) > STONE.w / 2 + 0.9 || Math.abs(v) > STONE.d / 2 + 0.9;
+    return Math.abs(u) > STONE.w / 2 + 1 || Math.abs(v) > STONE.d / 2 + 1;
   });
+}
+
+/** Até onde uma casa pode subir sem tapar o texto da pedra atrás dela. */
+function ceiling(x: number, z: number, lastLine: number): number {
+  let top = Infinity;
+  for (const f of stoneFaces) {
+    if (f.x * x < 0) continue;
+    const corners = [-1, 1].map((i) => onFace(f, (i * STONE.w) / 2, STONE.d / 2));
+    const [mx, mz] = onFace(f, 0, STONE.d / 2);
+    for (const eye of EYES) {
+      const dist = Math.hypot(x, eye - z);
+      const full = Math.hypot(mx, eye - mz);
+      if (z > eye - 0.5 || dist > full) continue;
+      const a = Math.atan2(Math.abs(x), eye - z);
+      const edges = corners.map(([cx, cz]) => Math.atan2(Math.abs(cx), eye - cz));
+      const slack = 1.3 / dist;
+      if (a > Math.min(...edges) - slack && a < Math.max(...edges) + slack) top = Math.min(top, EYE.y + ((lastLine - 0.3 - EYE.y) * Math.max(1, dist - 1)) / full);
+    }
+  }
+  return top;
 }
 
 export function buildLupa(seed = 2023): Room {
   const rnd = mulberry32(seed);
-  const b = new Builder(rnd, 320_000);
+  const b = new Builder(rnd, 560_000);
   const flow = new Flow(rnd, 40_000);
   const boxes: OccluderBox[] = [];
   const kit = makeKit(b, boxes);
@@ -74,115 +98,155 @@ export function buildLupa(seed = 2023): Room {
       loud.push([mix(p[0], q[0], t), mix(p[1], q[1], t), mix(p[2], q[2], t), 0.028 * size, span(0.03, 0.07) * size, light * span(0.6, 1.05)]);
     }
   };
-  /** Luz de uma parede: tijolo em fiadas, janela com a luz acesa ou apagada. */
-  const wall = (f: Face, out: number, w: number, y0: number, y1: number, n: number, tone: number, salt: number, away: number): void => {
-    const bays = Math.max(1, Math.round(w / 0.85));
-    for (let k = 0; k < n; k++) {
-      const u = span(-w / 2, w / 2);
-      const y = Math.round(span(y0, y1) / 0.1) * 0.1;
-      const floor = Math.floor((y - y0) / STOREY);
-      const v = y - y0 - floor * STOREY;
-      const bay = Math.floor((u / w + 0.5) * bays);
-      const c = Math.abs(((u / w + 0.5) * bays - bay - 0.5) * (w / bays));
-      const id = hash2(bay + salt * 3, floor + salt);
-      const inside = c < 0.17 && v > 0.35 && v < 0.78 && id > 0.2;
-      let l = tone * (0.45 + 0.55 * hash2(Math.floor(u / 0.24 + 0.5 * (Math.round(y / 0.1) & 1)), Math.round(y / 0.1) + salt));
-      if (inside) l = id > 0.6 ? 1.7 + 1.5 * away : 0;
-      else if (c < 0.23 && v > 0.29 && v < 0.84 && id > 0.2) l = tone + 0.35;
-      else if (v < 0.1 && floor > 0) l = tone + 0.3;
-      if (rnd() > 0.03 + 1.7 * l) continue;
+  /**
+   * Uma parede: tijolo em fiadas, pilares e lajes à mostra, porta embaixo e
+   * janelas com grade, acesas ou no escuro. `k` é o tamanho da casa.
+   */
+  const wall = (f: Face, out: number, w: number, y0: number, floors: number, q: number, tone: number, salt: number, away: number, k: number): void => {
+    const S = STOREY * k;
+    const y1 = y0 + floors * S;
+    const bays = Math.max(1, Math.round(w / (1.15 * k)));
+    const size = 0.62 + 0.75 * away;
+    const lay = (list: Bar[], u: number, y: number, wide: number, tall: number, l: number, pulse = 0): void => {
       const [x, z] = onFace(f, u, out);
-      const size = 0.8 + 0.75 * away;
-      (inside ? loud : soft).push([x, y, z, 0.034 * size, (inside ? 0.075 : span(0.05, 0.1)) * size, l * span(0.75, 1.1), 0, 0, inside && id > 0.9 ? 1 : 0]);
+      list.push([x, y, z, wide, tall, l, 0, 0, pulse]);
+    };
+    const holes: { u: number; y: number; hw: number; hh: number }[] = [];
+    for (let floor = 0; floor < floors; floor++) {
+      for (let bay = 0; bay < bays; bay++) {
+        const id = hash2(bay + salt * 3, floor + salt);
+        const door = floor === 0 && bay === salt % bays;
+        if (id < 0.16 && !door) continue;
+        const u = ((bay + 0.5) / bays - 0.5) * w + (id - 0.5) * 0.16 * k;
+        const hw = (door ? 0.2 : 0.19 + 0.1 * hash2(salt, bay + floor * 5)) * k;
+        const hh = (door ? 0.5 : 0.27) * k;
+        const y = y0 + floor * S + (door ? hh : 0.88 * k);
+        holes.push({ u, y, hw, hh });
+        // Moldura.
+        for (let i = 0; i < 26 * q; i++) {
+          const t = span(-1, 1);
+          const e = rnd() < 0.5 ? -1 : 1;
+          if (rnd() < 0.5) lay(soft, u + t * hw, y + e * hh, 0.034 * size, 0.03 * size, tone + 0.55);
+          else lay(soft, u + e * hw, y + t * hh, 0.022 * size, 0.09 * size, tone + 0.5);
+        }
+        if (id < 0.46) continue;
+        // Luz de dentro, cortada pela grade.
+        const power = (door ? 1.1 : 1.5 + 1.3 * hash2(salt + 7, floor * 9 + bay)) * (1 + 0.6 * away);
+        const n = Math.ceil(hw * hh * 1900 * q * (1 - 0.55 * away));
+        for (let i = 0; i < n; i++) {
+          const a = span(-0.86, 0.86);
+          const bar = (a + 1) * 3.5;
+          if (away < 0.45 && Math.abs(bar - Math.round(bar)) < 0.13) continue;
+          lay(i % 2 ? loud : soft, u + a * hw, y + span(-0.9, 0.72) * hh, 0.036 * size, 0.075 * size, power * span(0.8, 1.1), id > 0.93 ? 1 : 0);
+        }
+      }
+    }
+    // Pilares nas quinas e a laje de cada andar.
+    for (const e of [-1, 1]) for (let i = 0; i < 26 * floors * k * q; i++) lay(soft, e * (w / 2 - span(0, 0.09) * k), span(y0, y1), 0.03 * size, 0.09 * size, tone + span(0.25, 0.7));
+    for (let floor = 1; floor < floors; floor++) for (let i = 0; i < 44 * w * q; i++) lay(soft, span(-w / 2, w / 2), y0 + floor * S + span(0, 0.09) * k, 0.032 * size, 0.045 * size, tone + span(0.25, 0.7));
+    // Tijolo: fiadas desencontradas, sem furo de luz; aqui e ali falta o reboco.
+    for (let i = 0; i < 230 * w * (y1 - y0) * q * (1 - 0.5 * away); i++) {
+      const u = span(-w / 2, w / 2);
+      const row = Math.floor(span(y0, y1) / 0.085);
+      const y = row * 0.085;
+      if (holes.some((o) => Math.abs(u - o.u) < o.hw && Math.abs(y - o.y) < o.hh)) continue;
+      const brick = hash2(Math.floor(u / 0.21 + 0.5 * (row & 1)), row + salt);
+      const patch = noise2(u * 1.1 + salt * 3.3, y * 1.1) < 0.42 ? 0.45 : 1;
+      const l = tone * patch * (0.55 + 0.6 * brick);
+      if (rnd() < 0.06 + 1.7 * l) lay(soft, u, y, 0.034 * size, 0.05 * size, l * span(0.8, 1.1));
     }
   };
   /** Laje das casas já erguidas, para os relatos e os fios se prenderem */
+  const lastLine = STONE.top - Math.max(...texts.flatMap((t) => t.marks.map((m) => m.y)));
   const roofs: { x: number; y: number; z: number }[] = [];
-  const house = (x: number, z: number): void => {
+  const house = (x: number, z: number, k: number): void => {
     const salt = roofs.length + 5;
     const f: Face = { x, z, yaw: span(-0.16, 0.16) };
-    const w = span(1.15, 1.9);
-    const d = span(1.15, 1.8);
+    const w = span(1.7, 2.7) * k;
+    const d = span(1.6, 2.4) * k;
     const y0 = ground(x, z) - 0.1;
-    let floors = 1 + Math.floor(3 * rnd() ** 1.7);
-    // Diante das pedras as casas ficam baixas, para não taparem o texto.
-    const ang = Math.abs(Math.atan2(x, EYE.z - z));
-    if (z > STONE.z - 1 && ang > 0.2 && ang < 0.92) while (floors > 1 && y0 + floors * STOREY > 0.9) floors--;
-    const top = y0 + floors * STOREY;
+    let floors = 1 + Math.floor(3.4 * rnd() ** 1.25);
+    // Diante das pedras as casas ficam mais baixas, para não taparem o texto.
+    const most = ceiling(x, z, lastLine);
+    while (floors > 0 && y0 + floors * STOREY * k > most) floors--;
+    if (!floors) return;
+    const top = y0 + floors * STOREY * k;
     boxes.push({ min: [x - w / 2, WATER, z - d / 2], max: [x + w / 2, top, z + d / 2], yaw: f.yaw });
     roofs.push({ x, y: top, z });
 
     const dist = Math.hypot(x, EYE.z - z);
-    const q = Math.min(1.5, Math.max(0.42, 13 / dist));
+    const q = Math.min(2.1, Math.max(0.6, 11 / dist));
     /** 0 perto, 1 no alto dos morros: longe, a luz sobe para vencer a névoa */
-    const away = smoothstep(9, 32, dist);
-    const tone = 0.15 + 0.6 * rnd() ** 1.5 + 0.2 * away;
+    const away = smoothstep(8, 30, dist);
+    const tone = 0.23 + 0.55 * rnd() ** 1.2 + 0.1 * away;
     const s = -Math.sign(x);
-    const tall = top - y0;
-    wall(f, d / 2 + 0.02, w, y0, top, 210 * w * tall * q, tone, salt, away);
+    wall(f, d / 2 + 0.02, w, y0, floors, q, tone, salt, away, k);
     // Lado virado para o meio do vale.
     const flank: Face = { x: onFace(f, (s * w) / 2, 0)[0], z: onFace(f, (s * w) / 2, 0)[1], yaw: f.yaw + (s * Math.PI) / 2 };
-    wall(flank, 0.02, d, y0, top, 130 * d * tall * q, tone * 0.6, salt + 900, away);
+    wall(flank, 0.02, d, y0, floors, q * 0.75, tone * 0.5, salt + 900, away, k);
 
     // Laje: a beirada acesa, e o piso quando se vê por cima.
     const c = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([i, j]): [number, number, number] => {
       const [px, pz] = onFace(f, (i * w) / 2, (j * d) / 2);
       return [px, top, pz];
     });
-    const lip = span(0.65, 1.15) * (1 + 0.7 * away);
-    const thick = 1 + 0.5 * away;
-    lipLine(c[0], c[1], 46 * w * q, lip, thick);
+    const lip = span(1, 1.6) * (1 + 0.6 * away);
+    const thick = 1.15 + 0.4 * away;
+    lipLine(c[0], c[1], 60 * w * q, lip, thick);
     ridge(s > 0 ? c[1] : c[0], s > 0 ? c[2] : c[3], 34 * d * q, lip * 0.75, thick);
     if (top < EYE.y) {
       ridge(c[2], c[3], 30 * w * q, lip * 0.6, 0.8);
       ridge(s > 0 ? c[0] : c[1], s > 0 ? c[3] : c[2], 26 * d * q, lip * 0.6, 0.8);
-      for (let k = 0; k < 60 * w * d * q; k++) {
+      for (let i = 0; i < 60 * w * d * q; i++) {
         const [px, pz] = onFace(f, span(-w / 2, w / 2), span(-d / 2, d / 2));
         b.add(px, top, pz, 0.026, span(0.02, 0.05), tone * span(0.2, 0.9));
       }
     }
     // Em cima: caixa d'água, ferro de espera ou antena.
-    const extra = rnd();
-    if (extra < 0.3) {
+    // O que é fino e alto não sobe na frente das letras.
+    const extra = top + 1.9 * k > most ? 0.3 * rnd() : rnd();
+    if (extra < 0.3 && top + 0.7 * k < most) {
       const [px, pz] = onFace(f, span(-w / 4, w / 4), -d / 5);
-      const r = 0.24;
-      box(px - r, px + r, top, top + 0.42, pz - r, pz + r);
-      for (let k = 0; k < 70 * q; k++) b.add(px + span(-r, r), top + span(0.02, 0.4), pz + r + 0.02, 0.03, span(0.04, 0.09), span(0.3, 0.8));
-      ridge([px - r, top + 0.42, pz + r], [px + r, top + 0.42, pz + r], 22 * q, 1.2, 1.2, 0.05);
-    } else if (extra < 0.62) {
-      for (const p of c) for (let k = 0; k < 3; k++) b.add(p[0] * 0.98 + x * 0.02 + span(-0.06, 0.06), top, p[2] * 0.98 + z * 0.02, 0.014, span(0.25, 0.55), 0.7);
-    } else if (extra < 0.75) {
-      const h = span(0.7, 1.3);
+      const r = 0.36 * k;
+      box(px - r, px + r, top, top + 0.62 * k, pz - r, pz + r);
+      for (let i = 0; i < 130 * q; i++) b.add(px + span(-r, r), top + span(0.02, 0.6) * k, pz + r + 0.02, 0.03, span(0.04, 0.09), span(0.3, 0.8));
+      ridge([px - r, top + 0.62 * k, pz + r], [px + r, top + 0.62 * k, pz + r], 22 * q, 1.2, 1.2, 0.05);
+    } else if (extra >= 0.3 && extra < 0.62) {
+      for (const p of c) for (let i = 0; i < 3; i++) b.add(p[0] * 0.98 + x * 0.02 + span(-0.06, 0.06), top, p[2] * 0.98 + z * 0.02, 0.014, span(0.4, 0.85) * k, 0.9);
+    } else if (extra >= 0.62 && extra < 0.75) {
+      const h = span(1, 1.9) * k;
       b.add(x, top, z, 0.016, h, 0.9);
-      for (let k = 0; k < 4; k++) b.add(x + span(-0.22, 0.22), top + h * (0.7 + 0.08 * k), z, 0.12, 0.014, 0.8);
+      for (let i = 0; i < 4; i++) b.add(x + span(-0.22, 0.22), top + h * (0.7 + 0.08 * i), z, 0.12, 0.014, 0.8);
     }
   };
-  for (let z = 14; z > far + 1.2; z -= 1.95) {
-    for (let x = -X + 0.8; x < X; x += 1.95) {
-      const px = x + span(-0.32, 0.32);
-      const pz = z + span(-0.32, 0.32);
-      if (free(px, pz) && rnd() > 0.06) house(px, pz);
+  // Grandes perto de quem olha, miúdas e apertadas morro acima.
+  for (let z = 14, k = 0.88; z > far + 1; z -= PITCH * 0.9 * k) {
+    k = mix(0.88, 0.54, smoothstep(2, -7, z));
+    for (let x = PITCH * 0.5; x < X; x += PITCH * k) {
+      for (const s of [-1, 1]) {
+        const px = s * (x + span(-0.35, 0.35) * k);
+        const pz = z + span(-0.35, 0.35) * k;
+        if (free(px, pz)) house(px, pz, k);
+      }
     }
   }
-  // Metade das janelas e das lajes aparece sempre; o celular corta só o resto.
-  const half = Math.floor(loud.length / 2);
-  const order = loud.map((_, i) => (i * 2) % loud.length + (i >= half && loud.length % 2 === 0 ? 1 : 0));
-  order.slice(0, half).forEach((i) => b.add(...loud[i]));
+  // Duas em cada cinco janelas e beiradas aparecem sempre; o celular corta só o resto.
+  loud.filter((_, i) => i % 5 < 2).forEach((bar) => b.add(...bar));
   const keep = b.count;
-  order.slice(half).forEach((i) => b.add(...loud[i]));
+  loud.filter((_, i) => i % 5 >= 2).forEach((bar) => b.add(...bar));
   soft.forEach((bar) => b.add(...bar));
   texts.forEach(dust);
   b.part('casas');
 
   /* Terreno: degraus de terra batida, quase no escuro ------------------------------ */
-  const T = 2;
+  const T = 1.4;
   for (let z = far; z < near; z += T) {
     for (let x = -X; x < X; x += T) {
       const cx = x + T / 2;
       const cz = z + T / 2;
       if (Math.abs(cx) < CREEK.half && cz > CREEK.end) continue;
       // Tudo nasce na linha da água: mais fundo, o espelho do bloco subiria na frente da sala.
-      box(x, x + T, WATER, ground(cx, cz) - 0.12, z, z + T);
+      box(x, x + T, WATER, ground(cx, cz + T / 2) - 0.12, z, z + T);
     }
   }
   b.scatter(X * 2 * (near - far), 14, () => {
@@ -201,14 +265,14 @@ export function buildLupa(seed = 2023): Room {
   b.part('terreno');
 
   /* Escadaria: do córrego ao alto do morro do fundo ---------------------------------------- */
-  for (let z = CREEK.end; z > STAIR.end; z -= 0.42) {
-    const y = ground(0, z - 0.42);
-    const l = mix(1.3, 1.9, (CREEK.end - z) / 22);
-    box(-STAIR.half, STAIR.half, WATER, y, z - 0.42, z);
+  for (let z = CREEK.end; z > STAIR.end; z -= 0.32) {
+    const y = ground(0, z - 0.32);
+    const l = mix(1.5, 2, (CREEK.end - z) / 16);
+    box(-STAIR.half, STAIR.half, WATER, y, z - 0.32, z);
     ridge([-STAIR.half, y, z], [STAIR.half, y, z], 90, l, l, 0.08);
     for (const s of [-1, 1]) if (rnd() < 0.75) b.add(s * (STAIR.half + 0.06), y, z, 0.022, 0.75, 0.5 * l);
   }
-  for (let z = CREEK.end - 1.2; z > STAIR.end; z -= 2.7) {
+  for (let z = CREEK.end - 1.2; z > STAIR.end; z -= 2.1) {
     for (const s of [-1, 1]) {
       const [x, y] = [s * (STAIR.half + 0.22), ground(0, z)];
       for (let v = 0; v < 1.7; v += 0.16) b.add(x, y + v, z, 0.045, 0.13, 0.6);
@@ -222,18 +286,18 @@ export function buildLupa(seed = 2023): Room {
     const n = Math.round(26 * Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]));
     for (let k = 0; k < n; k++) {
       const t = k / n;
-      b.add(mix(p[0], q[0], t), mix(p[1], q[1], t) - sag * 4 * t * (1 - t), mix(p[2], q[2], t), 0.036, 0.014, 0.5, 0, 0, 1);
+      b.add(mix(p[0], q[0], t), mix(p[1], q[1], t) - sag * 4 * t * (1 - t), mix(p[2], q[2], t), 0.036, 0.016, 0.75, 0, 0, 1);
     }
   };
   const posts: [number, number, number][] = [];
   for (let i = 0; i < 5; i++) {
     for (const s of [-1, 1]) {
-      const p: [number, number, number] = [s * (CREEK.half + 0.35), WATER + 3.1 + 0.25 * hash2(i, s), 5.4 - i * 3];
+      const p: [number, number, number] = [s * (CREEK.half + 0.35), WATER + 3.7 + 0.3 * hash2(i, s), 6 - i * 2.3];
       posts.push(p);
-      for (let y = WATER + 0.3; y < p[1]; y += 0.16) b.add(p[0], y, p[2], 0.05, 0.13, 0.55);
+      for (let y = WATER + 0.3; y < p[1]; y += 0.16) b.add(p[0], y, p[2], 0.07, 0.15, 0.8);
       ridge([p[0] - 0.3, p[1] - 0.15, p[2]], [p[0] + 0.3, p[1] - 0.15, p[2]], 20, 0.9, 0.9, 0.04);
       // Lâmpada, e a poça de luz embaixo.
-      for (let k = 0; k < 16; k++) b.add(p[0] - s * 0.35 + span(-0.07, 0.07), p[1] - 0.05 + span(-0.03, 0.03), p[2], 0.04, 0.07, 1.8);
+      for (let k = 0; k < 26; k++) b.add(p[0] - s * 0.35 + span(-0.07, 0.07), p[1] - 0.05 + span(-0.03, 0.03), p[2], 0.04, 0.07, 1.8);
     }
   }
   posts.forEach((p, i) => {
@@ -241,23 +305,23 @@ export function buildLupa(seed = 2023): Room {
     if (i % 2 === 0) wire(p, posts[i + 1], 0.35);
     // Gatos: do poste para as lajes vizinhas.
     roofs
-      .filter((r) => r.x * p[0] > 0 && Math.hypot(r.x - p[0], r.z - p[2]) < 4.6)
+      .filter((r) => r.x * p[0] > 0 && Math.hypot(r.x - p[0], r.z - p[2]) < 4.6 && r.y < p[1] + 0.6)
       .slice(0, 5)
       .forEach((r) => wire(p, [r.x, r.y + 0.15, r.z], 0.2));
   });
   b.part('fios');
 
   /* Relatos: colunas de luz sobre as casas onde é urgente ---------------------------------------- */
-  const spots: [number, number][] = [[-3.6, -9], [3.6, -9], [-14, -2], [14, -2], [-6, -20], [6, -20], [-4.4, 2.6], [4.4, 2.6]];
+  const spots: [number, number][] = [[-3.4, -8], [3.4, -8], [-12, 3], [12, 3], [-4.6, -14], [4.6, -14]];
   for (const [sx, sz] of spots) {
     const r = roofs.reduce((a, c) => (Math.hypot(c.x - sx, c.z - sz) < Math.hypot(a.x - sx, a.z - sz) ? c : a));
-    const tall = sz > 0 ? 1.6 : 5;
+    const tall = 5;
     rain(r.x, r.z, 0.42, 0.1, r.y + 0.1, r.y + tall, 200, 2.2);
     // Mira em volta da laje, como o alfinete no mapa.
     for (let k = 0; k < 90; k++) {
       const a = (k / 90) * Math.PI * 2;
       if (Math.floor(a / (Math.PI / 4)) % 2) continue;
-      b.add(r.x + 1.15 * Math.cos(a), r.y + 0.12, r.z + 1.15 * Math.sin(a), 0.035, 0.05, 1.7, 0, 0, 1);
+      b.add(r.x + 1.5 * Math.cos(a), r.y + 0.12, r.z + 1.5 * Math.sin(a), 0.035, 0.05, 1.7, 0, 0, 1);
     }
     for (let k = 0; k < 40; k++) flow.add(r.x + span(-0.1, 0.1), r.y + 0.1, r.z, 0.03, span(0.08, 0.3), 1.6, [0, tall, 0], span(0.25, 0.5), rnd(), 'run');
   }
@@ -305,10 +369,10 @@ export function buildLupa(seed = 2023): Room {
     const y = ground(x, z) + 0.25;
     flow.add(x, y, z, 0.05, 0.12, light, [dx, ground(x + dx, z + dz) + 0.25 - y, dz], span(0.05, 0.14), rnd(), 'run');
   };
-  for (let k = 0; k < 90; k++) walker(span(-0.8, 0.8), span(-26, CREEK.end - 2), 0, rnd() < 0.5 ? 2 : -2, span(1, 1.9));
+  for (let k = 0; k < 90; k++) walker(span(-0.8, 0.8), span(-17, CREEK.end - 2), 0, rnd() < 0.5 ? 2 : -2, span(1, 1.9));
   for (let k = 0; k < 420; k++) {
     // Becos: entre uma fileira de casas e a outra.
-    const row = 14 - 1.95 * (Math.floor(rnd() * 22) + 0.5);
+    const row = 14 - PITCH * 0.9 * (Math.floor(rnd() * 15) + 0.5);
     const x = span(CREEK.half + 1, X - 3) * (rnd() < 0.5 ? -1 : 1);
     walker(x, row, span(1.2, 2.6) * (rnd() < 0.5 ? -1 : 1), 0, span(0.9, 1.9));
   }
