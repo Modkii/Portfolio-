@@ -192,31 +192,42 @@ body {
 }
 
 /* HUD */
-.dive-exit,
+.dive-corner,
 .dive-place,
 .dive-hint {
   position: absolute;
   margin: 0;
 }
 
-.dive-exit {
+.dive-corner {
   top: calc(16px + env(safe-area-inset-top));
   right: calc(16px + env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+}
+
+.dive-exit,
+.dive-sound {
   padding: 13px 16px;
   border: 1px solid rgb(201 204 202 / 34%);
   background: rgb(8 9 10 / 60%);
   color: inherit;
+  font: inherit;
   text-decoration: none;
+  cursor: pointer;
   transition: border-color 0.18s, color 0.18s;
 }
 
 .dive-exit:hover,
-.dive-exit:focus-visible {
+.dive-exit:focus-visible,
+.dive-sound:hover,
+.dive-sound:focus-visible {
   border-color: #ecefee;
   color: #ecefee;
 }
 
-.dive-exit:focus-visible {
+.dive-exit:focus-visible,
+.dive-sound:focus-visible {
   outline: 1px solid #ecefee;
   outline-offset: 3px;
 }

@@ -777,3 +777,10 @@ Pedidos: links "repositório" e "vídeo" mais claros em cada projeto; "deixe sem
 - **Teto do Salão:** pedido com a foto de vigas de concreto encaixadas. `CROSS` e `SIDES` em `room.ts` dão as medidas; o fundo de cada viga fica acima das linhas de visão até o letreiro da Fotografia e até o rasgo de luz. O chão não mudou.
 - **Salão:** o ponto recuou 1,7 m ("algo bem leve") e olha um pouco mais para cima.
 - **Entrada:** "deve ser crua mas não tanto". Só o nome e o cargo, na verga; o resto já está no Sobre. O que enche a sala são pedras de concreto, muretas, pilastras e dois fios de luz no chão.
+
+### Som da sala (28/12/2026)
+
+- Pedido: "colocar um ruido leve invés de chuva", com música de fundo depois, no estilo ambiente escuro de Cyberpunk.
+- **Ruído (`src/dive/sound.ts`):** feito por código, sem arquivo: ruído rosa em duas camadas (ar grave e chiado fino) que sobem e descem devagar, repetindo a cada 11 s sem emenda. Fica entre −36 e −30 dBFS. O volume é a constante `LEVEL`.
+- **Botão "Ligar som / Desligar som":** ao lado do Desconectar. Nada toca antes do clique; com a aba escondida, o som para.
+- **Música:** falta escolher a faixa. A dos vídeos de referência não pode ir para o site. Candidatas com licença lida na página: Darkeyes Ambient (Rob Cawley), Cyberscapes (CC BY, exige crédito), Nexus Core (CC0), Gloomy Drone Loops (mumusi).

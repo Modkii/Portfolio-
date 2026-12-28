@@ -7,6 +7,7 @@ import { FONT } from './inscription';
 import { LookControl } from './look';
 import { bearing, exitsOf, Rig } from './rig';
 import { DiveScene } from './scene';
+import { Sound } from './sound';
 import { views } from './views';
 
 /*
@@ -39,6 +40,7 @@ dive.show(views[start].space);
 const buildMs = performance.now() - t0;
 const look = new LookControl(stage, () => dive.degPerPx);
 const rig = new Rig(start, look, reducedMotion);
+const sound = new Sound();
 const hud = new Hud(stage, {
   travel,
   face: (yaw, pitch) => look.face(yaw, pitch),
@@ -46,6 +48,7 @@ const hud = new Hud(stage, {
     const { yaw, pitch } = bearing(rig.view, rig.aspect, at);
     look.face(yaw, pitch);
   },
+  sound: (on) => sound.set(on),
 });
 /** Pontos por onde passou, para o Esc voltar */
 const trail: number[] = [];
