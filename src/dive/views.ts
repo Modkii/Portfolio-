@@ -3,7 +3,7 @@ import type { LookLimits } from './look';
 export type Vec3 = [number, number, number];
 
 /** Cada espaço tem a própria sala e as próprias coordenadas */
-export type Space = 'sala' | 'foto' | 'proj' | 'cardex' | 'alerta' | 'lupa';
+export type Space = 'sala' | 'foto' | 'proj' | 'cardex' | 'alerta' | 'lupa' | 'portao';
 
 /** Meio dos caminhos laterais, espelhados (igual a SIDE_X em room.ts) */
 const SIDE_X = 11.5;
@@ -45,20 +45,22 @@ const HALL_IN: Vec3 = [0, 1.6, 11];
 /**
  * Portas do corredor, na ordem da planta: `project` é a posição em
  * content.projects.items; `side`, o lado; `fin`, a que distância do eixo a lâmina
- * para (a do PortãoZero é mais curta, para não cobrir a do SampleView). As
+ * para. Com `hang`, a lâmina fica suspensa acima da porta, para se ver a porta
+ * seguinte por baixo dela: assim cabem duas à esquerda, de frente para a Lupa. As
  * fechadas ainda não têm sala.
  */
 export const DOORS = [
-  { project: 1, side: -1, z: -12, fin: 2.55, open: true },
-  { project: 0, side: 1, z: -12, fin: 2.55, open: true },
-  { project: 2, side: -1, z: -32, fin: 3.55, open: false },
-  { project: 3, side: 1, z: -36, fin: 2.55, open: true },
-  { project: 4, side: -1, z: -41, fin: 2.55, open: false },
+  { project: 1, side: -1, z: -12, fin: 2.55, open: true, hang: false },
+  { project: 0, side: 1, z: -12, fin: 2.55, open: true, hang: false },
+  { project: 2, side: -1, z: -28, fin: 2.4, open: true, hang: true },
+  { project: 3, side: 1, z: -35, fin: 2.55, open: true, hang: false },
+  { project: 4, side: -1, z: -35, fin: 2.55, open: false, hang: false },
 ];
 /** Pelas duas primeiras portas, e a entrada das salas de projeto */
 const RIGHT_DOOR: Vec3 = [6.6, 1.6, -13];
 const LEFT_DOOR: Vec3 = [-6.6, 1.6, -13];
-const LUPA_DOOR: Vec3 = [6.6, 1.6, -37];
+const LUPA_DOOR: Vec3 = [6.6, 1.6, -36];
+const PORTAO_DOOR: Vec3 = [-6.6, 1.6, -29];
 const ROOM_IN: Vec3 = [0, 1.6, 18];
 
 /** Pelo eixo, antes das lâminas */
@@ -232,7 +234,8 @@ export const views: View[] = [
   ]),
   passage('corredor-fundo', 'Fundo do corredor', -21.5, [
     { to: 'salao', at: [0, 6.8, -50], button: 'Voltar ao Salão', door: { out: [0, 2.2, -59], into: [0, 1.8, 9] } },
-    { to: 'lupa', at: [3.6, 0.7, -36.4], door: { out: LUPA_DOOR, into: ROOM_IN, turnOut: -Math.PI / 2 } },
+    { to: 'portao', at: [-4.1, 0.7, -29], door: { out: PORTAO_DOOR, into: ROOM_IN, turnOut: Math.PI / 2 } },
+    { to: 'lupa', at: [3.7, 0.7, -35.4], door: { out: LUPA_DOOR, into: ROOM_IN, turnOut: -Math.PI / 2 } },
     { to: 'corredor', aim: [0, -32] },
   ]),
   {
@@ -284,6 +287,18 @@ export const views: View[] = [
     look: { left: 38, right: 38, up: 22, down: 18 },
     links: [{ to: 'corredor-fundo', aim: [0, -30], door: { out: ROOM_IN, into: LUPA_DOOR, turnIn: -Math.PI / 2 } }],
     project: 3,
+  },
+  {
+    id: 'portao',
+    label: 'PortãoZero',
+    space: 'portao',
+    pos: [0, 1.6, 11.5],
+    target: [0, 4, -5],
+    fov: 62,
+    tall: { pos: [0, 1.6, 8.7], fov: 52, yaw: 35.5 },
+    look: { left: 38, right: 38, up: 24, down: 14 },
+    links: [{ to: 'corredor-fundo', aim: [0, -30], door: { out: ROOM_IN, into: PORTAO_DOOR, turnIn: Math.PI / 2 } }],
+    project: 2,
   },
 ];
 

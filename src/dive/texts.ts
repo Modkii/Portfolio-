@@ -21,7 +21,7 @@ export const projectSign = (i: number): Line[] =>
 /** Letras por linha nas pedras das salas de projeto */
 export const STONE_COLS = 24;
 
-const [cardex, alerta, , lupa] = projects.items;
+const [cardex, alerta, portao, lupa] = projects.items;
 const sentences = (text: string): string[] => text.split(/(?<=\.) /);
 /** Descrição em frases; a segunda explica a Pokédex antes de chegar aos carros */
 const [what, how, ...rest] = sentences(cardex.description);
@@ -66,6 +66,35 @@ const SIGNS = '<>/{}[]#%+=*&$;:|01';
 export const alertaStream = [...`${alerta.stack.join('')}${alerta.description}`.toUpperCase().replace(/[^\p{L}\d]/gu, '')].flatMap((char, i) =>
   i % 2 ? [char, SIGNS[(i * 7) % SIGNS.length]] : [char],
 );
+
+// Uma frase só, comprida: ela se parte onde começam os avisos.
+const [boarding, notices] = portao.description.split(/, (?=avisos)/);
+
+/** Pedra esquerda do PortãoZero: o que é */
+export const portaoLeft: Line[] = [
+  ...portao.title.split(/(?=Z)/).map((text) => ({ text, scale: 2 })),
+  gap,
+  ...wrap(portao.context, STONE_COLS),
+  gap,
+  ...wrap(`${boarding}.`, STONE_COLS),
+];
+
+/** Pedra direita: do que é feito */
+export const portaoRight: Line[] = [
+  ...title('Stack'),
+  ...portao.stack.flatMap((item) => wrap(item, STONE_COLS)),
+  gap,
+  ...wrap(notices ?? '', STONE_COLS),
+];
+
+/** Painel de partidas: cenário, como o de qualquer rodoviária */
+export const departures: Line[] = [
+  'HORA  DESTINO       PORTÃO',
+  '06:10 SÃO PAULO        0',
+  '06:25 CAMPINAS         3',
+  '06:40 SANTOS           1',
+  '07:05 CURITIBA         2',
+].map((text) => ({ text }));
 
 const [reports, ...map] = sentences(lupa.description);
 

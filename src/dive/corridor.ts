@@ -23,6 +23,8 @@ const SLIT = 0.8;
 const DOOR = { half: 2.5, h: 5.2, deep: 2.6 };
 /** Lâmina: começa logo depois da porta e vai até o teto, tombando para o meio */
 const FIN = { gap: 0.25, d: 2.2, lean: 0.85 };
+/** Lâmina suspensa: mais fina, e só um pilar curto desce até o chão */
+const HANG = { d: 1.25, pier: 5.1, y: 5 };
 const BEAMS = [
   { z: -4, y: 10 },
   { z: -19, y: 10.6 },
@@ -41,7 +43,8 @@ function floorLight(x: number, z: number): number {
     if (z > f) {
       // Onde o raio que vem da fenda cruza a linha da lâmina.
       const at = (x * (f - END)) / (z - END);
-      l *= 1 - 0.85 * smoothstep(d.fin - 0.3, d.fin + 0.2, at * d.side) * smoothstep(26, 2, z - f);
+      const edge = d.hang ? HANG.pier : d.fin;
+      l *= 1 - 0.85 * smoothstep(edge - 0.3, edge + 0.2, at * d.side) * smoothstep(26, 2, z - f);
     }
     if (d.open) l += 2.4 * smoothstep(DOOR.half + 0.4, DOOR.half - 0.5, Math.abs(z - d.z + (W - x * d.side) * 0.25)) * smoothstep(-3, W, x * d.side);
   }
@@ -63,10 +66,11 @@ export function buildCorridor(seed = 1337): Room {
   const signs: Placed[] = DOORS.map((d, i) => {
     const lines = projectSign(d.project);
     const cols = Math.max(...lines.map((l) => l.text.length));
-    const width = Math.min(W - d.fin - 0.5, cols * 0.3);
+    const width = Math.min(W - d.fin - 0.5, cols * (d.hang ? 0.27 : 0.3));
     // Encostado na beirada de dentro: a lâmina da frente não cobre a de trás.
     const left = d.side > 0 ? d.fin + 0.25 : -(d.fin + 0.25 + width);
-    return { marks: inscribe(lines, cols, width, '', 60 + i), at: (x, y) => [left + x, 3.5 - y, finFront(d.z) + 0.06] };
+    const top = d.hang ? 6.75 : 3.5;
+    return { marks: inscribe(lines, cols, width, '', 60 + i), at: (x, y) => [left + x, top - y, finFront(d.z) + 0.06] };
   });
   signs.forEach(put);
   const keep = b.count;
@@ -117,7 +121,7 @@ export function buildCorridor(seed = 1337): Room {
     // Batente do fundo, de frente para quem chega, e a verga.
     const jamb = d.open ? 2.6 : 0.4;
     quad([s * W, 0, far + 0.02], [inner, 0, far + 0.02], [inner, DOOR.h, far + 0.02], [s * W, DOOR.h, far + 0.02], 5200, 1.2, (u, v) => jamb * (0.35 + 0.65 * hash2(Math.floor(v / 0.42), i)) * (d.open ? 0.4 + 0.6 * (u / DOOR.deep) : 1 - 0.8 * (u / DOOR.deep)));
-    const edge = d.open ? 1.2 : 0.7;
+    const edge = d.open ? 1.2 : 1;
     ridge([s * W, 0, near], [s * W, DOOR.h, near], 700, edge, edge, 0.3);
     ridge([s * W, 0, far], [s * W, DOOR.h, far], 420, edge, edge, 0.3);
     ridge([s * W, DOOR.h, near], [s * W, DOOR.h, far], 500, edge, edge);
@@ -146,26 +150,37 @@ export function buildCorridor(seed = 1337): Room {
         const z = far + (Math.floor(rnd() * 13) + 0.5) * ((near - far) / 13);
         const y = DOOR.h * rnd();
         const lit = hash2(Math.floor(y / 0.5) + i * 9, Math.round(z * 10));
-        b.add(s * (W + 0.9), y, z + span(-0.03, 0.03), 0.02, span(0.06, 0.3), 0.12 + 0.5 * lit * lit * lit, 0, 0, 1);
+        b.add(s * (W + 0.9), y, z + span(-0.03, 0.03), 0.02, span(0.06, 0.3), 0.24 + 0.75 * lit * lit * lit, 0, 0, 1);
       }
     }
 
     // Lâmina
     const front = finFront(d.z);
-    const back = front - FIN.d;
+    const thick = d.hang ? HANG.d : FIN.d;
+    const back = front - thick;
+    const y0 = d.hang ? HANG.y : 0;
     const p = s * d.fin;
     const q = s * (d.fin - FIN.lean);
     const wide = s * (W + 0.2);
-    boxes.push({ min: [Math.min(p, wide), -1, back], max: [Math.max(p, wide), TOP + 1, front], top: [Math.min(q, wide), Math.max(q, wide), back, front] });
+    if (d.hang) {
+      const pier = s * HANG.pier;
+      box(Math.min(pier, wide), Math.max(pier, wide), -1, y0, back, front);
+      quad([pier, 0, front + 0.03], [wide, 0, front + 0.03], [wide, y0, front + 0.03], [pier, y0, front + 0.03], 900, 1.4, (u, v) => 0.9 * block(u, v, 1.1, 1.4, i + 7));
+      ridge([pier, 0, front], [pier, y0, front], 420, 1.2, 1, 0.3);
+      ridge([pier, 0, back], [pier, y0, back], 260, 1.1, 0.9, 0.3);
+      ridge([p, y0, front], [wide, y0, front], 560, 1.5, 1.2);
+      ridge([p, y0, back], [wide, y0, back], 300, 1, 0.8);
+    }
+    boxes.push({ min: [Math.min(p, wide), y0 || -1, back], max: [Math.max(p, wide), TOP + 1, front], top: [Math.min(q, wide), Math.max(q, wide), back, front] });
     const tone = (v: number): number => 0.95 * (1 - 0.55 * smoothstep(0, 9, v)) + 0.12;
-    quad([p, 0, front + 0.03], [wide, 0, front + 0.03], [wide, TOP, front + 0.03], [q, TOP, front + 0.03], 12_500, 1.45, (u, v, m) => {
-      const label = v > 2 && v < 3.75 ? 0.12 : 1;
+    quad([p, y0, front + 0.03], [wide, y0, front + 0.03], [wide, TOP, front + 0.03], [q, TOP, front + 0.03], d.hang ? 8500 : 12_500, 1.45, (u, v, m) => {
+      const label = d.hang ? (v < 2 ? 0.1 : 1) : v > 2 && v < 3.75 ? 0.12 : 1;
       return 1.25 * tone(v) * label * block(u, v, 1.1, 1.4, i + 7) * mix(1.15, 0.6, m);
     });
     // Lado voltado para o caminho, na contraluz da fenda.
-    quad([p - s * 0.03, 0, front], [p - s * 0.03, 0, back], [q - s * 0.03, TOP, back], [q - s * 0.03, TOP, front], 7000, 1.5, (u, v) => (0.5 + 0.7 * (u / FIN.d)) * (0.3 + 0.7 * hash2(Math.floor(v / 0.42), i + 60)) * (1 - 0.65 * smoothstep(2, TOP, v)));
-    ridge([p, 0, front], [q, TOP, front], 1300, 1.2, 0.6, 0.3);
-    ridge([p, 0, back], [q, TOP, back], 900, 1.3, 0.7, 0.3);
+    quad([p - s * 0.03, y0, front], [p - s * 0.03, y0, back], [q - s * 0.03, TOP, back], [q - s * 0.03, TOP, front], 7000, 1.5, (u, v) => (0.5 + 0.7 * (u / thick)) * (0.3 + 0.7 * hash2(Math.floor(v / 0.42), i + 60)) * (1 - 0.65 * smoothstep(2, TOP, v)));
+    ridge([p, y0, front], [q, TOP, front], 1300, 1.2, 0.6, 0.3);
+    ridge([p, y0, back], [q, TOP, back], 900, 1.3, 0.7, 0.3);
     crumble([mix(p, q, 0.45), 6.8, front - 0.4], [q, TOP - 1, front - 0.4], 22, 0.7, 0.5, 0.8);
   });
   b.part('portas');
@@ -219,7 +234,7 @@ export function buildCorridor(seed = 1337): Room {
   b.part('chão');
 
   /* Dados que escorrem pelas quinas, e poeira ---------------------------------- */
-  for (const [x, z] of [[4.9, -6], [-4.9, -19], [4.9, -27], [-4.9, -26], [4.9, -47], [-4.9, -50]]) rain(x, z, 1, 0.6, 0, LEDGE.y, 900, 0.8);
+  for (const [x, z] of [[4.9, -6], [-4.9, -19], [4.9, -27], [-4.9, -23.5], [4.9, -47], [-4.9, -50]]) rain(x, z, 1, 0.6, 0, LEDGE.y, 900, 0.8);
   for (let i = 0; i < 3000; i++) b.add(span(-5, 5), span(0, 26), span(END + 4, START - 4), 0.012 + 0.01 * rnd(), span(0.03, 0.14), 0.1 + 0.5 * Math.pow(rnd(), 3), 0, 0.3 + 0.7 * rnd());
   b.part('dados');
 

@@ -13,7 +13,7 @@ import { views } from './views';
  * Deep dive: o Salão, a Fotografia e a ala de Projetos, com marcadores, viagem e HUD.
  * O mouse ou o dedo olham em volta (look.ts); clicar num marcador viaja até o
  * vizinho (rig.ts). Teclado: Tab ou setas escolhem, Enter viaja, Esc volta.
- * Parâmetros: ?debug (medidas, e teclas 1 a 9 vão direto), ?pv=1..16, ?n=0..1.
+ * Parâmetros: ?debug (medidas, e teclas 1 a 9 vão direto), ?pv=1..17, ?n=0..1.
  */
 const params = new URLSearchParams(location.search);
 const stage = document.querySelector<HTMLElement>('#stage');
