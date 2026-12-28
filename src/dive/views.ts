@@ -246,6 +246,7 @@ export const views: View[] = [
     pos: [0, 1.5, 11.5],
     target: [0, 4, -4.5],
     fov: 62,
+    tall: { pos: [0, 1.5, 8.7], fov: 52, yaw: 35.5 },
     look: { left: 34, right: 34, up: 24, down: 12 },
     links: [
       { to: 'cardex-carro', at: [0, 0.6, 4.2] },

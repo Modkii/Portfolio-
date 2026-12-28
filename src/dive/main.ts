@@ -12,7 +12,7 @@ import { views } from './views';
 /*
  * Deep dive: o Salão, a Fotografia e a ala de Projetos, com marcadores, viagem e HUD.
  * O mouse ou o dedo olham em volta (look.ts); clicar num marcador viaja até o
- * vizinho (rig.ts). Teclado: Tab ou setas escolhem, Enter viaja, Esc volta.
+ * vizinho (rig.ts). Teclado: Tab ou setas escolhem, Enter viaja, Esc volta (ou fecha a ficha).
  * Parâmetros: ?debug (medidas, e teclas 1 a 9 vão direto), ?pv=1..18, ?n=0..1.
  */
 const params = new URLSearchParams(location.search);
@@ -71,6 +71,10 @@ foresee();
 
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || rig.moving) return;
+  if (hud.reading) {
+    if (e.key === 'Escape') hud.closeCard();
+    return;
+  }
   if (e.key === 'ArrowRight' || e.key === 'ArrowDown') hud.step(1);
   else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') hud.step(-1);
   else if (e.key === 'Escape') {

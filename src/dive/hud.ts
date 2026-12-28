@@ -4,6 +4,8 @@
  * Caminho fora do quadro encosta na borda, com uma seta para o lado certo.
  */
 import { content } from '../content';
+import { ProjectCard } from './card';
+import { make } from './dom';
 import type { DiveScene } from './scene';
 import { indexOf, views, type Vec3 } from './views';
 
@@ -39,13 +41,6 @@ const BUTTON = 52; // altura do botão, igual a .dive-marker
 
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 
-function make<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  el.className = className;
-  el.textContent = text;
-  return el;
-}
-
 /** O que há à frente do ponto (fotos ou projeto), para quem usa leitor de tela. */
 function seen(index: number): string {
   const { photos: list, project } = views[index];
@@ -61,6 +56,7 @@ export class Hud {
   private readonly name = make('h1', 'dive-name');
   private readonly hint = make('p', 'dive-hint');
   private readonly live = make('p', 'dive-live');
+  private readonly card = new ProjectCard((open) => (this.nav.inert = open));
   private markers: Marker[] = [];
   private quiet = false;
 
@@ -77,7 +73,7 @@ export class Hud {
     out.href = '/';
     const place = make('div', 'dive-place');
     place.append(this.count, this.name);
-    stage.append(this.nav, out, place, this.hint, this.live);
+    stage.append(this.nav, this.card.tools, out, place, this.hint, this.live, this.card.panel);
   }
 
   /** Chegou num ponto: nome, contagem e marcadores novos. */
@@ -85,6 +81,7 @@ export class Hud {
     const view = views[index];
     this.count.textContent = `${String(index + 1).padStart(2, '0')}/${String(views.length).padStart(2, '0')}`;
     this.name.textContent = view.label;
+    this.card.set(view.project);
     this.nav.inert = false;
     this.nav.classList.remove('is-away');
     this.markers = exits.map((exit) => {
@@ -118,9 +115,19 @@ export class Hud {
 
   /** Saiu do ponto: marcadores somem até a chegada. */
   leave(): void {
+    this.card.set(undefined);
     this.nav.classList.add('is-away');
     this.nav.inert = true;
     this.hint.classList.add('is-gone');
+  }
+
+  /** Há uma ficha aberta? As setas rolam o texto dela. */
+  get reading(): boolean {
+    return this.card.isOpen;
+  }
+
+  closeCard(): void {
+    this.card.hide();
   }
 
   /** O foco está num marcador? */

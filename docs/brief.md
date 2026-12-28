@@ -713,7 +713,7 @@ Pedidos: seguir a planta ("para os projetos siga a imagem, como sera mais compli
 - **Cardex (`cardex.ts`):** paredes como um arquivo de cards, uma prensa de concreto suspensa sobre o carro e duas pedras com os textos de `src/content.ts`.
 - **Carro (`car.ts`):** 40 mil pontos tirados do STL por `scripts/stl_para_pontos.py` (75 MB viram 526 KB, em `public/dive/carro.bin`). Só ficam os pontos visíveis por fora, com mais deles nas quinas. Ele se monta na chegada, gira devagar e tem falhas: pedaços que se soltam e voltam, e uma linha de leitura. Com movimento reduzido fica parado. O STL original não entra no repositório.
 - As ferramentas de concreto que as salas dividem foram para `kit.ts`, sem mudar o Salão.
-- **Próximas etapas, uma sala por vez:** PortãoZero, SampleView. A porta do SampleView fica atrás da lâmina do PortãoZero: a viagem até ela vai precisar de curva.
+- **Fundo do corredor:** duas portas à esquerda (PortãoZero e, logo depois, SampleView) e uma à direita (Lupa, de frente para a SampleView). A lâmina do PortãoZero ficou suspensa acima da porta (`hang` em `DOORS`), para não tapar a porta seguinte.
 
 ### Ala de Projetos, etapa 2: Alerta Enchente
 
@@ -736,3 +736,24 @@ Pedido: "vamos agora para Lupa, simule uma favela no chao, com morros a sua volt
 - **No celular** duas em cada cinco janelas e beiradas de laje nunca são cortadas, para as casas não sumirem.
 - O item `[TECNOLOGIAS]`, ainda por preencher em `src/content.ts`, não vai para a pedra.
 - **Cuidado:** a cena espelha também os blocos que escondem o que está atrás. Numa sala com água, nenhum bloco pode descer muito abaixo dela, ou o espelho dele sobe na frente de tudo.
+
+### Ala de Projetos, etapa 4: PortãoZero
+
+Pedido: "vamos simular uma rodoviaria, vamos colocar o guiche e alguns onibus parados no fundo [...] pode adaptar um pouco do traço brutalista ja que estamos falando de um ambiente".
+
+- **Sala (`portao.ts`):** saguão com bancos, quatro guichês de vidro, painel de partidas e, atrás do vidro, os ônibus de farol aceso, com o Portão 0 no eixo do olhar. Teto em grelha e pilares que se abrem no alto; chão polido, com reflexo.
+- **Cenário, não dado:** os horários e destinos do painel e o QR dos totens são inventados. O QR não abre nada.
+
+### Ala de Projetos, etapa 5: SampleView
+
+Pedidos: "faça uma sala medica, com aparatos de laboratorio, uma maca etc" e depois "retire a maca do meio tambem retire essa luminaria".
+
+- **Sala (`sample.ts`):** meio livre até o painel do microscópio, onde cada célula ganha a sua máscara e a de risco aparece em vermelho, que é o que o projeto faz. Dos lados, bancadas com microscópio, tubos, vidraria, destilação e centrífuga, o soro e o monitor cardíaco; no fundo e nas paredes, estantes de remédio até o teto.
+
+### Mais informação em cada projeto
+
+Pedido: "em todas as salas de projetos, adicione mais informaçoes. como as que estavam no site original".
+
+- **Pedras:** descrição inteira de `src/content.ts` nas duas pedras (o Cardex tinha perdido a explicação da Pokédex), com número e contexto. São 27 letras por linha, e não 24.
+- **Ficha (`card.ts`):** o botão "Ficha completa" abre o card do site: imagem em cinza, descrição, tecnologias, contexto e links. No PC, os links também ficam à vista ao lado do botão. Esc fecha.
+- **Cardex no celular** ganhou enquadramento próprio (`tall`), como as outras salas, para o texto não ficar miúdo.

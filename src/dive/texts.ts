@@ -19,47 +19,38 @@ export const projectSign = (i: number): Line[] =>
   projects.items[i].title.split(/ |(?<=\p{Ll})(?=\p{Lu})/u).map((text) => ({ text }));
 
 /** Letras por linha nas pedras das salas de projeto */
-export const STONE_COLS = 24;
+export const STONE_COLS = 27;
 
 const [cardex, alerta, portao, lupa, sample] = projects.items;
+type Project = (typeof projects.items)[number];
 const sentences = (text: string): string[] => text.split(/(?<=\.) /);
-/** Descrição em frases; a segunda explica a Pokédex antes de chegar aos carros */
-const [what, how, ...rest] = sentences(cardex.description);
+const pad = (n: number): string => String(n).padStart(2, '0');
+/** Parágrafos, com um respiro antes de cada um */
+const paragraphs = (texts: string[]): Line[] => texts.flatMap((text) => [gap, ...wrap(text, STONE_COLS)]);
 
-/** Pedra esquerda do Cardex: o que é */
-export const cardexLeft: Line[] = [
-  ...title(cardex.title),
-  ...wrap(cardex.context, STONE_COLS),
-  gap,
-  ...wrap(what, STONE_COLS),
-  gap,
-  ...wrap(how?.split(': ').pop() ?? '', STONE_COLS),
-];
+/** Número e contexto, como no card do site */
+export const projectTag = (p: Project): string => `${pad(projects.items.indexOf(p) + 1)}/${pad(projects.items.length)} · ${p.context}`;
+/** O que ainda está por preencher em content.ts, entre colchetes, não aparece aqui. */
+export const projectStack = (p: Project): string[] => p.stack.filter((item) => !item.startsWith('['));
 
-/** Pedra direita: do que é feito */
-export const cardexRight: Line[] = [
-  ...title('Stack'),
-  ...cardex.stack.flatMap((item) => wrap(item, STONE_COLS)),
-  ...rest.flatMap((text) => [gap, ...wrap(text, STONE_COLS)]),
+/** Pedra esquerda: nome, contexto e o que é */
+const front = (p: Project, texts: string[], name = [p.title]): Line[] => [
+  ...name.map((text) => ({ text, scale: 2 })),
+  gap,
+  ...wrap(projectTag(p), STONE_COLS),
+  ...paragraphs(texts),
 ];
+/** Pedra direita: do que é feito, e o resto da descrição */
+const back = (p: Project, texts: string[]): Line[] => [...title('Stack'), ...projectStack(p).flatMap((item) => wrap(item, STONE_COLS)), ...paragraphs(texts)];
+
+// As duas primeiras frases dizem o que é; o resto, como funciona.
+const cardexText = sentences(cardex.description);
+export const cardexLeft = front(cardex, cardexText.slice(0, 2));
+export const cardexRight = back(cardex, cardexText.slice(2));
 
 const [warns, ...guards] = sentences(alerta.description);
-
-/** Pedra esquerda do Alerta Enchente: o que é */
-export const alertaLeft: Line[] = [
-  ...alerta.title.split(' ').map((text) => ({ text, scale: 2 })),
-  gap,
-  ...wrap(alerta.context, STONE_COLS),
-  gap,
-  ...wrap(warns, STONE_COLS),
-];
-
-/** Pedra direita: do que é feito */
-export const alertaRight: Line[] = [
-  ...title('Stack'),
-  ...alerta.stack.flatMap((item) => wrap(item, STONE_COLS)),
-  ...guards.flatMap((text) => [gap, ...wrap(text, STONE_COLS)]),
-];
+export const alertaLeft = front(alerta, [warns], alerta.title.split(' '));
+export const alertaRight = back(alerta, guards);
 
 /** O que as cataratas despejam: o projeto inteiro, letra por letra, no meio de símbolos */
 const SIGNS = '<>/{}[]#%+=*&$;:|01';
@@ -70,22 +61,8 @@ export const alertaStream = [...`${alerta.stack.join('')}${alerta.description}`.
 // Uma frase só, comprida: ela se parte onde começam os avisos.
 const [boarding, notices] = portao.description.split(/, (?=avisos)/);
 
-/** Pedra esquerda do PortãoZero: o que é */
-export const portaoLeft: Line[] = [
-  ...portao.title.split(/(?=Z)/).map((text) => ({ text, scale: 2 })),
-  gap,
-  ...wrap(portao.context, STONE_COLS),
-  gap,
-  ...wrap(`${boarding}.`, STONE_COLS),
-];
-
-/** Pedra direita: do que é feito */
-export const portaoRight: Line[] = [
-  ...title('Stack'),
-  ...portao.stack.flatMap((item) => wrap(item, STONE_COLS)),
-  gap,
-  ...wrap(notices ?? '', STONE_COLS),
-];
+export const portaoLeft = front(portao, [`${boarding}.`]);
+export const portaoRight = back(portao, [notices ?? '']);
 
 /** Painel de partidas: cenário, como o de qualquer rodoviária */
 export const departures: Line[] = [
@@ -97,30 +74,14 @@ export const departures: Line[] = [
 ].map((text) => ({ text }));
 
 const [reports, ...map] = sentences(lupa.description);
-
-/** Pedra esquerda da Lupa: o que é */
-export const lupaLeft: Line[] = [...title(lupa.title), ...wrap(lupa.context, STONE_COLS), gap, ...wrap(reports, STONE_COLS)];
-
-/** Pedra direita: do que é feito. O que ainda está por preencher não vai para a pedra. */
-export const lupaRight: Line[] = [
-  ...title('Stack'),
-  ...lupa.stack.filter((item) => !item.startsWith('[')).flatMap((item) => wrap(item, STONE_COLS)),
-  ...map.flatMap((text) => [gap, ...wrap(text, STONE_COLS)]),
-];
+export const lupaLeft = front(lupa, [reports]);
+export const lupaRight = back(lupa, map);
 
 // Uma frase só: ela se parte onde a leitura vira conta.
 const [reads, measures] = sample.description.split(/, (?=calcula)/);
 
-/** Pedra esquerda da SampleView: o que é */
-export const sampleLeft: Line[] = [...title(sample.title), ...wrap(sample.context, STONE_COLS), gap, ...wrap(`${reads}.`, STONE_COLS)];
-
-/** Pedra direita: do que é feito */
-export const sampleRight: Line[] = [
-  ...title('Stack'),
-  ...sample.stack.flatMap((item) => wrap(item, STONE_COLS)),
-  gap,
-  ...wrap(measures ?? '', STONE_COLS),
-];
+export const sampleLeft = front(sample, [`${reads}.`]);
+export const sampleRight = back(sample, [measures ?? '']);
 
 /** O que o painel do microscópio mostra, dois nomes de cada lado; o último é o de risco */
 export const samplePanel = ['LEITURA', 'MÁSCARA', 'VOLUME', 'RISCO'];
