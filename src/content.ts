@@ -23,8 +23,6 @@ export interface ImageSlot {
   ratio: string;
   /** Dimensão recomendada, escrita no placeholder */
   recommended: string;
-  /** Desenho branco em fundo transparente: inverte para preto quando o card fica claro */
-  mono?: boolean;
 }
 
 export interface SectionHead {
@@ -180,7 +178,7 @@ export const content: SiteContent = {
           { label: 'Repositório', href: 'https://github.com/Modkii/cardex', external: true },
           { label: 'Vídeo', href: 'https://youtu.be/FAzoMFHwIB4', external: true },
         ],
-        image: { src: '/img/projeto-cardex.png', alt: 'Logo do Cardex: carro esportivo desenhado em pontos brancos', ratio: '16:10', recommended: '1600 x 1000 px', mono: true },
+        image: { src: '/img/projeto-cardex.png', alt: 'Logo do Cardex: carro esportivo desenhado em pontos brancos', ratio: '16:10', recommended: '1600 x 1000 px' },
       },
       {
         title: 'Alerta Enchente',
