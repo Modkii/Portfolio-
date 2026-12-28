@@ -23,6 +23,14 @@ uniform float u_warp;    // 0 parado, 1 no meio da viagem
 uniform float u_mirror;  // 1 para o reflexo na água
 uniform float u_water;   // altura da água
 
+#ifdef CAR
+in vec4 a_normal;        // normal da superfície
+uniform vec4 u_car;      // lugar e giro
+uniform float u_scale;
+uniform float u_build;   // 0 solto no ar, 1 montado
+uniform vec3 u_eye;
+#endif
+
 out vec3 v_color;
 out float v_y;
 
@@ -44,6 +52,32 @@ void main() {
   vec3 p = a_pos;
   float h = a_dim.y;
   float t = u_time * u_motion;
+  float light = a_dim.z;
+
+#ifdef CAR
+  // O carro gira, então a luz é calculada aqui. Falhas: pedaços da lataria se
+  // soltam por um instante e voltam, e uma linha de leitura corre por ele.
+  vec3 q = a_pos;
+  vec3 n = normalize(a_normal.xyz);
+  float piece = hash(dot(floor(q / 0.21), vec3(1.0, 17.0, 131.0)) + 3.0);
+  float turn = fract(piece * 7.0 + t * 0.045);
+  float torn = smoothstep(0.945, 0.955, turn) * (1.0 - smoothstep(0.975, 1.0, turn));
+  float scan = exp(-pow((q.z - mix(-2.6, 2.6, fract(t * 0.09))) / 0.05, 2.0)) * step(0.001, u_motion);
+  q = q * u_scale + n * torn * (0.05 + 0.4 * hash(seed * 77.0));
+  float landed = clamp(u_build * 1.7 - 0.7 * hash(seed * 31.0), 0.0, 1.0);
+  float air = pow(1.0 - landed, 3.0);
+  q.y += air * (2.0 + 7.0 * hash(seed * 13.0));
+  h *= u_scale * (1.0 + 9.0 * air);
+  float cs = cos(u_car.w);
+  float sn = sin(u_car.w);
+  p = u_car.xyz + vec3(cs * q.x + sn * q.z, q.y, cs * q.z - sn * q.x);
+  n = vec3(cs * n.x + sn * n.z, n.y, cs * n.z - sn * n.x);
+  float facing = dot(n, normalize(u_eye - p));
+  float edge = a_dim.z;
+  float top = max(n.y, 0.0);
+  light = 0.12 + 0.46 * top * top + 0.5 * pow(1.0 - max(facing, 0.0), 2.4) + 0.85 * edge * edge + 0.5 * torn + 0.7 * scan;
+  light *= max(step(-0.06, facing), 0.8 * max(torn, air)) * step(0.02, landed);
+#endif
 
   // Poeira de dados: sobe devagar e recomeça.
   if (a_fx.y > 0.0) p.y = mod(p.y + t * (0.12 + 0.35 * hash(seed * 91.7)) * a_fx.y, 26.0);
@@ -53,13 +87,20 @@ void main() {
   float jump = step(0.985 - 0.12 * u_warp, hash(slot * 1.37 + seed * 511.0));
   // Letra treme bem menos, para continuar legível.
   float text = a_fx.w;
+#ifdef CAR
+  jump *= 0.06;
+#endif
   jump *= mix(1.0, step(0.9, hash(slot * 0.71 + seed * 97.0)), text);
   p.y += jump * (hash(slot + seed) - 0.5) * 0.25;
   h *= 1.0 + mix(0.18, 0.0, text) * sin(t * (0.8 + 2.4 * seed) + seed * 40.0) + jump * 1.5;
 
   // Falha: de vez em quando uma fiada inteira da sala sai do lugar por um instante.
   float beat = floor(t * 7.0);
+#ifdef CAR
+  float strip = floor(p.y * 9.0);
+#else
   float strip = floor(p.y * 1.6);
+#endif
   float slip = step(0.93, hash(beat * 3.1)) * step(0.8, hash(strip * 1.7 + beat * 5.3)) * step(0.001, u_motion) * (1.0 - text);
   p.x += slip * (hash(strip + beat) - 0.5) * 0.5;
 
@@ -81,7 +122,6 @@ void main() {
   vec4 hi = u_viewProj * vec4(p + vec3(0.0, h, 0.0), 1.0);
   float d = min(lo.w, hi.w);
 
-  float light = a_dim.z;
   light *= 0.86 + 0.14 * sin(t * (1.1 + 3.0 * hash(seed * 7.0)) + seed * 80.0);
   light *= mix(1.0, 0.72 + 0.28 * sin(t * 1.3 - p.y * 0.5), a_fx.z);
   // Sombra que atravessa a sala do fundo para a frente, como algo enorme passando.
@@ -135,7 +175,7 @@ void main() {
 
 /** Barrinhas por losango e quantos losangos cabem de uma vez. */
 export const MARK_BARS = 44;
-export const MARK_SLOTS = 4;
+export const MARK_SLOTS = 5;
 
 /**
  * Marcadores: losango de barrinhas em tamanho de tela, com um fio até o chão.

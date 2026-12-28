@@ -3,7 +3,7 @@ import type { LookLimits } from './look';
 export type Vec3 = [number, number, number];
 
 /** Cada espaço tem a própria sala e as próprias coordenadas */
-export type Space = 'sala' | 'foto';
+export type Space = 'sala' | 'foto' | 'proj' | 'cardex';
 
 /** Meio dos caminhos laterais, espelhados (igual a SIDE_X em room.ts) */
 const SIDE_X = 11.5;
@@ -27,6 +27,9 @@ export type Link = { to: string; door?: Door; button?: string; via?: [number, nu
 export interface Door {
   out: Vec3;
   into: Vec3;
+  /** Giro da câmera na porta, em radianos: ao sair daqui e ao entrar lá */
+  turnOut?: number;
+  turnIn?: number;
 }
 
 /** Porta no alto da escada, vista do Salão, e a entrada da Fotografia */
@@ -35,6 +38,25 @@ const NAVE_IN: Vec3 = [0, 1.6, 25];
 /** Meio de cada par de blocos com fotos, em z */
 export const PAIRS = [-16, -38, -60];
 const STEP_BACK = 15.5;
+
+/** Fim da fila de portais no Salão, e a entrada do corredor dos Projetos */
+const GATES_END: Vec3 = [-SIDE_X, 1.6, -27.4];
+const HALL_IN: Vec3 = [0, 1.6, 11];
+/**
+ * Portas do corredor, na ordem da planta: `project` é a posição em
+ * content.projects.items; `side`, o lado; `fin`, a que distância do eixo a lâmina
+ * para (a do PortãoZero é mais curta, para não cobrir a do SampleView). As
+ * fechadas ainda não têm sala.
+ */
+export const DOORS = [
+  { project: 3, side: -1, z: -10, fin: 2.55, open: false },
+  { project: 0, side: 1, z: -14, fin: 2.55, open: true },
+  { project: 2, side: -1, z: -32, fin: 3.55, open: false },
+  { project: 1, side: 1, z: -36, fin: 2.55, open: false },
+  { project: 4, side: -1, z: -41, fin: 2.55, open: false },
+];
+const CARDEX_OUT: Vec3 = [7, 1.6, -14];
+const CARDEX_IN: Vec3 = [0, 1.6, 18];
 
 /** Pelo eixo, antes das lâminas */
 const AROUND: [number, number] = [0, -11];
@@ -59,6 +81,8 @@ export interface View {
   links: Link[];
   /** Fotos à frente deste ponto (posição em content.photography.photos) */
   photos?: [number, number];
+  /** Projeto desta sala (posição em content.projects.items) */
+  project?: number;
 }
 
 /** Diante de um par de blocos: a foto da esquerda e a da direita. */
@@ -76,6 +100,11 @@ function station(i: number, links: Link[]): View {
     links,
     photos: [i * 2, i * 2 + 1],
   };
+}
+
+/** Ponto no eixo do corredor dos Projetos, olhando para a fenda. */
+function passage(id: string, label: string, z: number, links: Link[]): View {
+  return { id, label, space: 'proj', pos: [0, 1.5, z], target: [0, 4.4, z - 20], fov: 62, look: { left: 38, right: 38, up: 28, down: 12 }, links };
 }
 
 /**
@@ -120,6 +149,7 @@ export const views: View[] = [
     look: { left: 34, right: 34, up: 24, down: 10 },
     links: [
       { to: 'salao', aim: [-14, -19] },
+      { to: 'corredor', at: [-SIDE_X, 1.9, -24], door: { out: GATES_END, into: HALL_IN } },
       { to: 'sobre', aim: [14, -19], via: AROUND },
     ],
   },
@@ -190,6 +220,42 @@ export const views: View[] = [
     { to: 'salao', at: [0, 1.7, -64], button: 'Voltar ao Salão', door: { out: [0, 2.2, -80], into: [0, 1.8, 9] } },
     { to: 'foto-2', aim: [0, -32] },
   ]),
+  // Duas paradas bastam: da primeira se entra em duas salas; da outra, em três.
+  passage('corredor', 'Corredor', 1, [
+    { to: 'cardex', at: [5, 1.9, -14], door: { out: CARDEX_OUT, into: CARDEX_IN, turnOut: -Math.PI / 2 } },
+    { to: 'corredor-fundo', at: [0, 1.7, -17] },
+    { to: 'projetos', aim: [0, -30], door: { out: HALL_IN, into: GATES_END } },
+  ]),
+  passage('corredor-fundo', 'Fundo do corredor', -21.5, [
+    { to: 'salao', at: [0, 6.8, -50], button: 'Voltar ao Salão', door: { out: [0, 2.2, -59], into: [0, 1.8, 9] } },
+    { to: 'corredor', aim: [0, -32] },
+  ]),
+  {
+    id: 'cardex',
+    label: 'Cardex',
+    space: 'cardex',
+    pos: [0, 1.5, 11.5],
+    target: [0, 4, -4.5],
+    fov: 62,
+    look: { left: 34, right: 34, up: 24, down: 12 },
+    links: [
+      { to: 'cardex-carro', at: [0, 0.6, 4.2] },
+      { to: 'corredor', aim: [0, -30], door: { out: CARDEX_IN, into: CARDEX_OUT, turnIn: -Math.PI / 2 } },
+    ],
+    project: 0,
+  },
+  {
+    id: 'cardex-carro',
+    label: 'Carro',
+    space: 'cardex',
+    pos: [0, 1.45, 5],
+    target: [0, 2.7, -4.5],
+    fov: 62,
+    tall: { pos: [0, 1.45, 8.5], fov: 52, yaw: 35.5 },
+    look: { left: 44, right: 44, up: 26, down: 14 },
+    links: [{ to: 'cardex', aim: [0, -30] }],
+    project: 0,
+  },
 ];
 
 export const indexOf = (id: string): number => {

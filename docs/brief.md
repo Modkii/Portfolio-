@@ -702,3 +702,15 @@ Pedidos: "algo puxado para o brutalismo extremo, com formatos fortes"; depois "c
 - **Paredes que avançam:** duas lâminas saem da água e tombam sobre o caminho; as paredes de fora se deitam para dentro; os pilares avançam em degraus acima do texto.
 - **Cyberspace:** celas em grade nas paredes, bordas que se desfazem em blocos, desgaste de canto vivo, colunas de dados subindo da água e fiadas que saem do lugar por um instante (nada disso se mexe com movimento reduzido).
 - Os letreiros têm de aparecer inteiros do Salão e da Escada; a viagem entre os lados e o Sobre contorna as lâminas (`via` em `views.ts`).
+
+### Ala de Projetos, etapa 1: corredor e Cardex
+
+Pedidos: seguir a planta ("para os projetos siga a imagem, como sera mais complicado separe por salas e etapas"), carro "feito somente por pontos e falhas como o fundo", e depois "retire um pouco o quanto precisa andar, quando entra na sala de projetos ja se pode clicar imediatamente nas salas 1 e 2" e "deixe as outras 3 salas em uma unica andada".
+
+- **Planta:** à esquerda, da entrada para o fundo, Lupa, PortãoZero e SampleView; à direita, Cardex e Alerta Enchente; no fundo, a fenda de luz igual à da Fotografia, com o botão Voltar ao Salão.
+- **Só duas paradas:** da chegada se alcançam Lupa e Cardex; um avanço depois, as outras três. `DOORS` em `views.ts` diz lado, lugar e se a sala já abriu. As fechadas têm uma grade de sinal no vão e ainda não têm marcador.
+- **Corredor (`corridor.ts`):** paredes de blocos, andar de cima avançado com celas, e uma lâmina depois de cada porta, com o nome do projeto virado para quem chega.
+- **Cardex (`cardex.ts`):** paredes como um arquivo de cards, uma prensa de concreto suspensa sobre o carro e duas pedras com os textos de `src/content.ts`.
+- **Carro (`car.ts`):** 40 mil pontos tirados do STL por `scripts/stl_para_pontos.py` (75 MB viram 526 KB, em `public/dive/carro.bin`). Só ficam os pontos visíveis por fora, com mais deles nas quinas. Ele se monta na chegada, gira devagar e tem falhas: pedaços que se soltam e voltam, e uma linha de leitura. Com movimento reduzido fica parado. O STL original não entra no repositório.
+- As ferramentas de concreto que as salas dividem foram para `kit.ts`, sem mudar o Salão.
+- **Próximas etapas, uma sala por vez:** Alerta Enchente, Lupa, PortãoZero, SampleView. A porta do SampleView fica atrás da lâmina do PortãoZero: a viagem até ela vai precisar de curva.

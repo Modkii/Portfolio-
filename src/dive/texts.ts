@@ -14,6 +14,32 @@ export const galleryName = photography.title;
 export const ABOUT_COLS = 18;
 export const CONTACT_COLS = 26;
 
+/** Nome do projeto na lâmina do corredor, uma palavra por linha (PortãoZero são duas) */
+export const projectSign = (i: number): Line[] =>
+  projects.items[i].title.split(/ |(?<=\p{Ll})(?=\p{Lu})/u).map((text) => ({ text }));
+
+const [cardex] = projects.items;
+export const CARDEX_COLS = 24;
+/** Descrição em frases; a segunda explica a Pokédex antes de chegar aos carros */
+const [what, how, ...rest] = cardex.description.split(/(?<=\.) /);
+
+/** Pedra esquerda do Cardex: o que é */
+export const cardexLeft: Line[] = [
+  ...title(cardex.title),
+  ...wrap(cardex.context, CARDEX_COLS),
+  gap,
+  ...wrap(what, CARDEX_COLS),
+  gap,
+  ...wrap(how?.split(': ').pop() ?? '', CARDEX_COLS),
+];
+
+/** Pedra direita: do que é feito */
+export const cardexRight: Line[] = [
+  ...title('Stack'),
+  ...cardex.stack.flatMap((item) => wrap(item, CARDEX_COLS)),
+  ...rest.flatMap((text) => [gap, ...wrap(text, CARDEX_COLS)]),
+];
+
 /** Pilar esquerdo: quem é */
 export const aboutLeft: Line[] = [
   ...title(about.title),

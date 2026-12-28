@@ -183,8 +183,8 @@ export class Rig {
     this.warp = 0.55 * Math.pow(Math.sin(tr.t * Math.PI), 2);
     this.fade = Math.min(1, Math.abs(tr.t - 0.5) / 0.22);
     if (half) this.space = views[tr.to].space;
-    const a: Pose = half ? { ...to, pos: tr.door?.into ?? to.pos, pitch: 0 } : tr.from;
-    const b: Pose = half ? to : { ...tr.from, pos: tr.door?.out ?? tr.from.pos, yaw: 0, pitch: 0 };
+    const a: Pose = half ? { ...to, pos: tr.door?.into ?? to.pos, yaw: tr.door?.turnIn ?? to.yaw, pitch: 0 } : tr.from;
+    const b: Pose = half ? to : { ...tr.from, pos: tr.door?.out ?? tr.from.pos, yaw: tr.door?.turnOut ?? 0, pitch: 0 };
     if (tr.t >= 1) {
       this.arrive(tr);
       this.finish(tr);

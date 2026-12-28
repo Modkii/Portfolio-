@@ -28,6 +28,9 @@ import {
 } from 'three';
 
 import type { Room } from './builder';
+import { Car } from './car';
+import { buildCardex } from './cardex';
+import { buildCorridor } from './corridor';
 import { buildGallery } from './gallery';
 import { Photos } from './photos';
 import { buildRoom } from './room';
@@ -36,6 +39,8 @@ import { barFragment, barVertex, MARK_BARS, MARK_SLOTS, markVertex } from './sha
 import type { Space, Vec3 } from './views';
 
 export const BACKGROUND = 0x08090a;
+
+const BUILD: Record<Space, () => Room> = { sala: buildRoom, foto: buildGallery, proj: buildCorridor, cardex: buildCardex };
 
 export interface DiveOptions {
   /** Fração das barrinhas desenhadas, 0..1 */
@@ -56,6 +61,7 @@ export class DiveScene {
   readonly camera = new PerspectiveCamera(60, 1, 0.1, 140);
   private readonly places = new Map<Space, Place>();
   private readonly photos: Photos;
+  private readonly car: Car;
   private readonly bars: RawShaderMaterial;
   /** As mesmas barrinhas, de cabeça para baixo na água */
   private readonly reflected: RawShaderMaterial;
@@ -87,8 +93,9 @@ export class DiveScene {
     this.camera.rotation.order = 'YXZ';
 
     this.shared.u_motion.value = opts.reducedMotion ? 0 : 1;
-    const bars = (mirror: number): RawShaderMaterial =>
+    const bars = (mirror: number, defines = {}): RawShaderMaterial =>
       new RawShaderMaterial({
+        defines,
         glslVersion: GLSL3,
         vertexShader: barVertex.replace('#version 300 es\n', ''),
         fragmentShader: barFragment.replace('#version 300 es\n', ''),
@@ -98,6 +105,7 @@ export class DiveScene {
           u_fog: this.fog,
           u_mirror: { value: mirror },
           u_water: this.water,
+          u_eye: { value: this.camera.position },
         },
       });
     this.bars = bars(0);
@@ -120,6 +128,8 @@ export class DiveScene {
     marks.matrixAutoUpdate = false;
     this.scene.add(marks);
     this.photos = new Photos(this.shared);
+    // No celular o carro perde menos pontos que a sala: ele é o assunto.
+    this.car = new Car(this.quad(), bars(0, { CAR: '' }), BACKGROUND, Math.min(1, Math.max(opts.density, 0.5)));
   }
 
   /** Passa para a sala pedida, montando-a na primeira vez. */
@@ -133,11 +143,17 @@ export class DiveScene {
     this.fog.value = place.room.fog;
     this.water.value = place.room.water ?? 0;
     if (space === 'foto') this.loadPhotos();
+    if (space === 'cardex') this.loadCar();
   }
 
   /** Começa a baixar as fotos; chamado já ao pé da escada. */
   loadPhotos(): void {
     this.photos.load(this.renderer, this.opts.maxDpr > 1 ? 1333 : 800);
+  }
+
+  /** Começa a baixar o carro; chamado já no corredor. */
+  loadCar(): void {
+    void this.car.load();
   }
 
   get room(): Room {
@@ -149,7 +165,7 @@ export class DiveScene {
   }
 
   private build(space: Space): Place {
-    const room = space === 'foto' ? buildGallery() : buildRoom();
+    const room = BUILD[space]();
     const drawn = room.keep + Math.round((room.count - room.keep) * this.opts.density);
     // Primeiro os volumes pretos: o teste de profundidade corta o que está atrás.
     const occluders = new Mesh(this.occluderGeometry(room), new MeshBasicMaterial({ color: BACKGROUND, toneMapped: false }));
@@ -157,7 +173,7 @@ export class DiveScene {
     const bars = new Mesh(geometry, this.bars);
     bars.renderOrder = 1;
     const group = new Group();
-    group.add(occluders, bars, ...(space === 'foto' ? this.photos.meshes : []));
+    group.add(occluders, bars, ...(space === 'foto' ? this.photos.meshes : space === 'cardex' ? [this.car.shell, this.car.points] : []));
     for (const m of group.children) {
       m.frustumCulled = false;
       m.matrixAutoUpdate = false;
@@ -238,6 +254,7 @@ export class DiveScene {
 
   render(time: number, warp: number, dt = 0): void {
     this.photos.update(dt, this.opts.reducedMotion);
+    if (this.place.group === this.car.points.parent) this.car.update(dt, this.opts.reducedMotion);
     this.shared.u_time.value = time;
     this.shared.u_warp.value = warp;
     this.renderer.render(this.scene, this.camera);

@@ -28,6 +28,8 @@ interface Marker {
   exit: Exit;
   el: HTMLButtonElement;
   glow: number;
+  /** Metade do nome, em px, para ele não sair da tela */
+  half: number;
 }
 
 /** Folga até a borda da tela, em px: em cima e embaixo ficam os textos. */
@@ -44,9 +46,10 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
   return el;
 }
 
-/** Descrição das fotos à frente do ponto, para quem usa leitor de tela. */
+/** O que há à frente do ponto (fotos ou projeto), para quem usa leitor de tela. */
 function seen(index: number): string {
-  const list = views[index].photos;
+  const { photos: list, project } = views[index];
+  if (project !== undefined) return ` ${content.projects.items[project].description}`;
   if (!list) return '';
   const [a, b] = list.map((i) => content.photography.photos[i].image.alt);
   return ` À esquerda: ${a}. À direita: ${b}.`;
@@ -96,9 +99,10 @@ export class Hud {
       el.addEventListener('focus', () => {
         if (!this.quiet && el.matches(':focus-visible')) this.events.face(exit.yaw, exit.pitch);
       });
-      return { exit, el, glow: 0 };
+      return { exit, el, glow: 0, half: 0 };
     });
     this.nav.replaceChildren(...this.markers.map((m) => m.el));
+    for (const m of this.markers) m.half = (m.el.querySelector<HTMLElement>('.dive-label')?.offsetWidth ?? 0) / 2 + 8;
     if (focus) {
       // Mantém o teclado nos marcadores, sem virar a câmera na chegada.
       const ahead = [...this.markers].sort((a, b) => Math.abs(a.exit.yaw) - Math.abs(b.exit.yaw))[0];
@@ -146,7 +150,13 @@ export class Hud {
       // Atrás da câmera a projeção espelha: vale só o lado.
       const px = p.front ? p.x : p.x < w / 2 ? w : 0;
       const side = px < EDGE.x ? 'left' : px > w - EDGE.x ? 'right' : p.y < EDGE.top ? 'up' : p.y > bottom ? 'down' : '';
-      return { m, side, x: clamp(px, EDGE.x, w - EDGE.x), y: clamp(p.y, EDGE.top, bottom) };
+      // Em cima e embaixo o nome fica centrado no marcador; com o celular
+      // deitado, o de baixo vai à direita da seta (ver dive.css).
+      const upright = side === 'up' || side === 'down';
+      const beside = side === 'down' && h <= 500;
+      const left = upright && !beside ? Math.max(EDGE.x, m.half) : EDGE.x;
+      const right = beside ? m.half * 2 + 14 : left;
+      return { m, side, x: clamp(px, left, w - right), y: clamp(p.y, EDGE.top, bottom) };
     });
     // Dois caminhos na mesma borda: empilha, para os botões não se cobrirem.
     for (const side of ['left', 'right']) {

@@ -10,10 +10,10 @@ import { DiveScene } from './scene';
 import { views } from './views';
 
 /*
- * Deep dive: o Salão e a sala de Fotografia, com marcadores, viagem e HUD.
+ * Deep dive: o Salão, a Fotografia e a ala de Projetos, com marcadores, viagem e HUD.
  * O mouse ou o dedo olham em volta (look.ts); clicar num marcador viaja até o
  * vizinho (rig.ts). Teclado: Tab ou setas escolhem, Enter viaja, Esc volta.
- * Parâmetros: ?debug (medidas, e teclas 1 a 9 vão direto), ?pv=1..10, ?n=0..1.
+ * Parâmetros: ?debug (medidas, e teclas 1 a 9 vão direto), ?pv=1..14, ?n=0..1.
  */
 const params = new URLSearchParams(location.search);
 const stage = document.querySelector<HTMLElement>('#stage');
@@ -54,9 +54,10 @@ function travel(to: number, back = false): void {
   });
 }
 
-/** As fotos começam a baixar quando a porta delas está à frente. */
+/** As fotos e o carro começam a baixar quando a porta deles está à frente. */
 function foresee(): void {
   if (rig.view.links.some((l) => l.to === 'foto')) dive.loadPhotos();
+  if (rig.view.space === 'proj') dive.loadCar();
 }
 
 function resize(): void {
