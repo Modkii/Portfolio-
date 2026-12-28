@@ -269,6 +269,28 @@ export class DiveScene {
     };
   }
 
+  /**
+   * Matriz CSS que deita um elemento sobre uma face em pé da sala, a `ppm` px por
+   * metro; vazia quando a face está atrás da câmera.
+   */
+  onWall(corner: Vec3, along: [number, number], w: number, ppm: number): string {
+    const m = this.viewProj.elements;
+    const wide = (this.canvas.clientWidth || innerWidth) / 2;
+    const tall = (this.canvas.clientHeight || innerHeight) / 2;
+    // Leva um ponto (ou uma direção, com p = 0) da sala para px de tela, antes da divisão.
+    const col = (x: number, y: number, z: number, p: number): [number, number, number] => {
+      const at = (r: number): number => m[r] * x + m[r + 4] * y + m[r + 8] * z + m[r + 12] * p;
+      return [wide * (at(3) + at(0)), tall * (at(3) - at(1)), at(3)];
+    };
+    const o = col(corner[0], corner[1], corner[2], 1);
+    const u = col(along[0] / ppm, 0, along[1] / ppm, 0);
+    const v = col(0, -1 / ppm, 0, 0);
+    if (o[2] < 0.5 || o[2] + u[2] * w * ppm < 0.5) return '';
+    // Dividir tudo pelo w do canto não muda o resultado e mantém os números pequenos.
+    const n = (k: number): string => (k / o[2]).toFixed(8);
+    return `matrix3d(${n(u[0])},${n(u[1])},0,${n(u[2])},${n(v[0])},${n(v[1])},0,${n(v[2])},0,0,1,0,${n(o[0])},${n(o[1])},0,1)`;
+  }
+
   /** Marcadores visíveis: posição e destaque (0..1). */
   setMarkers(list: { at: Vec3; glow: number }[]): void {
     const slots = this.markers.uniforms.u_marks.value as Vector4[];

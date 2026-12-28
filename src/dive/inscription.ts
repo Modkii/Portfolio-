@@ -18,12 +18,16 @@ const CAP = 0.73; // altura das maiúsculas da JetBrains Mono, em corpos
  * sem o canto, o D viraria um O.
  */
 const SQUARE = /[CGJOQSUÇÓÔÕÚ0235689]/;
+/** Luz dos links; o texto comum fica entre 0,86 e 1,22 */
+const LINK_LIGHT = 2;
 const CORNER = 0.14; // até onde uma ponta é puxada para o topo ou para a base
 
 export interface Line {
   text: string;
   /** 1 é o corpo normal; títulos usam 2 */
   scale?: number;
+  /** Linha de links: letras mais claras e sublinhadas; três espaços separam dois links */
+  link?: boolean;
 }
 
 export interface Mark {
@@ -114,6 +118,13 @@ export function wrap(text: string, cols: number): Line[] {
   return out.map((text) => ({ text: text.replace(/ ·$/, '') }));
 }
 
+/** Altura de uma linha de corpo 1, em metros */
+const leadingOf = (cols: number, width: number): number => (width / cols / ADVANCE) * 1.5;
+
+/** Distância do topo do texto ao topo da linha `r`, em metros. */
+export const rowTop = (lines: Line[], r: number, cols: number, width: number): number =>
+  lines.slice(0, r).reduce((y, { text, scale = 1 }) => y + leadingOf(cols, width) * scale * (text ? 1 : 0.6), 0);
+
 /**
  * Escreve as linhas numa área de `cols` letras e `width` metros. `red` é a
  * única palavra em vermelho, como a rubrica das inscrições antigas.
@@ -121,21 +132,28 @@ export function wrap(text: string, cols: number): Line[] {
 export function inscribe(lines: Line[], cols: number, width: number, red: string, seed: number): Mark[] {
   const marks: Mark[] = [];
   const advance = width / cols;
-  const leading = (advance / ADVANCE) * 1.5;
-  let y = 0;
   let painted = false;
-  for (const [r, { text, scale = 1 }] of lines.entries()) {
+  for (const [r, { text, scale = 1, link }] of lines.entries()) {
+    const y = rowTop(lines, r, cols, width);
     const adv = advance * scale;
     const em = adv / ADVANCE;
     const strip = adv / STRIPS;
     let col = 0;
     // No e-mail o O fica limpo, para ninguém ler um zero.
     const cut = !text.includes('@');
-    for (const [i, word] of text.toUpperCase().split(' ').entries()) {
+    const words = text.toUpperCase().split(' ');
+    for (const [i, word] of words.entries()) {
       const isRed = !painted && word.replace(/[^\p{L}]/gu, '') === red;
       if (isRed) painted = true;
       // Cada palavra com uma força, como sinal que chega desigual.
-      const power = 0.86 + 0.36 * hash2(i * 3 + seed, r + 11);
+      const power = link ? LINK_LIGHT : 0.86 + 0.36 * hash2(i * 3 + seed, r + 11);
+      if (link) {
+        // Um espaço só ainda é o mesmo link; mais de um separa dois.
+        const joined = word && words[i + 1] ? 1 : 0;
+        for (let s = 0; s < (word.length + joined) * STRIPS; s++) {
+          marks.push({ x: col * adv + (s + 0.5) * strip, y: y + FOOT * em, up: -0.24 * em, w: strip, h: 0.07 * em, light: power, red: false, dust: false });
+        }
+      }
       for (const char of word) {
         for (const [s, a, b] of runsOf(char, cut)) {
           const n = hash2(col * STRIPS + s, r * 7 + seed);
@@ -153,7 +171,6 @@ export function inscribe(lines: Line[], cols: number, width: number, red: string
         marks.push({ x: x * strip, y: y + FOOT * em, up: 0, w: strip * 0.82, h: em * (0.4 + 0.35 * n), light: 0.07 + 0.1 * n, red: false, dust: true });
       }
     }
-    y += leading * scale * (text ? 1 : 0.6);
   }
   return marks;
 }

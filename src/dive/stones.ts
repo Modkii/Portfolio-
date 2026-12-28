@@ -3,10 +3,11 @@
  * para quem entra. Iguais em todas as salas de projeto.
  */
 import { onFace, type Builder, type Face, type OccluderBox } from './builder';
-import { inscribe, type Line } from './inscription';
-import { block, type makeKit, type Placed } from './kit';
+import { content, type Link } from '../content';
+import { inscribe, rowTop, type Line } from './inscription';
+import { block, type makeKit, type P3, type Placed } from './kit';
 import { hash2, smoothstep } from './noise';
-import { STONE_COLS } from './texts';
+import { projectBacks, STONE_COLS } from './texts';
 
 /** Largura, espessura, largura do texto e topo dele */
 export const STONE = { x: 8.4, z: -3, yaw: 0.58, w: 5.6, d: 3, text: 4.8, top: 10.2 };
@@ -20,6 +21,39 @@ export const stoneText = (f: Face, lines: Line[], red: string, seed: number): Pl
     return [px, STONE.top - y, pz];
   },
 });
+
+/** Um link gravado: o canto de cima, à esquerda, e os lados da área que se clica */
+export interface StoneLink {
+  link: Link;
+  corner: P3;
+  /** Direção da escrita, no plano do chão */
+  along: [number, number];
+  w: number;
+  h: number;
+}
+
+/** Onde cada link caiu na pedra, para o HUD pôr um <a> em cima. `tall` é a altura da área, em letras. */
+export function linkSpots(lines: Line[], links: Link[], cols: number, width: number, at: Placed['at'], tall = 3.1): StoneLink[] {
+  const [ax, , az] = at(0, 0);
+  const [bx, , bz] = at(1, 0);
+  return links.map((link) => {
+    const r = lines.findIndex((l) => l.link && l.text.includes(link.label));
+    const { text, scale = 1 } = lines[r];
+    const advance = (width / cols) * scale;
+    const pad = advance; // folga para o dedo, sem encostar no link ao lado
+    return {
+      link,
+      corner: at(text.indexOf(link.label) * advance - pad, rowTop(lines, r, cols, width) - 0.04 - ((tall - 3.1) / 2) * advance),
+      along: [bx - ax, bz - az],
+      w: link.label.length * advance + pad * 2,
+      h: advance * tall,
+    };
+  });
+}
+
+/** Os links na pedra direita do projeto */
+export const stoneLinks = (project: number): StoneLink[] =>
+  linkSpots(projectBacks[project], content.projects.items[project].links, STONE_COLS, STONE.text, stoneText(stoneFaces[1], [], '', 0).at);
 
 /** O concreto das duas, do chão ao teto da sala (`H`). */
 export function stoneBodies(b: Builder, boxes: OccluderBox[], { span, ridge, crumble }: ReturnType<typeof makeKit>, H: number): void {

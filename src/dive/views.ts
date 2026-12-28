@@ -18,7 +18,7 @@ const SIDE_X = 11.5;
  * destino. `via` puxa a viagem para um ponto do chão (x, z), para contornar as
  * lâminas do Salão.
  */
-export type Link = { to: string; door?: Door; button?: string; via?: [number, number] } & ({ at: Vec3 } | { aim: [number, number] });
+export type Link = { to: string; door?: Door; button?: string; via?: [number, number] } & ({ at: Vec3 } | { aim: [number, number] } | { back: true });
 
 /**
  * Passagem para outra sala: a câmera vai até `out` na sala de agora, tudo
@@ -114,9 +114,9 @@ function passage(id: string, label: string, z: number, links: Link[]): View {
 
 /**
  * Tudo em simetria: a câmera fica no eixo da sala (x = 0) olhando reto para o
- * fundo, com giro igual para os dois lados e marcadores espelhados. Projetos e
+ * fundo, com giro igual para os dois lados. Projetos e
  * Escada são um o espelho do outro, cada um centrado na própria entrada. O
- * caminho de volta fica sempre embaixo, no meio.
+ * caminho de volta (`back`) fica preso à tela, embaixo, no meio.
  */
 export const views: View[] = [
   {
@@ -141,7 +141,7 @@ export const views: View[] = [
       { to: 'projetos', aim: [-31, -10] },
       { to: 'sobre', at: [0, 1.9, -17] },
       { to: 'escada', aim: [31, -10] },
-      { to: 'entrada', aim: [0, -24] },
+      { to: 'entrada', back: true },
     ],
   },
   {
@@ -153,9 +153,9 @@ export const views: View[] = [
     fov: 60,
     look: { left: 34, right: 34, up: 24, down: 10 },
     links: [
-      { to: 'salao', aim: [-14, -19] },
       { to: 'corredor', at: [-SIDE_X, 1.9, -24], door: { out: GATES_END, into: HALL_IN } },
       { to: 'sobre', aim: [14, -19], via: AROUND },
+      { to: 'salao', back: true },
     ],
   },
   {
@@ -169,7 +169,7 @@ export const views: View[] = [
     links: [
       { to: 'sobre', aim: [-14, -19], via: AROUND },
       { to: 'foto', at: [SIDE_X, 9.6, -21.4], door: { out: STAIRS_TOP, into: NAVE_IN } },
-      { to: 'salao', aim: [14, -19] },
+      { to: 'salao', back: true },
     ],
   },
   {
@@ -177,15 +177,15 @@ export const views: View[] = [
     label: 'Sobre',
     space: 'sala',
     pos: [0, 1.7, -19.5],
-    target: [0, 5.2, -27],
+    target: [0, 3.9, -27],
     fov: 65,
-    tall: { pos: [0, 1.7, -15.5], fov: 46, yaw: 21 },
+    tall: { pos: [0, 1.7, -15], fov: 46, yaw: 20.5 },
     look: { left: 34, right: 34, up: 24, down: 20 },
     links: [
-      { to: 'projetos', aim: [-29, -20], via: AROUND },
-      { to: 'contato', at: [0, 2.3, -28.5] },
-      { to: 'escada', aim: [29, -20], via: AROUND },
-      { to: 'salao', aim: [0, -32] },
+      { to: 'projetos', aim: [-29, -23], via: AROUND },
+      { to: 'contato', at: [0, 1.4, -28.5] },
+      { to: 'escada', aim: [29, -23], via: AROUND },
+      { to: 'salao', back: true },
     ],
   },
   {
@@ -193,11 +193,11 @@ export const views: View[] = [
     label: 'Contato',
     space: 'sala',
     pos: [0, 1.7, -26.6],
-    target: [0, 5.4, -34.6],
+    target: [0, 4.3, -34.6],
     fov: 60,
-    tall: { pos: [0, 1.7, -28.8], fov: 84, yaw: 34 },
+    tall: { pos: [0, 1.7, -27.8], fov: 84, yaw: 34 },
     look: { left: 34, right: 34, up: 26, down: 18 },
-    links: [{ to: 'sobre', aim: [0, -22] }],
+    links: [{ to: 'sobre', back: true }],
   },
   {
     id: 'foto',
@@ -209,35 +209,35 @@ export const views: View[] = [
     look: { left: 34, right: 34, up: 30, down: 12 },
     links: [
       { to: 'foto-1', at: [0, 1.6, 0] },
-      { to: 'escada', aim: [0, -30], door: { out: NAVE_IN, into: STAIRS_TOP } },
+      { to: 'escada', back: true, door: { out: NAVE_IN, into: STAIRS_TOP } },
     ],
   },
   station(0, [
     { to: 'foto-2', at: [0, 1.7, -20] },
-    { to: 'foto', aim: [0, -32] },
+    { to: 'foto', back: true },
   ]),
   station(1, [
     { to: 'foto-3', at: [0, 1.7, -42] },
-    { to: 'foto-1', aim: [0, -32] },
+    { to: 'foto-1', back: true },
   ]),
   // Do último par sai-se pela fenda, direto para o Salão.
   station(2, [
     { to: 'salao', at: [0, 1.7, -64], button: 'Voltar ao Salão', door: { out: [0, 2.2, -80], into: [0, 1.8, 9] } },
-    { to: 'foto-2', aim: [0, -32] },
+    { to: 'foto-2', back: true },
   ]),
   // Duas paradas bastam: da primeira se entra em duas salas; da outra, em três.
   passage('corredor', 'Corredor', 1, [
     { to: 'alerta', at: [-3.6, 0.7, -12.4], door: { out: LEFT_DOOR, into: ROOM_IN, turnOut: Math.PI / 2 } },
     { to: 'cardex', at: [3.6, 0.7, -12.4], door: { out: RIGHT_DOOR, into: ROOM_IN, turnOut: -Math.PI / 2 } },
     { to: 'corredor-fundo', at: [0, 1.7, -17] },
-    { to: 'projetos', aim: [0, -30], door: { out: HALL_IN, into: GATES_END } },
+    { to: 'projetos', back: true, door: { out: HALL_IN, into: GATES_END } },
   ]),
   passage('corredor-fundo', 'Fundo do corredor', -21.5, [
-    { to: 'salao', at: [0, 6.8, -50], button: 'Voltar ao Salão', door: { out: [0, 2.2, -59], into: [0, 1.8, 9] } },
+    { to: 'salao', at: [0, 3.8, -50], button: 'Voltar ao Salão', door: { out: [0, 2.2, -59], into: [0, 1.8, 9] } },
     { to: 'portao', at: [-4.3, 0.1, -28.6], door: { out: PORTAO_DOOR, into: ROOM_IN, turnOut: Math.PI / 2 } },
     { to: 'sample', at: [-3.7, 0.3, -35.4], door: { out: SAMPLE_DOOR, into: ROOM_IN, turnOut: Math.PI / 2 } },
     { to: 'lupa', at: [3.7, 0.3, -35.4], door: { out: LUPA_DOOR, into: ROOM_IN, turnOut: -Math.PI / 2 } },
-    { to: 'corredor', aim: [0, -32] },
+    { to: 'corredor', back: true },
   ]),
   {
     id: 'cardex',
@@ -250,7 +250,7 @@ export const views: View[] = [
     look: { left: 34, right: 34, up: 24, down: 12 },
     links: [
       { to: 'cardex-carro', at: [0, 0.6, 4.2] },
-      { to: 'corredor', aim: [0, -30], door: { out: ROOM_IN, into: RIGHT_DOOR, turnIn: -Math.PI / 2 } },
+      { to: 'corredor', back: true, door: { out: ROOM_IN, into: RIGHT_DOOR, turnIn: -Math.PI / 2 } },
     ],
     project: 0,
   },
@@ -263,7 +263,7 @@ export const views: View[] = [
     fov: 62,
     tall: { pos: [0, 1.45, 8.5], fov: 52, yaw: 35.5 },
     look: { left: 44, right: 44, up: 26, down: 14 },
-    links: [{ to: 'cardex', aim: [0, -30] }],
+    links: [{ to: 'cardex', back: true }],
     project: 0,
   },
   {
@@ -275,7 +275,7 @@ export const views: View[] = [
     fov: 62,
     tall: { pos: [0, 1.6, 8.7], fov: 52, yaw: 35.5 },
     look: { left: 38, right: 38, up: 24, down: 14 },
-    links: [{ to: 'corredor', aim: [0, -30], door: { out: ROOM_IN, into: LEFT_DOOR, turnIn: Math.PI / 2 } }],
+    links: [{ to: 'corredor', back: true, door: { out: ROOM_IN, into: LEFT_DOOR, turnIn: Math.PI / 2 } }],
     project: 1,
   },
   {
@@ -287,7 +287,7 @@ export const views: View[] = [
     fov: 64,
     tall: { pos: [0, 1.6, 8.7], fov: 52, yaw: 35.5 },
     look: { left: 38, right: 38, up: 22, down: 18 },
-    links: [{ to: 'corredor-fundo', aim: [0, -30], door: { out: ROOM_IN, into: LUPA_DOOR, turnIn: -Math.PI / 2 } }],
+    links: [{ to: 'corredor-fundo', back: true, door: { out: ROOM_IN, into: LUPA_DOOR, turnIn: -Math.PI / 2 } }],
     project: 3,
   },
   {
@@ -299,7 +299,7 @@ export const views: View[] = [
     fov: 62,
     tall: { pos: [0, 1.6, 8.7], fov: 52, yaw: 35.5 },
     look: { left: 38, right: 38, up: 24, down: 14 },
-    links: [{ to: 'corredor-fundo', aim: [0, -30], door: { out: ROOM_IN, into: PORTAO_DOOR, turnIn: Math.PI / 2 } }],
+    links: [{ to: 'corredor-fundo', back: true, door: { out: ROOM_IN, into: PORTAO_DOOR, turnIn: Math.PI / 2 } }],
     project: 2,
   },
   {
@@ -311,7 +311,7 @@ export const views: View[] = [
     fov: 62,
     tall: { pos: [0, 1.6, 8.7], fov: 52, yaw: 35.5 },
     look: { left: 38, right: 38, up: 24, down: 14 },
-    links: [{ to: 'corredor-fundo', aim: [0, -30], door: { out: ROOM_IN, into: SAMPLE_DOOR, turnIn: Math.PI / 2 } }],
+    links: [{ to: 'corredor-fundo', back: true, door: { out: ROOM_IN, into: SAMPLE_DOOR, turnIn: Math.PI / 2 } }],
     project: 4,
   },
 ];

@@ -9,9 +9,10 @@
  */
 import { Builder, onFace, type Face, type OccluderBox, type OccluderTube, type Room } from './builder';
 import { cells, makeKit, plank, worn, type P3, type Placed } from './kit';
+import { linkSpots, type StoneLink } from './stones';
 import { views } from './views';
 import { inscribe } from './inscription';
-import { ABOUT_COLS, aboutLeft, aboutRight, CONTACT_COLS, contactLines, galleryName, projectsName } from './texts';
+import { ABOUT_COLS, aboutLeft, aboutRight, CONTACT_COLS, contactLines, contactLinks, galleryName, projectsName } from './texts';
 import { hash2, mix, mulberry32, noise2, smoothstep } from './noise';
 
 const TAU = Math.PI * 2;
@@ -57,7 +58,11 @@ const FIN = { in: 4.6, out: 5.4, topIn: 2.5, topOut: 3.1, front: -13.6, back: -1
 /** Paredes de fora: nascem longe e se deitam sobre quem passa */
 const LEAN = { foot: 19, slope: 0.5, z0: 1, z1: -12, top: 26 };
 /** Topo do texto em cada pedra */
-const TEXT_TOP = { mono: 9.3, pillar: 8.2 };
+const TEXT_TOP = { mono: 7.8, pillar: 8.1 };
+/** Largura da escrita do Contato, e onde cada ponto dela cai no monólito */
+const CONTACT_W = 4.4;
+const onMono: Placed['at'] = (x, y) => [MONO.x - CONTACT_W / 2 + x, TEXT_TOP.mono - y, MONO.z + MONO.d / 2 + 0.03];
+export const contactSpots = (): StoneLink[] => linkSpots(contactLines, contactLinks, CONTACT_COLS, CONTACT_W, onMono, 4.4);
 
 /** Espelhos d'água pretos dos dois lados do caminho do meio */
 export const WATER = -0.09;
@@ -152,12 +157,11 @@ export function buildRoom(seed = 2077): Room {
   };
 
   /* Escrita: vem primeiro na lista, para nunca ser rareada ----------- */
-  const CONTACT_W = 3.6;
   const contact: Placed = {
     marks: inscribe(contactLines, CONTACT_COLS, CONTACT_W, 'CONSTRUIR', 5),
-    at: (x, y) => [MONO.x - CONTACT_W / 2 + x, TEXT_TOP.mono - y, MONO.z + MONO.d / 2 + 0.03],
+    at: onMono,
   };
-  const ABOUT_W = 2.2;
+  const ABOUT_W = 3.4;
   const pillars: Face[] = [-1, 1].map((side) => ({ x: side * PILLAR.x, z: PILLAR.z, yaw: -side * PILLAR.yaw }));
   const onPillar = (side: number): Placed['at'] => (x, y) => {
     const [px, pz] = onFace(pillars[side < 0 ? 0 : 1], (x - ABOUT_W / 2) * 1.18, PILLAR.d / 2 + 0.05);
@@ -545,7 +549,7 @@ export function buildRoom(seed = 2077): Room {
     boxes.push({ min: [f.x - P.w / 2 + 0.04, -1, f.z - P.d / 2 + 0.04], max: [f.x + P.w / 2 - 0.04, P.y1, f.z + P.d / 2 - 0.04], yaw: f.yaw });
     slab(f, P.d / 2 + 0.02, P.w, P.y0, 9.5, 13_000, 1.1, 71 + i, (u, y) => {
       // Rebaixo escuro onde fica o texto.
-      const niche = Math.abs(u) < 1.62 && y < TEXT_TOP.pillar + 0.35 && y > 0.9;
+      const niche = Math.abs(u) < 2.2 && y < TEXT_TOP.pillar + 0.35 && y > 0.6;
       return niche ? 0.02 : 1.7 * mix(1, 0.6, smoothstep(-P.w / 2, P.w / 2, u * s)) * mix(1, 0.4, smoothstep(5, 17, y));
     });
     const inner: Face = { x: onFace(f, (-s * P.w) / 2, 0)[0], z: onFace(f, (-s * P.w) / 2, 0)[1], yaw: f.yaw - (s * Math.PI) / 2 };

@@ -53,12 +53,13 @@ function free(x: number, z: number): boolean {
   });
 }
 
-/** Até onde uma casa pode subir sem tapar o texto da pedra atrás dela. */
-function ceiling(x: number, z: number, lastLine: number): number {
+/** Até onde uma casa pode subir sem tapar o texto da pedra atrás dela. `lastLines` traz o fim do texto em cada uma. */
+function ceiling(x: number, z: number, lastLines: number[]): number {
   let top = Infinity;
-  for (const f of stoneFaces) {
+  for (const [i, f] of stoneFaces.entries()) {
     if (f.x * x < 0) continue;
-    const corners = [-1, 1].map((i) => onFace(f, (i * STONE.w) / 2, STONE.d / 2));
+    const lastLine = lastLines[i];
+    const corners = [-1, 1].map((k) => onFace(f, (k * STONE.w) / 2, STONE.d / 2));
     const [mx, mz] = onFace(f, 0, STONE.d / 2);
     for (const eye of EYES) {
       const dist = Math.hypot(x, eye - z);
@@ -157,7 +158,7 @@ export function buildLupa(seed = 2023): Room {
     }
   };
   /** Laje das casas já erguidas, para os relatos e os fios se prenderem */
-  const lastLine = STONE.top - Math.max(...texts.flatMap((t) => t.marks.map((m) => m.y)));
+  const lastLines = texts.map((t) => STONE.top - Math.max(...t.marks.map((m) => m.y)));
   const roofs: { x: number; y: number; z: number }[] = [];
   const house = (x: number, z: number, k: number): void => {
     const salt = roofs.length + 5;
@@ -167,7 +168,7 @@ export function buildLupa(seed = 2023): Room {
     const y0 = ground(x, z) - 0.1;
     let floors = 1 + Math.floor(3.4 * rnd() ** 1.25);
     // Diante das pedras as casas ficam mais baixas, para não taparem o texto.
-    const most = ceiling(x, z, lastLine);
+    const most = ceiling(x, z, lastLines);
     while (floors > 0 && y0 + floors * STOREY * k > most) floors--;
     if (!floors) return;
     const top = y0 + floors * STOREY * k;

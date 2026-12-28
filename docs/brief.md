@@ -755,5 +755,15 @@ Pedidos: "faça uma sala medica, com aparatos de laboratorio, uma maca etc" e de
 Pedido: "em todas as salas de projetos, adicione mais informaçoes. como as que estavam no site original".
 
 - **Pedras:** descrição inteira de `src/content.ts` nas duas pedras (o Cardex tinha perdido a explicação da Pokédex), com número e contexto. São 27 letras por linha, e não 24.
-- **Ficha (`card.ts`):** o botão "Ficha completa" abre o card do site: imagem em cinza, descrição, tecnologias, contexto e links. No PC, os links também ficam à vista ao lado do botão. Esc fecha.
+- **Ficha (`card.ts`):** o botão "Ficha completa" abre o card do site: imagem em cinza, descrição, tecnologias, contexto e links. Esc fecha.
 - **Cardex no celular** ganhou enquadramento próprio (`tall`), como as outras salas, para o texto não ficar miúdo.
+
+### Links nas pedras, Sobre completo e Contato
+
+Pedidos: links "repositório" e "vídeo" mais claros em cada projeto; "deixe sempre a opçao de voltar [...] no meio embaixo da tela"; Sobre com as informações do site principal; links do Contato funcionando; Contato e Sobre mais baixos, "para melhor leitura"; e-mail "ja preparado para enviar", ou copiar.
+
+- **Link na pedra:** uma linha com `link: true` sai mais clara e sublinhada. Por cima dela o HUD deita um `<a>` de verdade com uma `matrix3d` (`onWall` em `scene.ts`), que acompanha a câmera. `linkSpots` em `stones.ts` calcula onde cada um caiu. Projeto sem link fica sem a linha.
+- **Volta (`back: true`):** presa à tela, embaixo, no meio, para onde quer que se olhe. Quem cairia em cima dela sobe uma fileira.
+- **Sobre:** os três parágrafos, a stack e os dados do site, em 33 letras por linha.
+- **Contato:** GitHub, LinkedIn, Instagram e currículo abrem em outra aba (o currículo abre, não baixa). E-mail e telefone abrem o aplicativo e também copiam, com aviso na tela; o e-mail já vai com assunto e saudação.
+- **Leitura:** nos dois pontos o texto desceu e a câmera olha menos para cima.

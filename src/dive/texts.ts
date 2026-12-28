@@ -1,5 +1,5 @@
 /** O que vai escrito em cada pedra, sempre a partir de src/content.ts. */
-import { content } from '../content';
+import { content, type Link } from '../content';
 import { wrap, type Line } from './inscription';
 
 const gap: Line = { text: '' };
@@ -11,8 +11,8 @@ const { about, contact, projects, photography } = content;
 export const projectsName = projects.title;
 export const galleryName = photography.title;
 
-export const ABOUT_COLS = 18;
-export const CONTACT_COLS = 26;
+export const ABOUT_COLS = 33;
+export const CONTACT_COLS = 34;
 
 /** Nome do projeto na lâmina do corredor, uma palavra por linha (PortãoZero são duas) */
 export const projectSign = (i: number): Line[] =>
@@ -40,8 +40,15 @@ const front = (p: Project, texts: string[], name = [p.title]): Line[] => [
   ...wrap(projectTag(p), STONE_COLS),
   ...paragraphs(texts),
 ];
-/** Pedra direita: do que é feito, e o resto da descrição */
-const back = (p: Project, texts: string[]): Line[] => [...title('Stack'), ...projectStack(p).flatMap((item) => wrap(item, STONE_COLS)), ...paragraphs(texts)];
+/** Links do projeto lado a lado, como no card do site; sem links, sem linha */
+const linkRow = (p: Project): Line[] => (p.links.length ? [gap, { text: p.links.map((l) => l.label).join('   '), scale: 1.25, link: true }] : []);
+/** Pedra direita: do que é feito, o resto da descrição e os links */
+const back = (p: Project, texts: string[]): Line[] => [
+  ...title('Stack'),
+  ...projectStack(p).flatMap((item) => wrap(item, STONE_COLS)),
+  ...paragraphs(texts),
+  ...linkRow(p),
+];
 
 // As duas primeiras frases dizem o que é; o resto, como funciona.
 const cardexText = sentences(cardex.description);
@@ -83,18 +90,40 @@ const [reads, measures] = sample.description.split(/, (?=calcula)/);
 export const sampleLeft = front(sample, [`${reads}.`]);
 export const sampleRight = back(sample, [measures ?? '']);
 
+/** Pedra direita de cada projeto, na ordem de content.ts */
+export const projectBacks = [cardexRight, alertaRight, portaoRight, lupaRight, sampleRight];
+
 /** O que o painel do microscópio mostra, dois nomes de cada lado; o último é o de risco */
 export const samplePanel = ['LEITURA', 'MÁSCARA', 'VOLUME', 'RISCO'];
 
-/** Pilar esquerdo: quem é */
-export const aboutLeft: Line[] = [
-  ...title(about.title),
-  ...wrap(about.lead, ABOUT_COLS),
-  ...about.facts.filter((f) => f.label !== 'Foco').flatMap((f) => [gap, ...wrap(f.value, ABOUT_COLS)]),
+const aboutText = (text: string): Line[] => [gap, ...wrap(text, ABOUT_COLS)];
+const [study, practice, beyond] = about.blocks;
+
+/** Pilar esquerdo: quem é e o que já fez */
+export const aboutLeft: Line[] = [...title(about.title), ...wrap(about.lead, ABOUT_COLS), ...aboutText(study), ...aboutText(practice)];
+
+/** Pilar direito: com o que trabalha, o que faz fora do código e os dados pessoais */
+export const aboutRight: Line[] = [
+  ...title('Stack'),
+  ...about.stack.items.flatMap((item) => wrap(item, ABOUT_COLS)),
+  ...aboutText(beyond),
+  gap,
+  ...about.facts.flatMap((f) => wrap(f.value, ABOUT_COLS)),
 ];
 
-/** Pilar direito: com o que trabalha */
-export const aboutRight: Line[] = [...title('Stack'), ...about.stack.items.flatMap((item) => wrap(item, ABOUT_COLS))];
+/** Mensagem que já vai começada no aplicativo de e-mail de quem clica */
+const draft = `subject=${encodeURIComponent('Contato pelo portfólio')}&body=${encodeURIComponent('Olá, Gabriel!\r\n\r\n')}`;
+
+/** Tudo o que se clica no Contato. O currículo abre em outra aba, sem baixar. */
+export const contactLinks: Link[] = [
+  { label: contact.email, href: `mailto:${contact.email}?${draft}` },
+  { label: contact.phone, href: `tel:${contact.phone.replace(/[^+\d]/g, '')}` },
+  ...contact.columns.flatMap((c) => c.links.map(({ label, href }) => ({ label, href, external: true }))),
+];
+
+/** E-mail e telefone numa linha cada; o resto em duas colunas */
+const [mail, phone, ...pages] = contactLinks.map((l) => l.label);
+const contactRows = [mail, phone, ...pages.flatMap((label, i) => (i % 2 ? [] : [`${label.padEnd(12)}${pages[i + 1] ?? ''}`.trimEnd()]))];
 
 /** Monólito */
 export const contactLines: Line[] = [
@@ -102,9 +131,5 @@ export const contactLines: Line[] = [
   ...wrap(contact.headline, CONTACT_COLS),
   gap,
   ...wrap(contact.lead, CONTACT_COLS),
-  gap,
-  { text: contact.email },
-  { text: contact.phone },
-  gap,
-  ...contact.columns.flatMap((c) => c.links.map((l) => ({ text: l.label }))),
+  ...contactRows.flatMap((text) => [gap, gap, { text, scale: 1.25, link: true }]),
 ];

@@ -67,26 +67,30 @@ function reading(v: View, aspect: number, pose: Pose, yaw: number): Pose {
   return { ...pose, fov: lerp(pose.fov, v.tall.fov, t * t * (3 - 2 * t)) };
 }
 
+/** Giro, em graus a partir do enquadramento, que centraliza um lugar da sala. */
+export function bearing(v: View, aspect: number, at: Vec3): { yaw: number; pitch: number } {
+  const base = framing(v, aspect);
+  const dx = at[0] - base.pos[0];
+  const dz = at[2] - base.pos[2];
+  return {
+    yaw: (base.yaw - Math.atan2(-dx, -dz)) / RAD,
+    pitch: (Math.atan2(at[1] - base.pos[1], Math.hypot(dx, dz)) - base.pitch) / RAD,
+  };
+}
+
 /** Caminhos do ponto, com o lugar do marcador e o giro até ele. */
 export function exitsOf(v: View, aspect: number): Exit[] {
   const base = framing(v, aspect);
   const [x, y, z] = base.pos;
   return v.links.map((l) => {
+    if ('back' in l) return { to: l.to, at: base.pos, yaw: 0, pitch: 0, back: true };
     if ('aim' in l) {
       const yaw = base.yaw - l.aim[0] * RAD;
       const pitch = base.pitch + l.aim[1] * RAD;
       const flat = Math.cos(pitch) * 7;
       return { to: l.to, button: l.button, at: [x - Math.sin(yaw) * flat, y + Math.sin(pitch) * 7, z - Math.cos(yaw) * flat], yaw: l.aim[0], pitch: l.aim[1] };
     }
-    const dx = l.at[0] - x;
-    const dz = l.at[2] - z;
-    return {
-      to: l.to,
-      button: l.button,
-      at: l.at,
-      yaw: (base.yaw - Math.atan2(-dx, -dz)) / RAD,
-      pitch: (Math.atan2(l.at[1] - y, Math.hypot(dx, dz)) - base.pitch) / RAD,
-    };
+    return { to: l.to, button: l.button, at: l.at, ...bearing(v, aspect, l.at) };
   });
 }
 

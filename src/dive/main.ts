@@ -5,7 +5,7 @@ import './dive.css';
 import { Hud } from './hud';
 import { FONT } from './inscription';
 import { LookControl } from './look';
-import { exitsOf, Rig } from './rig';
+import { bearing, exitsOf, Rig } from './rig';
 import { DiveScene } from './scene';
 import { views } from './views';
 
@@ -37,7 +37,14 @@ dive.show(views[start].space);
 const buildMs = performance.now() - t0;
 const look = new LookControl(stage, () => dive.degPerPx);
 const rig = new Rig(start, look, reducedMotion);
-const hud = new Hud(stage, { travel, face: (yaw, pitch) => look.face(yaw, pitch) });
+const hud = new Hud(stage, {
+  travel,
+  face: (yaw, pitch) => look.face(yaw, pitch),
+  faceAt: (at) => {
+    const { yaw, pitch } = bearing(rig.view, rig.aspect, at);
+    look.face(yaw, pitch);
+  },
+});
 /** Pontos por onde passou, para o Esc voltar */
 const trail: number[] = [];
 

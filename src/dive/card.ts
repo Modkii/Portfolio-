@@ -3,16 +3,15 @@
  * contexto e links), aberta por um botão que fica à vista em cada sala. As pedras
  * dão a sala; a ficha dá a leitura calma e os links que se podem clicar.
  */
-import { content } from '../content';
+import { content, type Link } from '../content';
 import { make } from './dom';
 import { projectStack, projectTag } from './texts';
 
-type Link = (typeof content.projects.items)[number]['links'][number];
-
-function anchor(link: Link, className: string, title: string): HTMLAnchorElement {
+/** `of` diz de quem é o link, para quem usa leitor de tela */
+export function anchor(link: Link, className: string, of = ''): HTMLAnchorElement {
   const a = make('a', className, link.label);
   a.href = link.href;
-  a.setAttribute('aria-label', `${link.label} do ${title}${link.external ? ' (abre em outra aba)' : ''}`);
+  a.setAttribute('aria-label', `${link.label}${of && ` do ${of}`}${link.external ? ' (abre em outra aba)' : ''}`);
   if (link.external) {
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
@@ -53,7 +52,7 @@ export class ProjectCard {
     this.index = project;
     const p = content.projects.items[project];
     this.opener.setAttribute('aria-label', `Ficha completa do ${p.title}`);
-    this.tools.replaceChildren(this.opener, ...p.links.map((l) => anchor(l, 'dive-tool dive-tool-link', p.title)));
+    this.tools.replaceChildren(this.opener);
   }
 
   private show(): void {
