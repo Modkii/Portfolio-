@@ -6,9 +6,11 @@
  * com a mesma amostragem das fotos (src/photo-reveal.ts). Navega por botões,
  * setas do teclado, arraste/swipe e clique no card lateral. É circular.
  */
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createDotFrame, type DotMode } from './photo-reveal';
 
 const SWIPE_PX = 48; // arraste mínimo para trocar
+const NARROW = matchMedia('(max-width: 47.9375em)'); // aqui a altura segue o card atual
 const VISIBLE_RATIO = 0.25; // fração do carrossel na tela para acordar
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
@@ -35,6 +37,20 @@ function setup(root: HTMLElement): void {
     return d;
   };
 
+  let height = 0;
+  let settle = 0;
+  /** Passa ao CSS a altura do card atual; o que vem depois do carrossel anda junto. */
+  const fit = (): void => {
+    const h = cards[current].offsetHeight;
+    if (h === height) return;
+    height = h;
+    root.style.setProperty('--current-h', `${h}px`);
+    if (!NARROW.matches) return;
+    // As entradas de texto mais abaixo mudaram de lugar.
+    window.clearTimeout(settle);
+    settle = window.setTimeout(() => ScrollTrigger.refresh(), 800);
+  };
+
   const render = (announce: boolean): void => {
     cards.forEach((card, i) => {
       const o = offset(i);
@@ -47,6 +63,7 @@ function setup(root: HTMLElement): void {
       const mode: DotMode = !awake ? 'hidden' : isCurrent ? 'photo' : Math.abs(o) === 1 ? 'dots' : 'hidden';
       frames[i](mode);
     });
+    fit();
     if (count) count.textContent = `${pad2(current + 1)} / ${pad2(n)}`;
     if (announce && status) {
       const title = cards[current].querySelector('.project__title')?.textContent ?? '';
@@ -119,6 +136,8 @@ function setup(root: HTMLElement): void {
 
   render(false);
   root.classList.add('is-ready');
+  const sizes = new ResizeObserver(fit);
+  for (const card of cards) sizes.observe(card);
 
   // Os pontos só se formam quando o carrossel entra na tela.
   const io = new IntersectionObserver(

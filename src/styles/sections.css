@@ -199,6 +199,12 @@
   .carousel__controls {
     justify-content: center;
   }
+
+  /* Card único na tela: a altura é a dele (src/carousel.ts), não a do mais comprido */
+  .carousel.is-ready .carousel__track {
+    height: var(--current-h, auto);
+    transition: height var(--card-ms) var(--card-ease);
+  }
 }
 
 .carousel:not(.is-ready) .carousel__controls {

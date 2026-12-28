@@ -531,14 +531,19 @@ footer {
   .hero__scroll {
     grid-column: 1 / span 5;
     grid-row: 6;
-    margin-top: var(--s-6);
+    margin-top: var(--s-4);
   }
 
   .hero__avail {
     grid-column: 6 / -1;
     grid-row: 6;
-    margin-top: var(--s-6);
+    margin-top: var(--s-4);
     align-self: center;
+  }
+
+  /* Tela estreita: o indicador logo depois do fim do conteúdo */
+  .section__scroll {
+    margin-top: var(--s-3);
   }
 
   .section__title {
