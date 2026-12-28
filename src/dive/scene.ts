@@ -1,4 +1,4 @@
-/** Monta a cena: barrinhas em um draw call e volumes pretos em outro. */
+/** Monta a cena em três draw calls: volumes pretos, barrinhas e marcadores. */
 import {
   BoxGeometry,
   BufferAttribute,
@@ -19,15 +19,16 @@ import {
   Sphere,
   Vector2,
   Vector3,
+  Vector4,
   WebGLRenderer,
 } from 'three';
 
 import { buildRoom, ground, type Room } from './room';
-import { barFragment, barVertex } from './shaders';
-import type { View } from './views';
+import type { Pose } from './rig';
+import { barFragment, barVertex, MARK_BARS, MARK_SLOTS, markVertex } from './shaders';
+import type { Vec3 } from './views';
 
 export const BACKGROUND = 0x08090a;
-const NECK = 0.45; // m
 
 export interface DiveOptions {
   /** Fração das barrinhas desenhadas, 0..1 */
@@ -43,11 +44,18 @@ export class DiveScene {
   readonly drawn: number;
   private readonly scene = new Scene();
   private readonly viewProj = new Matrix4();
-  private readonly bars: RawShaderMaterial;
-  private view: View | null = null;
-  /** Direção do enquadramento, em radianos */
-  private baseYaw = 0;
-  private basePitch = 0;
+  private readonly tmp = new Vector4();
+  /** Uniforms comuns às barrinhas e aos marcadores */
+  private readonly shared = {
+    u_viewProj: { value: this.viewProj },
+    u_res: { value: new Vector2(1, 1) },
+    u_focal: { value: 1 },
+    u_time: { value: 0 },
+    u_motion: { value: 1 },
+    u_px: { value: 1 },
+    u_warp: { value: 0 },
+  };
+  private readonly markers: RawShaderMaterial;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -61,80 +69,54 @@ export class DiveScene {
     this.room = buildRoom();
     this.drawn = Math.round(this.room.count * opts.density);
 
-    this.bars = new RawShaderMaterial({
+    this.shared.u_motion.value = opts.reducedMotion ? 0 : 1;
+    const barMaterial = new RawShaderMaterial({
       glslVersion: GLSL3,
       vertexShader: barVertex.replace('#version 300 es\n', ''),
       fragmentShader: barFragment.replace('#version 300 es\n', ''),
       uniforms: {
-        u_viewProj: { value: this.viewProj },
-        u_res: { value: new Vector2(1, 1) },
-        u_focal: { value: 1 },
-        u_time: { value: 0 },
-        u_motion: { value: opts.reducedMotion ? 0 : 1 },
+        ...this.shared,
         u_size: { value: Math.pow(1 / opts.density, 0.2) },
         u_fog: { value: 0.0155 },
-        u_px: { value: 1 },
       },
+    });
+    // Marcadores por cima de tudo: um losango de barrinhas por vizinho.
+    this.markers = new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: markVertex.replace('#version 300 es\n', ''),
+      fragmentShader: barFragment.replace('#version 300 es\n', ''),
+      uniforms: { ...this.shared, u_marks: { value: Array.from({ length: MARK_SLOTS }, () => new Vector4(0, 0, 0, -1)) } },
+      depthTest: false,
+      depthWrite: false,
     });
 
     // Primeiro os volumes pretos: o teste de profundidade corta o que está atrás.
     const occluders = new Mesh(this.occluderGeometry(), new MeshBasicMaterial({ color: BACKGROUND, toneMapped: false }));
     occluders.renderOrder = 0;
-    const bars = new Mesh(this.barGeometry(), this.bars);
+    const bars = new Mesh(this.barGeometry(), barMaterial);
     bars.renderOrder = 1;
-    for (const m of [occluders, bars]) {
+    const quad = this.quad();
+    quad.instanceCount = MARK_BARS * MARK_SLOTS;
+    const marks = new Mesh(quad, this.markers);
+    marks.renderOrder = 2;
+    for (const m of [occluders, bars, marks]) {
       m.frustumCulled = false;
       m.matrixAutoUpdate = false;
       this.scene.add(m);
     }
   }
 
-  setView(view: View): void {
-    this.view = view;
-    this.resize();
-  }
-
-  resize(): void {
+  /** Ajusta o buffer ao tamanho da tela; devolve a proporção. */
+  resize(): number {
     const w = this.canvas.clientWidth || innerWidth;
     const h = this.canvas.clientHeight || innerHeight;
     const dpr = Math.min(devicePixelRatio || 1, this.opts.maxDpr);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
-
-    const aspect = w / h;
-    const v = this.view;
-    this.camera.aspect = aspect;
-    if (v) {
-      // No retrato abre o campo vertical, para caber uma largura mínima da cena.
-      const minH = (46 * Math.PI) / 180;
-      const need = (2 * Math.atan(Math.tan(minH / 2) / aspect) * 180) / Math.PI;
-      this.camera.fov = Math.min(Math.max(v.fov, need), 84);
-      const [tx, ty, tz] = aspect < 0.8 && v.portraitTarget ? v.portraitTarget : v.target;
-      const dx = tx - v.pos[0];
-      const dy = ty - v.pos[1];
-      const dz = tz - v.pos[2];
-      this.baseYaw = Math.atan2(-dx, -dz);
-      this.basePitch = Math.atan2(dy, Math.hypot(dx, dz));
-      this.look(0, 0);
-    }
-    this.camera.updateProjectionMatrix();
-
-    const u = this.bars.uniforms;
-    const size = this.renderer.getDrawingBufferSize(u.u_res.value as Vector2);
-    u.u_focal.value = size.y / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
-    u.u_px.value = dpr;
-  }
-
-  /** Gira a partir do enquadramento (graus; positivo é direita e cima). */
-  look(yaw: number, pitch: number): void {
-    const v = this.view;
-    if (!v) return;
-    const y = (yaw * Math.PI) / 180;
-    const p = (pitch * Math.PI) / 180;
-    this.camera.rotation.set(this.basePitch + p, this.baseYaw - y, 0);
-    // A cabeça gira em torno do pescoço: o leve deslocamento dá profundidade.
-    const side = Math.sin(y) * NECK;
-    this.camera.position.set(v.pos[0] + Math.cos(this.baseYaw) * side, v.pos[1] + Math.sin(p) * NECK * 0.4, v.pos[2] - Math.sin(this.baseYaw) * side);
+    this.camera.aspect = w / h;
+    this.renderer.getDrawingBufferSize(this.shared.u_res.value);
+    this.shared.u_px.value = dpr;
+    return w / h;
   }
 
   /** Graus que um px de tela cobre no centro da imagem. */
@@ -142,23 +124,60 @@ export class DiveScene {
     return this.camera.fov / (this.canvas.clientHeight || innerHeight);
   }
 
-  render(time: number): void {
-    this.camera.updateMatrixWorld();
-    this.viewProj.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
-    this.bars.uniforms.u_time.value = time;
+  setPose(p: Pose): void {
+    const c = this.camera;
+    c.position.set(...p.pos);
+    c.rotation.set(p.pitch, p.yaw, 0);
+    c.fov = p.fov;
+    c.updateProjectionMatrix();
+    c.updateMatrixWorld();
+    this.viewProj.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+    this.shared.u_focal.value = this.shared.u_res.value.y / (2 * Math.tan((p.fov * Math.PI) / 360));
+  }
+
+  /** Ponto da sala em px de tela; `front` é falso quando está atrás da câmera. */
+  project(p: Vec3): { x: number; y: number; front: boolean } {
+    const v = this.tmp.set(p[0], p[1], p[2], 1).applyMatrix4(this.viewProj);
+    const w = Math.abs(v.w) || 1e-6;
+    return {
+      x: (v.x / w * 0.5 + 0.5) * (this.canvas.clientWidth || innerWidth),
+      y: (0.5 - v.y / w * 0.5) * (this.canvas.clientHeight || innerHeight),
+      front: v.w > 0,
+    };
+  }
+
+  /** Marcadores visíveis: posição e destaque (0..1). */
+  setMarkers(list: { at: Vec3; glow: number }[]): void {
+    const slots = this.markers.uniforms.u_marks.value as Vector4[];
+    slots.forEach((s, i) => {
+      const m = list[i];
+      if (m) s.set(m.at[0], m.at[1], m.at[2], m.glow);
+      else s.set(0, 0, 0, -1);
+    });
+  }
+
+  render(time: number, warp: number): void {
+    this.shared.u_time.value = time;
+    this.shared.u_warp.value = warp;
     this.renderer.render(this.scene, this.camera);
   }
 
-  private barGeometry(): InstancedBufferGeometry {
+  /** Quad de uma barrinha: x de -0,5 a 0,5 e y de 0 a 1. */
+  private quad(): InstancedBufferGeometry {
     const g = new InstancedBufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 1]), 2));
     g.setIndex([0, 1, 2, 0, 2, 3]);
+    // Sem corte por volume; informado à mão porque o quad só tem x e y.
+    g.boundingSphere = new Sphere(new Vector3(), 200);
+    return g;
+  }
+
+  private barGeometry(): InstancedBufferGeometry {
+    const g = this.quad();
     g.setAttribute('a_pos', new InstancedBufferAttribute(this.room.pos, 3));
     g.setAttribute('a_dim', new InstancedBufferAttribute(this.room.dim, 4));
     g.setAttribute('a_fx', new InstancedBufferAttribute(this.room.fx, 4, true));
     g.instanceCount = this.drawn;
-    // Sem corte por volume; informado à mão porque o quad só tem x e y.
-    g.boundingSphere = new Sphere(new Vector3(), 200);
     return g;
   }
 

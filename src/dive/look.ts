@@ -18,7 +18,7 @@ export interface LookLimits {
 const FOLLOW = 3.4; // 1/s: quanto a câmera corre atrás do alvo
 const FOLLOW_TOUCH = 14; // no dedo a cena precisa ficar presa ao toque
 const GLIDE = 4.5; // 1/s: freio da inércia ao soltar o dedo
-const TAP_PX = 10; // até aqui é toque, não arraste
+const DRAG_PX = 10; // até aqui é toque num marcador, não arraste
 
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 
@@ -45,7 +45,6 @@ export class LookControl {
     private readonly el: HTMLElement,
     /** Graus por px de tela, para a cena acompanhar o dedo */
     private readonly degPerPx: () => number,
-    private readonly onTap: () => void,
   ) {
     el.addEventListener('pointerdown', this.down);
     el.addEventListener('pointermove', this.move);
@@ -63,6 +62,12 @@ export class LookControl {
     this.limits = limits;
     this.yaw = this.pitch = this.targetYaw = this.targetPitch = this.velYaw = this.velPitch = 0;
     if (!this.byTouch) this.aim();
+  }
+
+  /** Vira para uma direção (teclado), até o mouse ou o dedo mexerem de novo. */
+  face(yaw: number, pitch: number): void {
+    this.velYaw = this.velPitch = 0;
+    this.setTarget(yaw, pitch);
   }
 
   update(dt: number): void {
@@ -100,7 +105,6 @@ export class LookControl {
     this.velYaw = this.velPitch = 0;
     this.targetYaw = this.yaw;
     this.targetPitch = this.pitch;
-    this.el.setPointerCapture(e.pointerId);
   };
 
   private readonly move = (e: PointerEvent): void => {
@@ -119,6 +123,8 @@ export class LookControl {
     t.y = e.clientY;
     t.t = e.timeStamp;
     t.moved += Math.hypot(dx, dy);
+    // Só captura depois de virar arraste: antes disso o toque ainda é do botão.
+    if (t.moved >= DRAG_PX && !this.el.hasPointerCapture(e.pointerId)) this.el.setPointerCapture(e.pointerId);
     const deg = this.degPerPx();
     // Puxar a cena para a direita mostra o que está à esquerda.
     this.setTarget(this.targetYaw - dx * deg, this.targetPitch + dy * deg);
@@ -131,11 +137,7 @@ export class LookControl {
     if (!t || e.pointerId !== t.id) return;
     this.touch = null;
     // Dedo parado antes de soltar: sem inércia.
-    if (e.timeStamp - t.t > 80) this.velYaw = this.velPitch = 0;
-    if (t.moved < TAP_PX) {
-      this.velYaw = this.velPitch = 0;
-      this.onTap();
-    }
+    if (e.timeStamp - t.t > 80 || t.moved < DRAG_PX) this.velYaw = this.velPitch = 0;
   };
 
   private readonly cancel = (e: PointerEvent): void => {

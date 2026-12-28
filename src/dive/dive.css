@@ -7,17 +7,230 @@ body {
   background: #08090a;
 }
 
-#dive {
+#stage {
   position: fixed;
   inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
+  overflow: hidden;
+  color: #c9ccca;
+  font: 12px/1.4 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
   /* arrastar gira a câmera; sem rolagem, zoom ou menu do navegador */
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#stage * {
+  touch-action: none;
+}
+
+#dive {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Marcadores: o losango é do WebGL; aqui só a área de toque e o nome. */
+.dive-exits {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.35s;
+}
+
+.dive-exits.is-away {
+  opacity: 0;
+  transition-duration: 0.12s;
+}
+
+.dive-marker {
+  position: absolute;
+  top: -26px;
+  left: -26px;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.is-away .dive-marker {
+  pointer-events: none;
+}
+
+.dive-marker:focus-visible {
+  outline: 1px solid #c9ccca;
+  outline-offset: 2px;
+}
+
+.dive-label {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  padding: 2px 6px;
+  background: rgb(8 9 10 / 72%);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.18s;
+}
+
+.dive-marker:hover .dive-label,
+.dive-marker:focus-visible .dive-label,
+.dive-marker:not([data-edge='']) .dive-label {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .dive-label {
+    opacity: 0.8;
+  }
+}
+
+/* Fora do quadro: seta na borda e nome para dentro da tela. */
+.dive-arrow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: none;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border: solid #c9ccca;
+  border-width: 1.5px 1.5px 0 0;
+}
+
+.dive-marker:not([data-edge='']) .dive-arrow {
+  display: block;
+}
+
+.dive-marker[data-edge='left'] .dive-arrow {
+  transform: rotate(-135deg);
+}
+
+.dive-marker[data-edge='right'] .dive-arrow {
+  transform: rotate(45deg);
+}
+
+.dive-marker[data-edge='up'] .dive-arrow {
+  transform: rotate(-45deg);
+}
+
+.dive-marker[data-edge='down'] .dive-arrow {
+  transform: rotate(135deg);
+}
+
+.dive-marker[data-edge='left'] .dive-label,
+.dive-marker[data-edge='right'] .dive-label {
+  bottom: 50%;
+  transform: translateY(50%);
+}
+
+.dive-marker[data-edge='left'] .dive-label {
+  left: 38px;
+}
+
+.dive-marker[data-edge='right'] .dive-label {
+  right: 38px;
+  left: auto;
+}
+
+/* HUD */
+.dive-exit,
+.dive-place,
+.dive-hint {
+  position: absolute;
+  margin: 0;
+}
+
+.dive-exit {
+  top: calc(16px + env(safe-area-inset-top));
+  right: calc(16px + env(safe-area-inset-right));
+  padding: 13px 16px;
+  border: 1px solid rgb(201 204 202 / 34%);
+  background: rgb(8 9 10 / 60%);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.18s, color 0.18s;
+}
+
+.dive-exit:hover,
+.dive-exit:focus-visible {
+  border-color: #ecefee;
+  color: #ecefee;
+}
+
+.dive-exit:focus-visible {
+  outline: 1px solid #ecefee;
+  outline-offset: 3px;
+}
+
+.dive-place,
+.dive-hint {
+  padding: 4px 8px;
+  background: rgb(8 9 10 / 78%);
+}
+
+.dive-place {
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  left: calc(22px + env(safe-area-inset-left));
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  pointer-events: none;
+}
+
+.dive-count {
+  color: #8f9391;
+}
+
+.dive-name {
+  margin: 0;
+  font: inherit;
+  color: #ecefee;
+}
+
+.dive-hint {
+  right: calc(22px + env(safe-area-inset-right));
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  color: #8f9391;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+
+.dive-hint.is-gone {
+  opacity: 0;
+}
+
+@media (max-width: 640px) {
+  .dive-hint {
+    right: auto;
+    bottom: calc(54px + env(safe-area-inset-bottom));
+    left: calc(22px + env(safe-area-inset-left));
+  }
+}
+
+.dive-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #stage * {
+    transition: none;
+  }
 }
 
 .dive-debug {

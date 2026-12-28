@@ -1,17 +1,22 @@
+import '@fontsource/jetbrains-mono/400.css';
 import './dive.css';
 
+import { Hud } from './hud';
 import { LookControl } from './look';
+import { exitsOf, Rig } from './rig';
 import { DiveScene } from './scene';
 import { views } from './views';
 
 /*
- * Deep dive, etapa 1, fase 2: a sala com a câmera presa em pontos de vista.
- * O mouse ou o dedo olham em volta (look.ts). Teclas 1 a 5, clique ou toque
- * trocam de ponto em corte seco, até os marcadores da fase 3. Parâmetros: ?debug, ?pv=1..5, ?n=0..1 (densidade).
+ * Deep dive, etapa 1, fase 3: a sala com marcadores, viagem e HUD.
+ * O mouse ou o dedo olham em volta (look.ts); clicar num marcador viaja até o
+ * vizinho (rig.ts). Teclado: Tab ou setas escolhem, Enter viaja, Esc volta.
+ * Parâmetros: ?debug (medidas, e teclas 1 a 5 vão direto), ?pv=1..5, ?n=0..1.
  */
 const params = new URLSearchParams(location.search);
+const stage = document.querySelector<HTMLElement>('#stage');
 const canvas = document.querySelector<HTMLCanvasElement>('#dive');
-if (!canvas) throw new Error('Canvas #dive não encontrado em deep-dive.html');
+if (!stage || !canvas) throw new Error('#stage ou #dive não encontrado em deep-dive.html');
 
 const phone = matchMedia('(pointer: coarse)').matches;
 const n = Number(params.get('n'));
@@ -24,19 +29,45 @@ const dive = new DiveScene(canvas, {
 });
 const buildMs = performance.now() - t0;
 
-let current = 0;
-const look = new LookControl(canvas, () => dive.degPerPx, () => show(current + 1));
-function show(i: number): void {
-  current = (i + views.length) % views.length;
-  dive.setView(views[current]);
-  look.reset(views[current].look);
-}
-show((Number(params.get('pv')) || 1) - 1);
+const start = Math.min(Math.max(Math.trunc(Number(params.get('pv')) || 1), 1), views.length) - 1;
+const look = new LookControl(stage, () => dive.degPerPx);
+const rig = new Rig(start, look, reducedMotion);
+const hud = new Hud(stage, { travel, face: (yaw, pitch) => look.face(yaw, pitch) });
+/** Pontos por onde passou, para o Esc voltar */
+const trail: number[] = [];
 
-addEventListener('resize', () => dive.resize());
+function travel(to: number, back = false): void {
+  if (rig.moving || to === rig.current) return;
+  const from = rig.current;
+  const keyboard = hud.focused && document.activeElement?.matches(':focus-visible') === true;
+  hud.leave();
+  rig.goTo(to, () => {
+    if (!back) trail.push(from);
+    hud.arrive(to, exitsOf(rig.view, rig.aspect), keyboard);
+    hud.announce(to);
+  });
+}
+
+function resize(): void {
+  const before = rig.aspect;
+  rig.aspect = dive.resize();
+  // Entre retrato e paisagem o enquadramento muda, e os marcadores com ele.
+  if (!rig.moving && before < 0.8 !== rig.aspect < 0.8) hud.arrive(rig.current, exitsOf(rig.view, rig.aspect), hud.focused);
+}
+rig.aspect = dive.resize();
+hud.arrive(start, exitsOf(rig.view, rig.aspect), false);
+addEventListener('resize', resize);
+
 addEventListener('keydown', (e) => {
-  const k = Number(e.key);
-  if (k >= 1 && k <= views.length) show(k - 1);
+  if (e.ctrlKey || e.altKey || e.metaKey || rig.moving) return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') hud.step(1);
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') hud.step(-1);
+  else if (e.key === 'Escape') {
+    const back = trail.pop();
+    if (back !== undefined) travel(back, true);
+  } else if (params.has('debug') && Number(e.key) >= 1 && Number(e.key) <= views.length) travel(Number(e.key) - 1);
+  else return;
+  e.preventDefault();
 });
 
 let debug: HTMLPreElement | null = null;
@@ -50,16 +81,15 @@ let raf = 0;
 let frames = 0;
 let since = performance.now();
 let last = since;
+let fade = 1;
 function frame(now: number): void {
   raf = requestAnimationFrame(frame);
   const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1);
   last = now;
-  look.update(dt);
-  // Respiração: a câmera nunca fica parada de verdade.
-  const t = now / 1000;
-  const sway = reducedMotion ? 0 : 1;
-  dive.look(look.yaw + sway * 0.35 * Math.sin(t * 0.37), look.pitch + sway * 0.22 * Math.sin(t * 0.53 + 1));
-  dive.render(now / 1000);
+  dive.setPose(rig.update(dt, now / 1000));
+  hud.update(dive, dt);
+  if (rig.fade !== fade) canvas!.style.opacity = String((fade = rig.fade));
+  dive.render(now / 1000, rig.warp);
   frames++;
   if (debug && now - since > 500) {
     const fps = (frames * 1000) / (now - since);
@@ -68,8 +98,7 @@ function frame(now: number): void {
       `${dive.drawn.toLocaleString('pt-BR')} de ${dive.room.count.toLocaleString('pt-BR')} barrinhas`,
       `${dive.renderer.info.render.calls} draw calls`,
       `montagem ${buildMs.toFixed(0)} ms`,
-      `ponto ${current + 1}: ${views[current].label} | yaw ${look.yaw.toFixed(1)} pitch ${look.pitch.toFixed(1)}`,
-      Object.entries(dive.room.parts).map(([k, v]) => `${k} ${v}`).join('\n'),
+      `ponto ${rig.current + 1}: ${rig.view.label} | yaw ${look.yaw.toFixed(1)} pitch ${look.pitch.toFixed(1)}`,
     ].join('\n');
     frames = 0;
     since = now;
@@ -80,7 +109,7 @@ function sync(): void {
   cancelAnimationFrame(raf);
   if (!document.hidden) {
     frames = 0;
-    since = performance.now();
+    last = since = performance.now();
     raf = requestAnimationFrame(frame);
   }
 }
