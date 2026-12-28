@@ -66,9 +66,9 @@ export function buildCorridor(seed = 1337): Room {
   const signs: Placed[] = DOORS.map((d, i) => {
     const lines = projectSign(d.project);
     const cols = Math.max(...lines.map((l) => l.text.length));
-    const width = Math.min(W - d.fin - 0.5, cols * (d.hang ? 0.27 : 0.3));
+    const width = Math.min(W - d.fin - 0.5, cols * (d.hang ? 0.25 : 0.3));
     // Encostado na beirada de dentro: a lâmina da frente não cobre a de trás.
-    const left = d.side > 0 ? d.fin + 0.25 : -(d.fin + 0.25 + width);
+    const left = d.side > 0 ? d.fin + 0.25 : -(d.fin + (d.hang ? 0.2 : 0.25) + width);
     const top = d.hang ? 6.75 : 3.5;
     return { marks: inscribe(lines, cols, width, '', 60 + i), at: (x, y) => [left + x, top - y, finFront(d.z) + 0.06] };
   });

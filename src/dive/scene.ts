@@ -31,6 +31,7 @@ import type { Room } from './builder';
 import { buildAlerta } from './alerta';
 import { buildLupa } from './lupa';
 import { buildPortao } from './portao';
+import { buildSample } from './sample';
 import { Car } from './car';
 import { buildCardex } from './cardex';
 import { buildCorridor } from './corridor';
@@ -43,7 +44,7 @@ import type { Space, Vec3 } from './views';
 
 export const BACKGROUND = 0x08090a;
 
-const BUILD: Record<Space, () => Room> = { sala: buildRoom, foto: buildGallery, proj: buildCorridor, cardex: buildCardex, alerta: buildAlerta, lupa: buildLupa, portao: buildPortao };
+const BUILD: Record<Space, () => Room> = { sala: buildRoom, foto: buildGallery, proj: buildCorridor, cardex: buildCardex, alerta: buildAlerta, lupa: buildLupa, portao: buildPortao, sample: buildSample };
 
 export interface DiveOptions {
   /** Fração das barrinhas desenhadas, 0..1 */

@@ -21,7 +21,7 @@ export const projectSign = (i: number): Line[] =>
 /** Letras por linha nas pedras das salas de projeto */
 export const STONE_COLS = 24;
 
-const [cardex, alerta, portao, lupa] = projects.items;
+const [cardex, alerta, portao, lupa, sample] = projects.items;
 const sentences = (text: string): string[] => text.split(/(?<=\.) /);
 /** Descrição em frases; a segunda explica a Pokédex antes de chegar aos carros */
 const [what, how, ...rest] = sentences(cardex.description);
@@ -107,6 +107,23 @@ export const lupaRight: Line[] = [
   ...lupa.stack.filter((item) => !item.startsWith('[')).flatMap((item) => wrap(item, STONE_COLS)),
   ...map.flatMap((text) => [gap, ...wrap(text, STONE_COLS)]),
 ];
+
+// Uma frase só: ela se parte onde a leitura vira conta.
+const [reads, measures] = sample.description.split(/, (?=calcula)/);
+
+/** Pedra esquerda da SampleView: o que é */
+export const sampleLeft: Line[] = [...title(sample.title), ...wrap(sample.context, STONE_COLS), gap, ...wrap(`${reads}.`, STONE_COLS)];
+
+/** Pedra direita: do que é feito */
+export const sampleRight: Line[] = [
+  ...title('Stack'),
+  ...sample.stack.flatMap((item) => wrap(item, STONE_COLS)),
+  gap,
+  ...wrap(measures ?? '', STONE_COLS),
+];
+
+/** O que o painel do microscópio mostra, dois nomes de cada lado; o último é o de risco */
+export const samplePanel = ['LEITURA', 'MÁSCARA', 'VOLUME', 'RISCO'];
 
 /** Pilar esquerdo: quem é */
 export const aboutLeft: Line[] = [
