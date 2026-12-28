@@ -184,7 +184,7 @@ export function buildRoom(seed = 2077): Room {
   };
   const about: Placed[] = [
     { marks: inscribe(aboutLeft, ABOUT_COLS, ABOUT_W, 'FOCO', 17), at: onPillar(-1) },
-    { marks: inscribe(aboutRight, ABOUT_COLS, ABOUT_W, 'YOLO', 29), at: onPillar(1) },
+    { marks: inscribe(aboutRight, ABOUT_COLS, ABOUT_W, 'FOTOGRAFIA', 29), at: onPillar(1) },
   ];
   // Nome gravado sobre cada entrada, no meio da verga.
   const sign = (text: string, cx: number, y: number, z: number, seed: number): Placed => {
