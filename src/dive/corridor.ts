@@ -55,7 +55,7 @@ function floorLight(x: number, z: number): number {
 
 export function buildCorridor(seed = 1337): Room {
   const rnd = mulberry32(seed);
-  const b = new Builder(rnd, 360_000);
+  const b = new Builder(rnd, 420_000);
   const boxes: OccluderBox[] = [];
   const { span, box, put, dust, ridge, quad, crumble, rain } = makeKit(b, boxes);
 

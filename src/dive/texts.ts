@@ -21,7 +21,7 @@ export const projectSign = (i: number): Line[] =>
 /** Letras por linha nas pedras das salas de projeto */
 export const STONE_COLS = 24;
 
-const [cardex, alerta] = projects.items;
+const [cardex, alerta, , lupa] = projects.items;
 const sentences = (text: string): string[] => text.split(/(?<=\.) /);
 /** Descrição em frases; a segunda explica a Pokédex antes de chegar aos carros */
 const [what, how, ...rest] = sentences(cardex.description);
@@ -66,6 +66,18 @@ const SIGNS = '<>/{}[]#%+=*&$;:|01';
 export const alertaStream = [...`${alerta.stack.join('')}${alerta.description}`.toUpperCase().replace(/[^\p{L}\d]/gu, '')].flatMap((char, i) =>
   i % 2 ? [char, SIGNS[(i * 7) % SIGNS.length]] : [char],
 );
+
+const [reports, ...map] = sentences(lupa.description);
+
+/** Pedra esquerda da Lupa: o que é */
+export const lupaLeft: Line[] = [...title(lupa.title), ...wrap(lupa.context, STONE_COLS), gap, ...wrap(reports, STONE_COLS)];
+
+/** Pedra direita: do que é feito. O que ainda está por preencher não vai para a pedra. */
+export const lupaRight: Line[] = [
+  ...title('Stack'),
+  ...lupa.stack.filter((item) => !item.startsWith('[')).flatMap((item) => wrap(item, STONE_COLS)),
+  ...map.flatMap((text) => [gap, ...wrap(text, STONE_COLS)]),
+];
 
 /** Pilar esquerdo: quem é */
 export const aboutLeft: Line[] = [

@@ -713,7 +713,7 @@ Pedidos: seguir a planta ("para os projetos siga a imagem, como sera mais compli
 - **Cardex (`cardex.ts`):** paredes como um arquivo de cards, uma prensa de concreto suspensa sobre o carro e duas pedras com os textos de `src/content.ts`.
 - **Carro (`car.ts`):** 40 mil pontos tirados do STL por `scripts/stl_para_pontos.py` (75 MB viram 526 KB, em `public/dive/carro.bin`). Só ficam os pontos visíveis por fora, com mais deles nas quinas. Ele se monta na chegada, gira devagar e tem falhas: pedaços que se soltam e voltam, e uma linha de leitura. Com movimento reduzido fica parado. O STL original não entra no repositório.
 - As ferramentas de concreto que as salas dividem foram para `kit.ts`, sem mudar o Salão.
-- **Próximas etapas, uma sala por vez:** Lupa, PortãoZero, SampleView. A porta do SampleView fica atrás da lâmina do PortãoZero: a viagem até ela vai precisar de curva.
+- **Próximas etapas, uma sala por vez:** PortãoZero, SampleView. A porta do SampleView fica atrás da lâmina do PortãoZero: a viagem até ela vai precisar de curva.
 
 ### Ala de Projetos, etapa 2: Alerta Enchente
 
@@ -724,3 +724,14 @@ Pedidos: "troque o lugar da lupa pelo alerta enchente, e para essa sala simule r
 - **Gotas:** descem, param e descem de novo. Sobre as letras são só um fio fraco, para o texto vir primeiro.
 - **O que se move** é uma lista à parte (`Flow` em `builder.ts`, ramo FLOW em `shaders.ts`): cada barrinha tem o próprio percurso, e a placa de vídeo faz a conta. Com movimento reduzido tudo para.
 - As duas pedras de texto são as mesmas em todas as salas de projeto (`stones.ts`).
+
+### Ala de Projetos, etapa 3: Lupa
+
+Pedido: "vamos agora para Lupa, simule uma favela no chao, com morros a sua volta". A planta já pedia "no chão um reflexo simulando uma comunidade (reflexo justo como no salão)".
+
+- **Sala (`lupa.ts`):** quem entra fica no alto de uma laje. Embaixo, as casas se apertam nas duas margens de um córrego preto, que as reflete; dos lados e no fundo sobem os morros. Uma escadaria com postes de luz sobe o do fundo, no eixo do olhar, e vigas de concreto fecham o alto.
+- **Casas:** cerca de 350, cada uma com andares, janelas, laje e às vezes caixa d'água, ferro de espera ou antena. Diante das pedras elas ficam baixas, para não tapar o texto.
+- **Relatos:** as colunas de luz com mira em volta são os alertas do app no mapa.
+- **No celular** metade das janelas e das beiradas de laje nunca é cortada, para as casas não sumirem.
+- O item `[TECNOLOGIAS]`, ainda por preencher em `src/content.ts`, não vai para a pedra.
+- **Cuidado:** a cena espelha também os blocos que escondem o que está atrás. Numa sala com água, nenhum bloco pode descer muito abaixo dela, ou o espelho dele sobe na frente de tudo.
