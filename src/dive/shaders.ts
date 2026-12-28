@@ -9,7 +9,7 @@ precision highp float;
 in vec2 position;   // x: -0.5..0.5, y: 0..1
 in vec3 a_pos;      // base da barrinha
 in vec4 a_dim;      // largura, altura, luz, semente
-in vec4 a_fx;       // vermelho, sobe, pulsa, glitch
+in vec4 a_fx;       // vermelho, sobe, pulsa, letra
 
 uniform mat4 u_viewProj;
 uniform vec2 u_res;      // px do buffer
@@ -49,8 +49,11 @@ void main() {
   // Tremulação: respiração lenta mais um salto curto e raro.
   float slot = floor(t * 9.0 + seed * 37.0);
   float jump = step(0.985 - 0.12 * u_warp, hash(slot * 1.37 + seed * 511.0));
+  // Letra treme bem menos, para continuar legível.
+  float text = a_fx.w;
+  jump *= mix(1.0, step(0.9, hash(slot * 0.71 + seed * 97.0)), text);
   p.y += jump * (hash(slot + seed) - 0.5) * 0.25;
-  h *= 1.0 + 0.18 * sin(t * (0.8 + 2.4 * seed) + seed * 40.0) + jump * 1.5;
+  h *= 1.0 + mix(0.18, 0.04, text) * sin(t * (0.8 + 2.4 * seed) + seed * 40.0) + jump * 1.5;
 
   // Viagem: o sinal escorre na vertical e fiadas inteiras saem do lugar.
   h *= 1.0 + u_warp * (2.0 + 9.0 * hash(seed * 23.0));
@@ -68,11 +71,11 @@ void main() {
   light *= 1.0 - 0.68 * u_warp;
   light *= exp(-pow(max(d - 6.0, 0.0) * u_fog, 1.3));
   // Perto demais da lente: some, em vez de virar um bloco. Fios altos e poeira somem antes.
-  float loose = max(step(0.4, a_dim.y), step(0.01, a_fx.y));
+  float loose = (1.0 - text) * max(step(0.4, a_dim.y), step(0.01, a_fx.y));
   light *= smoothstep(mix(0.8, 3.0, loose), mix(2.2, 7.0, loose), d);
 
   // Largura mínima de 1 px: o que falta de largura vira menos brilho.
-  float wpx = a_dim.x * u_size * u_focal / max(d, 0.01);
+  float wpx = a_dim.x * mix(u_size, 1.0, text) * u_focal / max(d, 0.01);
   float wdraw = max(wpx, 1.05 * u_px);
   light *= mix(1.0, clamp(wpx / wdraw, 0.0, 1.0), 0.35);
 

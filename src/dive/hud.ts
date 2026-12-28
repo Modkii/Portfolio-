@@ -28,7 +28,8 @@ interface Marker {
 }
 
 /** Folga até a borda da tela, em px: em cima e embaixo ficam os textos. */
-const EDGE = { x: 30, top: 84, bottom: 104 };
+const EDGE = { x: 30, top: 84, bottom: 124 };
+const BUTTON = 52; // altura do botão, igual a .dive-marker
 
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 
@@ -124,14 +125,20 @@ export class Hud {
     const w = innerWidth;
     const h = innerHeight;
     const k = 1 - Math.exp(-12 * dt);
+    const spots = this.markers.map((m) => {
+      const p = scene.project(m.exit.at);
+      // Atrás da câmera a projeção espelha: vale só o lado.
+      const px = p.front ? p.x : p.x < w / 2 ? w : 0;
+      const side = px < EDGE.x ? 'left' : px > w - EDGE.x ? 'right' : p.y < EDGE.top ? 'up' : p.y > h - EDGE.bottom ? 'down' : '';
+      return { m, side, x: clamp(px, EDGE.x, w - EDGE.x), y: clamp(p.y, EDGE.top, h - EDGE.bottom) };
+    });
+    // Dois caminhos na mesma borda: empilha, para os botões não se cobrirem.
+    for (const side of ['left', 'right']) {
+      const pile = spots.filter((s) => s.side === side).sort((a, b) => b.y - a.y);
+      for (let i = 1; i < pile.length; i++) pile[i].y = Math.min(pile[i].y, pile[i - 1].y - BUTTON);
+    }
     scene.setMarkers(
-      this.markers.map((m) => {
-        const p = scene.project(m.exit.at);
-        // Atrás da câmera a projeção espelha: vale só o lado.
-        const px = p.front ? p.x : p.x < w / 2 ? w : 0;
-        const x = clamp(px, EDGE.x, w - EDGE.x);
-        const y = clamp(p.y, EDGE.top, h - EDGE.bottom);
-        const side = px < EDGE.x ? 'left' : px > w - EDGE.x ? 'right' : p.y < EDGE.top ? 'up' : p.y > h - EDGE.bottom ? 'down' : '';
+      spots.map(({ m, side, x, y }) => {
         if (m.el.dataset.edge !== side) m.el.dataset.edge = side;
         m.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
         const hot = m.el.matches(':hover, :focus-visible');

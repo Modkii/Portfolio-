@@ -19,6 +19,12 @@ export interface View {
   pos: Vec3;
   target: Vec3;
   fov: number;
+  /**
+   * Tela em pé, onde a cena não cabe na largura: a câmera recua para `pos` e,
+   * ao virar para um dos lados, a lente fecha até `fov` para ler. O giro para
+   * em `yaw` graus, de frente para o texto.
+   */
+  tall?: { pos: Vec3; fov: number; yaw: number };
   /** Giro máximo em graus, a partir do enquadramento */
   look: LookLimits;
   /** Vizinhos alcançáveis; todo caminho tem volta */
@@ -49,7 +55,7 @@ export const views: View[] = [
     look: { left: 38, right: 38, up: 16, down: 12 },
     links: [
       { to: 'entrada', aim: [-31, -3] },
-      { to: 'pilares', at: [0, 1.9, -17] },
+      { to: 'sobre', at: [0, 1.9, -17] },
       { to: 'escada', aim: [31, -3] },
     ],
   },
@@ -61,31 +67,32 @@ export const views: View[] = [
     fov: 58,
     look: { left: 34, right: 34, up: 16, down: 10 },
     links: [
-      { to: 'pilares', aim: [-14, -17] },
+      { to: 'sobre', aim: [-14, -17] },
       { to: 'salao', aim: [14, -17] },
     ],
   },
   {
-    id: 'pilares',
-    label: 'Pilares',
-    pos: [0, 1.6, -15.5],
-    target: [0, 7.2, -29],
+    id: 'sobre',
+    label: 'Sobre',
+    pos: [0, 2, -19.5],
+    target: [0, 5.3, -27],
     fov: 62,
-    look: { left: 34, right: 34, up: 12, down: 20 },
+    tall: { pos: [0, 2, -15.5], fov: 46, yaw: 21 },
+    look: { left: 34, right: 34, up: 14, down: 20 },
     links: [
-      { to: 'salao', aim: [-31, -9] },
-      { to: 'monolito', at: [0, 2, -27.5] },
-      { to: 'escada', aim: [31, -9] },
+      { to: 'salao', aim: [-29, -20] },
+      { to: 'contato', at: [0, 2.3, -28.5] },
+      { to: 'escada', aim: [29, -20] },
     ],
   },
   {
-    id: 'monolito',
-    label: 'Monólito',
-    pos: [0, 2.7, -24.5],
-    target: [0, 4.6, -34],
+    id: 'contato',
+    label: 'Contato',
+    pos: [0, 3.1, -27.4],
+    target: [0, 5.1, -34],
     fov: 56,
     look: { left: 34, right: 34, up: 14, down: 14 },
-    links: [{ to: 'pilares', aim: [0, -18] }],
+    links: [{ to: 'sobre', aim: [0, -18] }],
   },
 ];
 

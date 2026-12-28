@@ -1,0 +1,132 @@
+/**
+ * Escrita na pedra: texto de verdade, na fonte do site, feito de barrinhas.
+ * Cada letra é cortada em tiras verticais e cada trecho com tinta vira uma
+ * barrinha. De longe parece uma linha de dados; de perto, dá para ler.
+ */
+import { hash2 } from './noise';
+
+export const FONT = '500 100px "JetBrains Mono"';
+/** Tiras por letra, e a largura da letra em relação ao corpo (fonte mono) */
+const STRIPS = 9;
+const ADVANCE = 0.6;
+const PX = 8; // px por tira no desenho de amostra
+const EM = (STRIPS * PX) / ADVANCE;
+const FOOT = 1.05; // linha de base, em corpos a partir do topo
+
+export interface Line {
+  text: string;
+  /** 1 é o corpo normal; títulos usam 2 */
+  scale?: number;
+}
+
+export interface Mark {
+  /** Metros a partir da borda esquerda, e do topo do texto até o pé da linha */
+  x: number;
+  y: number;
+  /** Altura da base da barrinha acima do pé da linha */
+  up: number;
+  w: number;
+  h: number;
+  light: number;
+  red: boolean;
+  /** Barrinha apagada no fim da linha: dá textura, pode faltar no celular */
+  dust: boolean;
+}
+
+/** Trechos com tinta de uma letra: [tira, topo, base], em corpos (em). */
+type Run = [number, number, number];
+
+const cache = new Map<string, Run[]>();
+let ctx: CanvasRenderingContext2D | null = null;
+
+function runsOf(char: string): Run[] {
+  const known = cache.get(char);
+  if (known) return known;
+  const w = STRIPS * PX;
+  const h = Math.ceil(EM * 1.4);
+  if (!ctx) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    ctx = c.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('Canvas 2D indisponível para desenhar a escrita');
+    ctx.font = FONT.replace('100px', `${EM}px`);
+    ctx.textBaseline = 'alphabetic';
+  }
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillText(char, 0, EM * FOOT);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const runs: Run[] = [];
+  for (let s = 0; s < STRIPS; s++) {
+    let top = -1;
+    for (let y = 0; y <= h; y++) {
+      let ink = 0;
+      if (y < h) for (let i = 0; i < PX; i++) ink += data[(y * w + s * PX + i) * 4 + 3];
+      const on = ink > PX * 255 * 0.45;
+      if (on && top < 0) top = y;
+      else if (!on && top >= 0) {
+        if (y - top > 2) runs.push([s, top / EM, y / EM]);
+        top = -1;
+      }
+    }
+  }
+  cache.set(char, runs);
+  return runs;
+}
+
+/** Quebra o texto em linhas de até `cols` letras, sem cortar palavras. */
+export function wrap(text: string, cols: number): Line[] {
+  const out: string[] = [];
+  let line = '';
+  for (const word of text.replace(/\s+/g, ' ').trim().split(' ')) {
+    if (line && line.length + 1 + word.length > cols) {
+      out.push(line);
+      line = word;
+    } else line = line ? `${line} ${word}` : word;
+  }
+  if (line) out.push(line);
+  // Separador que sobrou no fim da linha não diz nada na pedra.
+  return out.map((text) => ({ text: text.replace(/ ·$/, '') }));
+}
+
+/**
+ * Escreve as linhas numa área de `cols` letras e `width` metros. `red` é a
+ * única palavra em vermelho, como a rubrica das inscrições antigas.
+ */
+export function inscribe(lines: Line[], cols: number, width: number, red: string, seed: number): Mark[] {
+  const marks: Mark[] = [];
+  const advance = width / cols;
+  const leading = (advance / ADVANCE) * 1.5;
+  let y = 0;
+  let painted = false;
+  for (const [r, { text, scale = 1 }] of lines.entries()) {
+    const adv = advance * scale;
+    const em = adv / ADVANCE;
+    const strip = adv / STRIPS;
+    let col = 0;
+    for (const [i, word] of text.toUpperCase().split(' ').entries()) {
+      const isRed = !painted && word.replace(/[^\p{L}]/gu, '') === red;
+      if (isRed) painted = true;
+      // Cada palavra com uma força, como sinal que chega desigual.
+      const power = 0.86 + 0.36 * hash2(i * 3 + seed, r + 11);
+      for (const char of word) {
+        for (const [s, a, b] of runsOf(char)) {
+          const n = hash2(col * STRIPS + s, r * 7 + seed);
+          marks.push({ x: col * adv + (s + 0.5) * strip, y: y + FOOT * em, up: (FOOT - b) * em, w: strip * 0.82, h: (b - a) * em * (0.94 + 0.1 * n), light: power * (0.92 + 0.3 * n), red: isRed, dust: false });
+        }
+        col++;
+      }
+      col++;
+    }
+    // Resto da linha: sinal quase apagado.
+    if (text && scale === 1) {
+      for (let x = (col + 0.5) * STRIPS; x < cols * STRIPS; x += 1.6) {
+        if (hash2(Math.floor(x / 7) + seed, r + 50) < 0.45) continue;
+        const n = hash2(x + seed, r + 90);
+        marks.push({ x: x * strip, y: y + FOOT * em, up: 0, w: strip * 0.82, h: em * (0.4 + 0.35 * n), light: 0.07 + 0.1 * n, red: false, dust: true });
+      }
+    }
+    y += leading * scale * (text ? 1 : 0.6);
+  }
+  return marks;
+}

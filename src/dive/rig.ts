@@ -4,7 +4,7 @@
  * curva. Com movimento reduzido vira um corte com fade.
  */
 import type { Exit } from './hud';
-import type { LookControl } from './look';
+import type { LookControl, LookLimits } from './look';
 import { views, type Vec3, type View } from './views';
 
 /** Posição e direção da câmera; ângulos em radianos, fov em graus. */
@@ -24,16 +24,22 @@ const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** Seno integrado: sai e chega com velocidade e aceleração suaves. */
 const easeInOut = (t: number): number => t - Math.sin(t * Math.PI * 2) / (Math.PI * 2);
 
+const TALL = 0.8; // proporção abaixo da qual a tela conta como em pé
+
+const placeOf = (v: View, aspect: number): Vec3 => (v.tall && aspect < TALL ? v.tall.pos : v.pos);
+const limitsOf = (v: View, aspect: number): LookLimits => (v.tall && aspect < TALL ? { ...v.look, left: v.tall.yaw, right: v.tall.yaw } : v.look);
+
 /** Enquadramento do ponto para a proporção atual da tela. */
 export function framing(v: View, aspect: number): Pose {
   const { target } = v;
-  const dx = target[0] - v.pos[0];
-  const dy = target[1] - v.pos[1];
-  const dz = target[2] - v.pos[2];
+  const pos = placeOf(v, aspect);
+  const dx = target[0] - pos[0];
+  const dy = target[1] - pos[1];
+  const dz = target[2] - pos[2];
   // No retrato abre o campo vertical, para caber uma largura mínima da cena.
   const need = (2 * Math.atan(Math.tan(23 * RAD) / aspect)) / RAD;
   return {
-    pos: v.pos,
+    pos,
     yaw: Math.atan2(-dx, -dz),
     pitch: Math.atan2(dy, Math.hypot(dx, dz)),
     fov: Math.min(Math.max(v.fov, need), 84),
@@ -53,10 +59,17 @@ function turned(base: Pose, yaw: number, pitch: number): Pose {
   };
 }
 
+/** Tela em pé: fecha a lente conforme a câmera vira para o texto de um lado. */
+function reading(v: View, aspect: number, pose: Pose, yaw: number): Pose {
+  if (!v.tall || aspect >= TALL) return pose;
+  const t = Math.min(1, Math.max(0, Math.abs(yaw) / v.tall.yaw - 0.25) / 0.75);
+  return { ...pose, fov: lerp(pose.fov, v.tall.fov, t * t * (3 - 2 * t)) };
+}
+
 /** Caminhos do ponto, com o lugar do marcador e o giro até ele. */
 export function exitsOf(v: View, aspect: number): Exit[] {
   const base = framing(v, aspect);
-  const [x, y, z] = v.pos;
+  const [x, y, z] = base.pos;
   return v.links.map((l) => {
     if ('aim' in l) {
       const yaw = base.yaw - l.aim[0] * RAD;
@@ -104,6 +117,15 @@ export class Rig {
     look.reset(views[start].look);
   }
 
+  /** Nova proporção da tela. Devolve true se o ponto mudou de enquadramento. */
+  fit(aspect: number): boolean {
+    const turned = aspect < TALL !== this.aspect < TALL;
+    this.aspect = aspect;
+    if (!turned || !this.view.tall || this.travel) return false;
+    this.look.reset(limitsOf(this.view, aspect));
+    return true;
+  }
+
   get view(): View {
     return views[this.current];
   }
@@ -123,18 +145,18 @@ export class Rig {
     // Respiração: a câmera nunca fica parada de verdade.
     this.calm = Math.min(1, this.calm + dt / 2);
     const sway = this.reducedMotion ? 0 : this.calm;
-    this.pose = turned(
+    const pose = turned(
       framing(this.view, this.aspect),
       this.look.yaw + sway * 0.35 * Math.sin(time * 0.37),
       this.look.pitch + sway * 0.22 * Math.sin(time * 0.53 + 1),
     );
-    return this.pose;
+    return (this.pose = reading(this.view, this.aspect, pose, this.look.yaw));
   }
 
   private arrive(tr: Travel): void {
     this.current = tr.to;
     this.calm = 0;
-    this.look.reset(this.view.look);
+    this.look.reset(limitsOf(this.view, this.aspect));
   }
 
   private advance(tr: Travel, dt: number): Pose {

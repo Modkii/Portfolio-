@@ -1,7 +1,9 @@
 import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/500.css';
 import './dive.css';
 
 import { Hud } from './hud';
+import { FONT } from './inscription';
 import { LookControl } from './look';
 import { exitsOf, Rig } from './rig';
 import { DiveScene } from './scene';
@@ -17,6 +19,9 @@ const params = new URLSearchParams(location.search);
 const stage = document.querySelector<HTMLElement>('#stage');
 const canvas = document.querySelector<HTMLCanvasElement>('#dive');
 if (!stage || !canvas) throw new Error('#stage ou #dive não encontrado em deep-dive.html');
+
+// A escrita é desenhada com a fonte do site: espera por ela, mas não para sempre.
+await Promise.race([document.fonts.load(FONT, 'AÇ'), new Promise((done) => setTimeout(done, 3000))]);
 
 const phone = matchMedia('(pointer: coarse)').matches;
 const n = Number(params.get('n'));
@@ -49,9 +54,10 @@ function travel(to: number, back = false): void {
 }
 
 function resize(): void {
-  rig.aspect = dive.resize();
+  // Celular girado: o ponto pode ter outro lugar, e os marcadores vão junto.
+  if (rig.fit(dive.resize())) hud.arrive(rig.current, exitsOf(rig.view, rig.aspect), false);
 }
-rig.aspect = dive.resize();
+rig.fit(dive.resize());
 hud.arrive(start, exitsOf(rig.view, rig.aspect), false);
 addEventListener('resize', resize);
 

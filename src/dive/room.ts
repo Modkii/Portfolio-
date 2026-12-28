@@ -7,6 +7,8 @@
  * O corredor vai de z = 16 a 2; o salão, de z = 2 a -40.
  */
 import { views } from './views';
+import { inscribe, type Mark } from './inscription';
+import { ABOUT_COLS, aboutLeft, aboutRight, CONTACT_COLS, contactLines } from './texts';
 import { clamp01, fbm, hash2, mix, mulberry32, noise2, smoothstep, type Rng } from './noise';
 
 /** Caixa preta que só esconde o que está atrás. */
@@ -24,6 +26,8 @@ export interface OccluderTube {
 
 export interface Room {
   count: number;
+  /** As primeiras são letras: nunca podem faltar, em nenhuma qualidade */
+  keep: number;
   pos: Float32Array;
   dim: Float32Array;
   fx: Uint8Array;
@@ -38,7 +42,9 @@ const TAU = Math.PI * 2;
 
 export const STAIR = { x0: 4.4, x1: 12.6, z0: -13.5, steps: 18, rise: 0.4, run: 0.78, shift: 0.3 };
 const DAIS = { x: 7.5, z0: -29, z1: -39, y: 1.05 };
-export const MONO = { x: 0, y0: 2.3, y1: 8.1, z: -34, w: 2.3, d: 0.8 };
+export const MONO = { x: 0, y0: 2.3, y1: 8.1, z: -34, w: 2.9, d: 0.8 };
+/** Pilares suspensos: base e topo do eixo (x espelhado), e os raios */
+const PILLAR = { a: [3.3, 2.5, -26.5], c: [9.0, 18, -28.5], ra: 1.35, rc: 2.2 } as const;
 
 /** Altura do chão: relevo suave, com parte dele em patamares, como dados. */
 export function ground(x: number, z: number): number {
@@ -109,12 +115,12 @@ class Builder {
 
   constructor(readonly rnd: Rng) {}
 
-  add(x: number, y: number, z: number, w: number, h: number, light: number, red = 0, rise = 0, pulse = 0): void {
+  add(x: number, y: number, z: number, w: number, h: number, light: number, red = 0, rise = 0, pulse = 0, text = 0): void {
     if (this.count >= MAX || light < 0.01) return;
     const i = this.count++;
     this.pos.set([x, y, z], i * 3);
     this.dim.set([w, h, light, this.rnd()], i * 4);
-    this.fx.set([red * 255, rise * 255, pulse * 255, 0], i * 4);
+    this.fx.set([red * 255, rise * 255, pulse * 255, text * 255], i * 4);
   }
 
   /** Barrinha comum: tamanho sorteado, com poucas grandes e poucas muito altas. */
@@ -202,6 +208,44 @@ export function buildRoom(seed = 2077): Room {
     const h = hash2(Math.floor(u / cu) + salt * 131, Math.floor(y / cy) + salt * 57);
     return h < lit ? 0.25 + 0.75 * (h / lit) : 0.06;
   };
+
+  /* Escrita: vem primeiro na lista, para nunca ser rareada ----------- */
+  type Placed = { marks: Mark[]; at: (x: number, y: number) => [number, number, number] };
+  const contact: Placed = {
+    marks: inscribe(contactLines, CONTACT_COLS, MONO.w - 0.24, 'CONSTRUIR', 5),
+    at: (x, y) => [MONO.x - MONO.w / 2 + 0.12 + x, MONO.y1 - 0.12 - y, MONO.z + MONO.d / 2 + 0.03],
+  };
+  const ABOUT_W = 2.05;
+  const onPillar = (side: number): Placed['at'] => (x, y) => {
+    const h = 8.6 - y;
+    const k = (h - PILLAR.a[1]) / (PILLAR.c[1] - PILLAR.a[1]);
+    const r = mix(PILLAR.ra, PILLAR.rc, k) * 1.02;
+    // Virado para quem está no eixo da sala, com curva mais aberta que a do
+    // pilar: nas pontas a linha sairia de vista.
+    const face = -side * 0.5;
+    const bend = r * 1.9;
+    const turn = face + (x - ABOUT_W / 2) / bend;
+    return [
+      side * mix(PILLAR.a[0], PILLAR.c[0], k) + Math.sin(face) * (r - bend) + Math.sin(turn) * bend,
+      h,
+      mix(PILLAR.a[2], PILLAR.c[2], k) + Math.cos(face) * (r - bend) + Math.cos(turn) * bend,
+    ];
+  };
+  const about: Placed[] = [
+    { marks: inscribe(aboutLeft, ABOUT_COLS, ABOUT_W, 'FOCO', 17), at: onPillar(-1) },
+    { marks: inscribe(aboutRight, ABOUT_COLS, ABOUT_W, 'YOLO', 29), at: onPillar(1) },
+  ];
+  const put = ({ marks, at }: Placed, faint: boolean): void => {
+    for (const m of marks) {
+      if (m.dust !== faint) continue;
+      const [x, y, z] = at(m.x, m.y);
+      b.add(x, y + m.up, z, m.w, m.h, m.light, m.red ? 1 : 0, 0, 0, 1);
+    }
+  };
+  const dust = (p: Placed): void => put(p, true);
+  for (const p of [contact, ...about]) put(p, false);
+  const keep = b.count;
+  b.part('escrita');
 
   /* Chão ---------------------------------------------------------- */
   b.scatter(34 * 43, 175, () => {
@@ -364,23 +408,7 @@ export function buildRoom(seed = 2077): Room {
   /* Monólito: objeto de interesse, com linhas de dados -------------- */
   const M = MONO;
   box(M.x - M.w / 2, M.x + M.w / 2, M.y0, M.y1, M.z - M.d / 2, M.z + M.d / 2);
-  const rows = Math.floor((M.y1 - M.y0) / 0.155);
-  for (let r = 0; r < rows; r++) {
-    const y = M.y0 + 0.06 + r * 0.155;
-    const blank = hash2(r, 901) < 0.14;
-    for (let i = 0; i < 175; i++) {
-      const u = rnd();
-      // Palavras: trechos acesos separados por vãos.
-      const word = hash2(Math.floor(u * 17 + hash2(r, 5) * 6), r + 400);
-      const end = 0.35 + 0.65 * hash2(r, 33);
-      const on = !blank && word > 0.24 && u < end;
-      const l = on ? mix(0.7, 1.15, hash2(Math.floor(u * 17), r + 90)) : 0.12;
-      if (!on && rnd() > 0.2) continue;
-      // Uma única palavra em vermelho, no terço de baixo.
-      const cut = r === 11 && on && u > 0.22 && u < 0.45 ? 1 : 0;
-      b.add(M.x - M.w / 2 + 0.08 + u * (M.w - 0.16), y, M.z + M.d / 2 + 0.03, 0.017, 0.085 + 0.03 * rnd(), l * (0.7 + 0.3 * rnd()), cut, 0, 1);
-    }
-  }
+  dust(contact);
   for (const side of [-1, 1]) {
     for (let i = 0; i < 1500; i++) {
       const y = span(M.y0, M.y1);
@@ -398,10 +426,9 @@ export function buildRoom(seed = 2077): Room {
 
   /* Pilares suspensos: os dois feixes de matéria acesa --------------- */
   for (const side of [-1, 1]) {
-    const a: [number, number, number] = [side * 4.5, 4.4, -26.5];
-    const c: [number, number, number] = [side * 9.4, 18, -28.5];
-    const ra = 0.95;
-    const rc = 2.1;
+    const { ra, rc } = PILLAR;
+    const a: [number, number, number] = [side * PILLAR.a[0], PILLAR.a[1], PILLAR.a[2]];
+    const c: [number, number, number] = [side * PILLAR.c[0], PILLAR.c[1], PILLAR.c[2]];
     tubes.push({ a, b: c, ra: ra * 0.93, rb: rc * 0.93 });
     const len = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
     b.scatter(len * 9.5, 330, () => {
@@ -412,10 +439,14 @@ export function buildRoom(seed = 2077): Room {
       const nz = Math.sin(ang);
       const facing = clamp01(nz * 0.75 + -side * nx * 0.55 + 0.1);
       const grain = 0.45 + 0.55 * fbm(ang * 1.6 + side * 3, k * 9, 3);
-      const l = facing * grain * smoothstep(0, 0.05, k) * mix(1.45, 0.14, smoothstep(0.1, 0.9, k));
+      // Face escrita: pedra escura, para as letras aparecerem.
+      const off = Math.atan2(Math.sin(ang - Math.PI / 2 - side * 0.5), Math.cos(ang - Math.PI / 2 - side * 0.5));
+      const face = (1 - smoothstep(0.78, 1.0, Math.abs(off))) * (1 - smoothstep(0.38, 0.47, k));
+      const l = facing * grain * smoothstep(0, 0.05, k) * mix(1.45, 0.14, smoothstep(0.1, 0.9, k)) * (1 - 0.94 * face);
       return [mix(a[0], c[0], k) + nx * r, mix(a[1], c[1], k) + nz * 0 + (rnd() - 0.5) * 0.1, mix(a[2], c[2], k) + nz * r, l];
     });
   }
+  about.forEach(dust);
   b.part('pilares');
 
   /* Teto: barrinhas penduradas em manchas ---------------------------- */
@@ -456,9 +487,10 @@ export function buildRoom(seed = 2077): Room {
   }
   b.part('poeira');
 
-  shuffle(b);
+  shuffle(b, keep);
   return {
     count: b.count,
+    keep,
     pos: b.pos.slice(0, b.count * 3),
     dim: b.dim.slice(0, b.count * 4),
     fx: b.fx.slice(0, b.count * 4),
@@ -470,9 +502,10 @@ export function buildRoom(seed = 2077): Room {
 
 /**
  * Embaralha as barrinhas: assim desenhar só as primeiras N rareia a sala
- * inteira por igual, e a qualidade pode mudar sem gerar nada de novo.
+ * inteira por igual, e a qualidade pode mudar sem gerar nada de novo. As letras
+ * (as `keep` primeiras) ficam de fora.
  */
-function shuffle(b: Builder): void {
+function shuffle(b: Builder, keep: number): void {
   const swap = (arr: Float32Array | Uint8Array, i: number, j: number, n: number): void => {
     for (let k = 0; k < n; k++) {
       const t = arr[i * n + k];
@@ -480,8 +513,8 @@ function shuffle(b: Builder): void {
       arr[j * n + k] = t;
     }
   };
-  for (let i = b.count - 1; i > 0; i--) {
-    const j = Math.floor(b.rnd() * (i + 1));
+  for (let i = b.count - 1; i > keep; i--) {
+    const j = keep + Math.floor(b.rnd() * (i - keep + 1));
     swap(b.pos, i, j, 3);
     swap(b.dim, i, j, 4);
     swap(b.fx, i, j, 4);

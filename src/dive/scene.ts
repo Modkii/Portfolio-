@@ -67,7 +67,8 @@ export class DiveScene {
     this.camera.rotation.order = 'YXZ';
 
     this.room = buildRoom();
-    this.drawn = Math.round(this.room.count * opts.density);
+    const { count, keep } = this.room;
+    this.drawn = keep + Math.round((count - keep) * opts.density);
 
     this.shared.u_motion.value = opts.reducedMotion ? 0 : 1;
     const barMaterial = new RawShaderMaterial({
