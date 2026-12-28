@@ -8,8 +8,12 @@ export default defineConfig(({ command }) => ({
   build: {
     target: 'es2022',
     rollupOptions: {
-      // O /lab é página de teste: existe no dev server, fica fora do build.
-      input: command === 'serve' ? { main: page('index.html'), lab: page('lab.html') } : { main: page('index.html') },
+      input: {
+        main: page('index.html'),
+        dive: page('deep-dive.html'),
+        // O /lab é página de teste: existe no dev server, fica fora do build.
+        ...(command === 'serve' ? { lab: page('lab.html') } : {}),
+      },
     },
   },
 }));
