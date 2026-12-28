@@ -20,6 +20,8 @@ uniform float u_size;    // compensa a densidade menor
 uniform float u_fog;
 uniform float u_px;      // px do buffer por px de CSS
 uniform float u_warp;    // 0 parado, 1 no meio da viagem
+uniform float u_mirror;  // 1 para o reflexo na água
+uniform float u_water;   // altura da água
 
 out vec3 v_color;
 out float v_y;
@@ -55,10 +57,25 @@ void main() {
   p.y += jump * (hash(slot + seed) - 0.5) * 0.25;
   h *= 1.0 + mix(0.18, 0.0, text) * sin(t * (0.8 + 2.4 * seed) + seed * 40.0) + jump * 1.5;
 
+  // Falha: de vez em quando uma fiada inteira da sala sai do lugar por um instante.
+  float beat = floor(t * 7.0);
+  float strip = floor(p.y * 1.6);
+  float slip = step(0.93, hash(beat * 3.1)) * step(0.8, hash(strip * 1.7 + beat * 5.3)) * step(0.001, u_motion) * (1.0 - text);
+  p.x += slip * (hash(strip + beat) - 0.5) * 0.5;
+
   // Viagem: o sinal escorre na vertical e fiadas inteiras saem do lugar.
   h *= 1.0 + u_warp * (2.0 + 9.0 * hash(seed * 23.0));
   float row = floor(p.y * 2.2) + floor(t * 14.0) * 7.0;
   p.x += u_warp * step(0.86, hash(row)) * (hash(row + 3.0) - 0.5) * 1.6;
+
+  if (u_mirror > 0.5) {
+    // Reflexo: espelha na água, estica e ondula por fiada.
+    float over = p.y - u_water;
+    h *= 1.7;
+    p.y = u_water - over - h;
+    p.x += sin(p.y * 3.1 + t * 0.9) * 0.035 + (hash(floor(p.y * 5.0)) - 0.5) * 0.12;
+    if (over < 0.0 || a_fx.y > 0.0) h = 0.0;
+  }
 
   vec4 lo = u_viewProj * vec4(p, 1.0);
   vec4 hi = u_viewProj * vec4(p + vec3(0.0, h, 0.0), 1.0);
@@ -73,6 +90,8 @@ void main() {
   light += jump * 0.25 * step(0.05, light);
   light *= 1.0 - 0.68 * u_warp;
   light *= exp(-pow(max(d - 6.0, 0.0) * u_fog, 1.3));
+  light *= 1.0 - 0.22 * u_mirror;
+  if (h <= 0.0) light = 0.0;
   // Perto demais da lente: some, em vez de virar um bloco. Fios altos e poeira somem antes.
   float loose = (1.0 - text) * max(step(0.4, a_dim.y), step(0.01, a_fx.y));
   light *= smoothstep(mix(0.8, 3.0, loose), mix(2.2, 7.0, loose), d);

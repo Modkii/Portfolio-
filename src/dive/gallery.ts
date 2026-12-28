@@ -6,7 +6,7 @@
  * Eixos como no Salão, com origem própria: entra-se em z = 24 e a fenda fica
  * em z = -84.
  */
-import { Builder, type OccluderBox, type Room } from './builder';
+import { Builder, onFace, type Face, type OccluderBox, type Room } from './builder';
 import { inscribe } from './inscription';
 import { hash2, mix, mulberry32, noise2, smoothstep } from './noise';
 import { PAIRS, views } from './views';
@@ -22,19 +22,8 @@ const SLIT = 0.8;
 /** Número da foto, gravado embaixo dela: largura e topo */
 const NUMBER = { w: 0.9, y: 2.95 };
 
-/** Face da frente de um bloco: `u` para a direita de quem olha, `out` para fora. */
-export interface Face {
-  x: number;
-  z: number;
-  /** Giro em torno do eixo vertical: a face se volta um pouco para o meio da nave */
-  yaw: number;
-}
-
+/** A face de cada bloco se volta um pouco para o meio da nave */
 export const faces: Face[] = PAIRS.flatMap((z) => [-1, 1].map((s) => ({ x: s * BLOCK.x, z, yaw: -s * BLOCK.toe })));
-
-export function onFace(f: Face, u: number, out: number): [number, number] {
-  return [f.x + Math.cos(f.yaw) * u + Math.sin(f.yaw) * out, f.z - Math.sin(f.yaw) * u + Math.cos(f.yaw) * out];
-}
 
 /**
  * Concreto de fôrma: tábuas em pé, concretagens de 2,7 m com junta escura e um
@@ -257,5 +246,5 @@ export function buildGallery(seed = 1964): Room {
   }
   b.part('poeira');
 
-  return b.finish(keep, { floor: { w: 120, d: 130, z: -34, height: () => 0 }, fog: 0.0085, boxes, tubes: [] });
+  return b.finish(keep, { floor: { w: 120, d: 130, z: -34 }, fog: 0.0085, boxes, tubes: [] });
 }

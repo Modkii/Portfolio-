@@ -1,16 +1,17 @@
 /**
- * Gera a sala por código: amostra superfícies (terreno, degraus, caixas,
- * cilindros) e devolve milhares de barrinhas verticais com a luz já calculada.
- * A densidade segue a luz: denso onde bate, ralo na sombra.
+ * O Salão, gerado por código: poucos volumes enormes de concreto, um rasgo de
+ * luz no teto e água preta dos dois lados do caminho. Amostra as superfícies e
+ * devolve milhares de barrinhas verticais com a luz já calculada; a densidade
+ * segue a luz: denso onde bate, ralo na sombra.
  *
  * Eixos em metros: x para a direita, y para cima, z negativo para o fundo.
  * O corredor vai de z = 16 a 2; o salão, de z = 2 a -40.
  */
-import { Builder, type OccluderBox, type OccluderTube, type Room } from './builder';
+import { Builder, onFace, type Face, type OccluderBox, type OccluderTube, type Room } from './builder';
 import { views } from './views';
 import { inscribe, type Mark } from './inscription';
 import { ABOUT_COLS, aboutLeft, aboutRight, CONTACT_COLS, contactLines, galleryName, projectsName } from './texts';
-import { clamp01, fbm, hash2, mix, mulberry32, noise2, smoothstep } from './noise';
+import { hash2, mix, mulberry32, noise2, smoothstep } from './noise';
 
 const TAU = Math.PI * 2;
 
@@ -21,50 +22,82 @@ const STAIR = { half: 4, z0: -13.2, steps: 14, rise: 0.56, run: 0.6, shift: 0.07
 const UPPER = { y: STAIR.steps * STAIR.rise, z: STAIR.z0 - STAIR.steps * STAIR.run };
 /** Portais em fila que levam aos Projetos */
 const GATES = [-17, -19.8, -22.6, -25.4];
-const DAIS = { x: 7.5, z0: -29, z1: -39, y: 1.05 };
+/** Tronco de pirâmide sob o monólito, com uma escada fina no eixo */
+const DAIS = { x: 9.5, z0: -26.6, z1: -40, y: 1.5, topX: 6.6, topZ: -29.8 };
+export const MONO = { x: 0, y0: 1.5, y1: 17, z: -35, w: 6.6, d: 1.6 };
+/** Pilares do Sobre: dois paralelepípedos virados para o eixo, sob o bloco suspenso */
+const PILLAR = { x: 5.4, z: -29.6, yaw: 0.35, w: 5.4, d: 5, y0: 0, y1: 17 };
+/** Massa suspensa sobre as pedras; acima dela, o rasgo de luz */
+const CROWN = { x: 17, z: -30, y0: 16.8, y1: 25.2 };
+const SKY = { x: 7.6, y: 28.6, z: -33 };
 /**
- * As pedras são muito maiores que o texto delas: a escrita fica embaixo, em
- * escala de gente, e a pedra continua subindo até sumir no preto.
+ * Teto: vigas enormes, cada uma mais baixa quanto mais perto de quem olha,
+ * cortadas ao meio por uma fenda no eixo. `y` é a face de baixo da viga; `up`, a
+ * do forro que vem atrás dela. Do Salão, a linha de visão até o letreiro da
+ * Fotografia passa rente por baixo de todas.
  */
-export const MONO = { x: 0, y0: 1.9, y1: 29, z: -35, w: 6.6, d: 1.6 };
-/** Pilares suspensos: base e topo do eixo (x espelhado), e os raios. Pendem para a frente, sobre quem olha. */
-const PILLAR = { a: [4.9, 1.5, -29.6], c: [9.6, 36, -21], ra: 3.0, rc: 6.2 } as const;
-/** Topo do texto em cada pedra; daí para cima, só linhas ilegíveis */
+const CLEFT = 2.8;
+const BEAMS = [
+  { z: -7, d: 1.8, y: 7.2, up: 13.6 },
+  { z: -12.5, d: 1.8, y: 11.4, up: 17.8 },
+  { z: -17.5, d: 1.8, y: 15.3, up: 15.3 },
+];
+const OVERHEAD = 9.8; // forro logo acima do Salão
+/** Altura do teto em cada z */
+function ceiling(z: number): number {
+  for (let i = BEAMS.length - 1; i >= 0; i--) {
+    const m = BEAMS[i];
+    if (z <= m.z) return z >= m.z - m.d ? m.y : m.up;
+  }
+  return OVERHEAD;
+}
+/** Duas lâminas de concreto na água, tombando sobre o caminho até encostar no teto */
+const FIN = { in: 4.6, out: 5.4, topIn: 2.5, topOut: 3.1, front: -13.6, back: -18.2, lean: 4.2, h: 13.6 };
+/** Paredes de fora: nascem longe e se deitam sobre quem passa */
+const LEAN = { foot: 19, slope: 0.5, z0: 1, z1: -12, top: 26 };
+/** Topo do texto em cada pedra */
 const TEXT_TOP = { mono: 9.3, pillar: 8.2 };
 
-/** Altura do chão: relevo suave, com parte dele em patamares, como dados. */
-export function ground(x: number, z: number): number {
-  let h = (fbm(x * 0.17 + 3, z * 0.17, 3) - 0.5) * 1.7 + (fbm(x * 0.7, z * 0.7 + 8, 2) - 0.5) * 0.28;
-  h = mix(h, Math.round(h / 0.16) * 0.16, 0.55);
-  // Plano no corredor, junto da escada e do estrado.
-  const flat = Math.max(
-    smoothstep(-1, 3, z),
-    smoothstep(5, 7, Math.abs(x)) * smoothstep(-8.5, -11.5, z),
-    smoothstep(-25, -28, z) * (1 - smoothstep(9, 12, Math.abs(x))),
-  );
-  return h * (1 - flat * 0.92);
+/** Espelhos d'água pretos dos dois lados do caminho do meio */
+export const WATER = -0.09;
+const POOL = { in: 1.3, out: 9, near: [-8.2, 0.6], far: [-26.4, -10.4] } as const;
+function wet(x: number, z: number): boolean {
+  const ax = Math.abs(x);
+  return ax > POOL.in && ax < POOL.out && ((z > POOL.near[0] && z < POOL.near[1]) || (z > POOL.far[0] && z < POOL.far[1]));
 }
 
-/** Feixe rasante que sai da direita, junto da escada, e atravessa o chão. */
-function sideBeam(x: number, z: number): number {
-  const dx = -0.982;
-  const dz = 0.19;
-  const px = x - 21;
-  const pz = z + 12.2;
-  const s = px * dx + pz * dz;
-  if (s < 0) return 0;
-  const t = px * -dz + pz * dx;
-  const w = 1.1 + s * 0.055;
-  const edge = 1 - smoothstep(0.72, 1, Math.abs(t) / w);
-  const rays = 0.45 + 0.75 * noise2((t / w) * 5 + 4, s * 0.05);
-  return (edge * rays * 1.45) / (1 + s * 0.026);
+/**
+ * Desgaste: pedaços da face somem no preto, em blocos de canto vivo, como um
+ * arquivo corrompido. Nada fica aceso por inteiro.
+ */
+function worn(u: number, y: number, salt: number): number {
+  const bu = Math.floor(u / 0.8 + 0.5 * hash2(Math.floor(y / 0.56), salt)) * 0.8;
+  const by = Math.floor(y / 0.56) * 0.56;
+  const n = noise2(bu * 0.3 + salt * 3.1, by * 0.38 + salt) + 0.22 * (hash2(bu * 5 + salt, by * 7) - 0.5);
+  return n < 0.4 ? 0.07 : n < 0.5 ? 0.4 : 1;
 }
 
-/** Claridade que vem do monólito pelo eixo central até a entrada. */
-function axisGlow(x: number, z: number): number {
-  const s = clamp01((z + 30) / 46);
-  const w = 1.2 + s * 1.9;
-  return (1 - smoothstep(0.35, 1, Math.abs(x + Math.sin(z * 0.2) * 0.5) / w)) * mix(0.75, 0.5, s);
+/**
+ * Parede de celas, como um arquivo de gente guardada: nichos pretos em grade, com
+ * o peitoril aceso; em alguns ainda correm linhas de dados.
+ */
+function cells(u: number, v: number, w: number, h: number, salt: number): number {
+  const cu = Math.floor(u / w);
+  const cv = Math.floor(v / h);
+  const fu = (u / w - cu) * w;
+  const fv = (v / h - cv) * h;
+  const id = hash2(cu + salt * 31, cv + salt * 13);
+  if (fu < 0.32 || fv < 0.3) return fv > 0.22 && fv < 0.3 && fu > 0.32 ? 1.5 * (0.3 + 0.7 * id) : 0.42;
+  if (id > 0.74) return hash2(Math.floor(v / 0.28), cu + salt) < 0.6 && fu < 0.5 + 1.2 * hash2(Math.floor(v / 0.28), cu + 9) ? 0.8 : 0.03;
+  return fu < 0.42 ? 0.5 : 0.03;
+}
+
+/** Concreto de tábuas deitadas: pranchas compridas, desencontradas, com veio. 0..1 */
+function plank(u: number, y: number, salt: number): number {
+  const row = Math.floor(y / 0.42);
+  const cell = Math.floor((u + 5 * hash2(row, salt)) / 4.2);
+  const tone = hash2(cell + salt * 17, row + salt * 5);
+  return (0.3 + 0.7 * tone) * (0.6 + 0.4 * noise2(u * 0.9 + salt, row * 3.7));
 }
 
 function pool(x: number, z: number, cx: number, cz: number, rx: number, rz: number): number {
@@ -86,23 +119,23 @@ function lane(x: number, z: number): number {
 }
 
 function floorLight(x: number, z: number): number {
-  // Buracos pretos de borda dura no meio do terreno.
-  const holes = smoothstep(0.45, 0.52, fbm(x * 0.24 + 11, z * 0.31 + 2, 3));
-  const patches = smoothstep(0.4, 0.72, fbm(x * 0.13 + 40, z * 0.16 + 7, 3));
-  const inHall = smoothstep(4, 0, z);
-  let l = 0.04 + inHall * holes * (0.07 + 0.2 * patches);
-  l += 0.8 * sideBeam(x, z) * (0.1 + 0.9 * smoothstep(0.38, 0.5, fbm(x * 0.36, z * 0.45 + 30, 2)));
-  l += axisGlow(x, z) * (0.4 + 0.6 * holes);
-  l += 0.5 * holes * pool(x, z, -7, -13, 4.5, 3.2);
-  l += 0.2 * pool(x, z, 0, -10, 3.2, 2.2) * holes;
-  // Resto de luz ao pé do Salão, para o chão não sumir ao olhar para baixo.
-  l += 0.12 * pool(x, z, 0, -5.5, 5.5, 2.6);
-  // Aos pés de quem entra no Salão o chão escurece: a luz está lá no fundo.
-  l *= mix(1, 0.24, smoothstep(-19, -9, z) * smoothstep(2, 0, z));
+  if (wet(x, z)) return 0;
+  const ax = Math.abs(x);
+  // Lajes de 2,4 m, com junta seca.
+  const sx = x / 2.4 + 0.5;
+  const jx = Math.abs(sx - Math.round(sx)) * 2.4;
+  const jz = Math.abs(z / 2.4 - Math.round(z / 2.4)) * 2.4;
+  const slab = jx < 0.04 || jz < 0.04 ? 0 : (0.4 + 0.6 * hash2(Math.floor(sx) + 30, Math.floor(z / 2.4) + 70)) * (0.55 + 0.45 * noise2(x * 1.5, z * 1.5));
+  // A luz do rasgo cai diante do estrado e morre em direção à entrada.
+  let l = 0.95 * pool(x, z, 0, -27, 9, 5) + 0.16 * smoothstep(24, 6, ax) * smoothstep(8, -6, z);
+  // Caminho do meio, entre as duas águas.
+  if (ax < POOL.in) l += 0.55 * smoothstep(12, -24, z) + 0.05;
+  l *= slab;
+  // Beirada da água: fio claro.
+  if (wet(x + (x < 0 ? -0.09 : 0.09), z) || wet(x - (x < 0 ? -0.09 : 0.09), z) || wet(x, z + 0.09) || wet(x, z - 0.09)) l += 0.55 * smoothstep(8, -14, z) + 0.12;
   // Corredor: duas manchas de luz rasante de cada lado.
-  l += 0.8 * pool(x + (z - 7) * 0.35, z, -5.6, 7, 0.9, 2.6);
-  l += 0.7 * pool(x - (z - 6) * 0.5, z, 6, 6, 0.9, 2.6);
-  return l * mix(1, 0.25, smoothstep(12, 17, Math.abs(x))) + 0.85 * lane(x, z);
+  l += 0.6 * (pool(x + (z - 7) * 0.35, z, -5.6, 7, 0.9, 2.6) + pool(x - (z - 7) * 0.35, z, 5.6, 7, 0.9, 2.6));
+  return l * mix(1, 0.3, smoothstep(13, 19, ax)) + 0.8 * lane(x, z);
 }
 
 export function buildRoom(seed = 2077): Room {
@@ -162,14 +195,11 @@ export function buildRoom(seed = 2077): Room {
     at: (x, y) => [MONO.x - CONTACT_W / 2 + x, TEXT_TOP.mono - y, MONO.z + MONO.d / 2 + 0.03],
   };
   const ABOUT_W = 2.2;
-  /** Ponto na pele do pilar, na altura h; `turn` 0 é a face voltada para o eixo da sala. */
-  const skin = (side: number, turn: number, h: number, out = 1.02): [number, number, number] => {
-    const k = (h - PILLAR.a[1]) / (PILLAR.c[1] - PILLAR.a[1]);
-    const r = mix(PILLAR.ra, PILLAR.rc, k) * out;
-    const ang = turn - side * 0.5;
-    return [side * mix(PILLAR.a[0], PILLAR.c[0], k) + Math.sin(ang) * r, h, mix(PILLAR.a[2], PILLAR.c[2], k) + Math.cos(ang) * r];
+  const pillars: Face[] = [-1, 1].map((side) => ({ x: side * PILLAR.x, z: PILLAR.z, yaw: -side * PILLAR.yaw }));
+  const onPillar = (side: number): Placed['at'] => (x, y) => {
+    const [px, pz] = onFace(pillars[side < 0 ? 0 : 1], (x - ABOUT_W / 2) * 1.18, PILLAR.d / 2 + 0.05);
+    return [px, TEXT_TOP.pillar - y, pz];
   };
-  const onPillar = (side: number): Placed['at'] => (x, y) => skin(side, (x - ABOUT_W / 2) / 3.5, TEXT_TOP.pillar - y);
   const about: Placed[] = [
     { marks: inscribe(aboutLeft, ABOUT_COLS, ABOUT_W, 'FOCO', 17), at: onPillar(-1) },
     { marks: inscribe(aboutRight, ABOUT_COLS, ABOUT_W, 'YOLO', 29), at: onPillar(1) },
@@ -215,31 +245,130 @@ export function buildRoom(seed = 2077): Room {
   const keep = b.count;
   b.part('escrita');
 
-  /* Chão ---------------------------------------------------------- */
-  b.scatter(34 * 43, 175, () => {
-    const x = span(-17, 17);
-    // Mais amostras perto das câmeras.
-    const z = mix(2, -41, Math.pow(rnd(), 1.15));
+  /**
+   * Plano de concreto em fiadas deitadas. `light` recebe a posição na face e
+   * devolve a luz que bate ali; a textura das tábuas entra por cima.
+   */
+  const slab = (f: Face, out: number, w: number, y0: number, y1: number, n: number, scale: number, salt: number, light: (u: number, y: number) => number, pow = 1): void => {
+    for (let k = 0; k < n; k++) {
+      const u = span(-w / 2, w / 2);
+      const y = Math.round(mix(y0, y1, Math.pow(rnd(), pow)) / 0.14) * 0.14 + (rnd() - 0.5) * 0.02;
+      if (y < y0 || y > y1) continue;
+      const l = light(u, y) * plank(u + 40, y, salt) * worn(u, y, salt);
+      if (rnd() > 0.03 + 1.7 * l) continue;
+      const [x, z] = onFace(f, u, out);
+      b.add(x, y, z, 0.026 * scale, (0.07 + 0.05 * rnd()) * scale, l * (0.75 + 0.35 * rnd()));
+    }
+  };
+  /** Aresta: linha reta e limpa entre dois pontos, com a luz em cada ponta. */
+  const ridge = (p: [number, number, number], q: [number, number, number], n: number, l0: number, l1: number, tall = 0.07): void => {
+    for (let k = 0; k < n; k++) {
+      const t = rnd();
+      b.add(mix(p[0], q[0], t), mix(p[1], q[1], t), mix(p[2], q[2], t), 0.028, span(0.4, 1) * tall, mix(l0, l1, t) * (0.6 + 0.45 * rnd()));
+    }
+  };
+
+  type P3 = [number, number, number];
+  /**
+   * Plano qualquer, pelos quatro cantos (a, b embaixo; d, c em cima). `light`
+   * recebe metros ao longo de cada lado; quem quer textura traz a própria.
+   */
+  const quad = (a: P3, b1: P3, c: P3, d: P3, n: number, scale: number, light: (u: number, v: number, s: number, t: number) => number): void => {
+    const w = Math.hypot(b1[0] - a[0], b1[1] - a[1], b1[2] - a[2]);
+    const h = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]);
+    for (let k = 0; k < n; k++) {
+      const m = rnd();
+      const t = Math.min(1, (Math.round((rnd() * h) / 0.14) * 0.14) / h);
+      const l = light(m * w, t * h, m, t);
+      if (rnd() > 0.02 + 1.6 * l) continue;
+      const at = (i: number): number => mix(mix(a[i], b1[i], m), mix(d[i], c[i], m), t);
+      b.add(at(0), at(1), at(2), 0.026 * scale, (0.06 + 0.06 * rnd()) * scale, l * (0.7 + 0.4 * rnd()));
+    }
+  };
+  /** O letreiro da Fotografia tem de aparecer inteiro do Salão e da Escada. */
+  const hidesSign = (x: number, y: number, z: number, half: number): boolean =>
+    views.some((v) => {
+      if (v.id !== 'salao' && v.id !== 'escada') return false;
+      const k = (UPPER.z - v.pos[2]) / (z - v.pos[2]);
+      return k > 1 && Math.abs(v.pos[0] + (x - v.pos[0]) * k - SIDE_X) < 3 + half * k && v.pos[1] + (y - v.pos[1]) * k < UPPER.y + 9;
+    });
+  /**
+   * Borda que se desfaz em blocos, como dado corrompido: cubos presos à aresta
+   * de p a q, pendendo para baixo, cada um com a quina de baixo acesa.
+   */
+  const crumble = (p: P3, q: P3, n: number, size: number, drop: number, bright: number): void => {
+    for (let k = 0; k < n; k++) {
+      const t = rnd();
+      const e = Math.ceil(4 * Math.pow(rnd(), 1.8)) * 0.25 * size;
+      const hgt = e * span(0.5, 1.6);
+      const fall = drop * Math.pow(rnd(), 2.6);
+      const x = mix(p[0], q[0], t);
+      const y = mix(p[1], q[1], t) - fall;
+      const z = mix(p[2], q[2], t) + (rnd() - 0.4) * e;
+      if (hidesSign(x, y - hgt, z, e / 2)) continue;
+      box(x - e / 2, x + e / 2, y - hgt, y + 0.1, z - e / 2, z + e / 2);
+      const l = bright * (1 - 0.6 * (fall / Math.max(drop, 0.01))) * span(0.35, 1);
+      for (let i = 0; i < 26 * e + 4; i++) b.add(x + span(-e / 2, e / 2), y - hgt + 0.05 * rnd(), z + e / 2 + 0.02, 0.022, span(0.03, 0.1), l * (0.5 + 0.5 * rnd()));
+      for (let i = 0; i < 14 * e; i++) b.add(x + span(-e / 2, e / 2), y - hgt * rnd(), z + e / 2 + 0.02, 0.022, span(0.05, 0.14), l * 0.3 * rnd());
+    }
+  };
+  /** Coluna de dados: fios que sobem da água e se apagam no alto, com a luz correndo por eles. */
+  const rain = (cx: number, cz: number, w: number, d: number, y0: number, y1: number, n: number, bright: number): void => {
+    for (let k = 0; k < n; k++) {
+      const x = span(-0.5, 0.5);
+      const lane = hash2(Math.floor((x + 0.5) * w * 7), Math.round(cx * 3) + 50);
+      const l = bright * lane * lane * Math.pow(1 - Math.abs(x) * 1.7, 1) * (0.3 + 0.7 * rnd());
+      const y = mix(y0, y1, Math.pow(rnd(), 1.2));
+      b.add(cx + x * w, y, cz + span(-d / 2, d / 2), 0.012, span(0.12, 0.38) + (rnd() < 0.25 ? span(0.5, 1.4) : 0), l * smoothstep(y1, y0 + (y1 - y0) * 0.45, y), 0, 0, 1);
+    }
+  };
+
+  /* Chão: lajes, e a água preta dos dois lados do caminho ----------- */
+  const pave = (x0: number, x1: number, z0: number, z1: number): void => box(x0, x1, WATER * 2 - 0.02, -0.02, z0, z1);
+  pave(-POOL.in, POOL.in, POOL.far[0], 2);
+  pave(-40, 40, POOL.far[1], POOL.near[0]);
+  pave(-40, -POOL.out, -46, 2);
+  pave(POOL.out, 40, -46, 2);
+  pave(-40, 40, -46, POOL.far[0]);
+  pave(-40, 40, POOL.near[1], 24);
+  b.scatter(44 * 44, 50, () => {
+    const x = span(-22, 22);
+    const z = span(-42, 2);
     const inStair = z < STAIR.z0 && Math.abs(x - SIDE_X) < STAIR.half + 0.6;
     const inDais = z < DAIS.z0 && Math.abs(x) < DAIS.x;
-    return [x, ground(x, z), z, inStair || inDais ? 0 : floorLight(x, z)];
+    return [x, 0, z, inStair || inDais ? 0 : floorLight(x, z)];
   });
-  b.scatter(20 * 15, 190, () => {
+  b.scatter(POOL.in * 2 * 28, 620, () => {
+    const x = span(-POOL.in, POOL.in);
+    const z = span(-26.4, 1);
+    return [x, 0, z, floorLight(x, z)];
+  }, 0.55);
+  b.scatter(20 * 15, 150, () => {
     const x = span(-10, 10);
     const z = span(2, 16.5);
-    return [x, ground(x, z), z, floorLight(x, z)];
+    return [x, 0, z, floorLight(x, z)];
   });
   // Reforço ao redor de cada ponto de vista: barrinhas finas e densas perto da lente.
   for (const v of views.filter((v) => v.space === 'sala')) {
     const [vx, , vz] = v.pos;
-    b.scatter(1, 11500, () => {
+    b.scatter(1, 9500, () => {
       const r = 0.9 + 7.5 * rnd();
       const ang = rnd() * TAU;
       const x = vx + Math.cos(ang) * r;
       const z = vz + Math.sin(ang) * r;
       const inPortal = z < 2.1 && z > 0.8 && Math.abs(x) > 2.7;
-      return [x, ground(x, z), z, inPortal || z < DAIS.z0 ? 0 : floorLight(x, z)];
-    }, 0.72);
+      return [x, 0, z, inPortal || z < DAIS.z0 ? 0 : floorLight(x, z)];
+    }, 0.5);
+  }
+  // Beiradas da água, retas de ponta a ponta.
+  for (const s of [-1, 1]) {
+    for (const [z0, z1] of [POOL.near, POOL.far]) {
+      const k0 = 0.35 + 0.65 * smoothstep(0, -24, z0);
+      const k1 = 0.35 + 0.65 * smoothstep(0, -24, z1);
+      ridge([s * POOL.in, -0.05, z0], [s * POOL.in, -0.05, z1], 1500, k0, k1, 0.045);
+      ridge([s * POOL.out, -0.05, z0], [s * POOL.out, -0.05, z1], 900, k0 * 0.7, k1 * 0.7, 0.045);
+      ridge([s * POOL.in, -0.05, z0], [s * POOL.out, -0.05, z0], 700, k0, k0 * 0.6, 0.045);
+    }
   }
   b.part('chão');
 
@@ -250,18 +379,25 @@ export function buildRoom(seed = 2077): Room {
   box(-PORTAL.x, PORTAL.x, PORTAL.y, 40, PORTAL.z - 1.1, PORTAL.z);
   for (const side of [-1, 1]) {
     // Batente: fios altos escorrendo na quina.
-    for (let i = 0; i < 9000; i++) {
-      const y = 20 * Math.pow(rnd(), 1.3);
+    for (let i = 0; i < 6000; i++) {
+      const y = 12 * Math.pow(rnd(), 1.3);
       const off = Math.pow(rnd(), 2.2) * 1.1;
       const l = (0.95 - off * 0.75) * (0.35 + 0.65 * noise2(y * 0.9 + side * 5, off * 6)) * (0.45 + 0.55 * smoothstep(0, 4, y)) * (1 - 0.85 * smoothstep(5, 19, y));
       const h = rnd() < 0.16 ? span(0.3, 1.8) : span(0.04, 0.18);
       b.add(side * (PORTAL.x + off), y, PORTAL.z + 0.05, 0.014 + rnd() * 0.012, h, l * (0.45 + 0.65 * rnd()));
     }
     // Parede do portal e laterais do corredor, quase apagadas e muito altas.
-    const u0 = side < 0 ? -10 : 3.6;
-    wall('z', PORTAL.z, u0, u0 + 6.4, 0, 20, 48, (u, y) => 0.5 * panels(u, y, 1.7, 0.9, 3 + side) * (1 - y / 24), { scale: 1.3 });
-    wall('x', side * 9.6, 2, 16, 0, 16, 60, (u, y) => 0.7 * panels(u, y, 2.6, 0.7, 9 + side, 0.35) * (1 - y / 20), { out: -side * 0.05, scale: 1.3 });
+    slab({ x: side * 6.8, z: PORTAL.z, yaw: 0 }, 0.05, 6.6, 0, 9, 6000, 1.4, 3 + side, (u, y) => 1.6 * smoothstep(3.6, -3.2, u * side) * (1 - 0.8 * smoothstep(3, 20, y)));
+    slab({ x: side * 9.6, z: 9, yaw: (-side * Math.PI) / 2 }, 0.05, 14, 0, 9, 5000, 1.35, 9 + side, (_, y) => 1.1 * (1 - 0.85 * smoothstep(2, 16, y)));
   }
+  // Forro baixo do corredor, em nervuras: o Salão só se abre depois dele.
+  box(-14, 14, 8.6, 40, 1, 24);
+  for (const z of [3.4, 5.6, 7.8]) {
+    box(-14, 14, 7.6, 9, z - 0.9, z);
+    quad([-9.6, 7.6, z + 0.04], [9.6, 7.6, z + 0.04], [9.6, 8.6, z + 0.04], [-9.6, 8.6, z + 0.04], 1600, 1.2, (u, v) => 0.5 * plank(u, v, 21) * worn(u, z, 23));
+    ridge([-9.6, 7.6, z + 0.05], [9.6, 7.6, z + 0.05], 900, 0.55, 0.55);
+  }
+  crumble([-9, 7.6, 3.4], [9, 7.6, 3.4], 26, 0.7, 0.5, 0.7);
   b.part('corredor');
 
   /**
@@ -335,7 +471,7 @@ export function buildRoom(seed = 2077): Room {
   }
   // Sala de cima: portal, e uma claridade que não deixa ver o que há dentro.
   const HALL = { half: 2.1, h: 7, back: UPPER.z - 2.4 };
-  gate(SIDE_X, UPPER.y, UPPER.z, HALL.half, 4.6, HALL.h, 17, 0.95, 0.7);
+  gate(SIDE_X, UPPER.y, UPPER.z, HALL.half, 4.6, HALL.h, 9, 0.95, 0.7);
   box(SIDE_X - 4.6, SIDE_X + 4.6, UPPER.y - 1, UPPER.y + HALL.h + 1, HALL.back - 0.4, HALL.back);
   b.scatter(HALL.half * 2 * HALL.h, 480, () => {
     const x = span(-HALL.half - 0.6, HALL.half + 0.6);
@@ -372,58 +508,139 @@ export function buildRoom(seed = 2077): Room {
   });
   b.part('projetos');
 
-  /* Bloco claro ao lado da escada --------------------------------- */
-  box(16.3, 19.8, -1, 7.6, -21, -13.2);
-  wall('z', -13.2, 16.3, 19.8, 0, 8.4, 330, (u, y) => (0.92 - y * 0.075) * (0.35 + 0.65 * noise2(u * 1.4, y * 1.1)), { dissolve: 0.3, row: 0.11 });
-  wall('x', 16.3, -21, -13.2, 0, 8.4, 210, (u, y) => 0.7 * smoothstep(-21, -13.2, u) * (1 - y * 0.08) * noise2(u, y * 1.3), { dissolve: 0.35, out: -0.05, row: 0.11 });
-  b.part('bloco');
-
-  /* Colunas ------------------------------------------------------- */
-  const column = (cx: number, cz: number, half: number, top: number, bright: number): void => {
-    box(cx - half, cx + half, -1.5, top * 0.62, cz - half, cz + half);
-    const face = (u: number, y: number): number => bright * (0.3 + 0.7 * noise2(u * 2.2 + cx, y * 0.55)) * (1 - 0.6 * (y / top)) * (0.4 + 0.6 * smoothstep(0, 1.2, y + 0.4));
-    wall('z', cz + half, cx - half, cx + half, -0.6, top, 78, face, { dissolve: 0.55, row: 0.2, scale: 1.6 });
-    const inner = cx < 0 ? 1 : -1;
-    wall('x', cx + inner * half, cz - half, cz + half, -0.6, top, 78, (u, y) => 0.55 * face(u, y), { dissolve: 0.55, out: inner * 0.05, row: 0.2, scale: 1.6 });
-    // Quina voltada para a luz.
-    for (let i = 0; i < 1500; i++) {
-      const y = span(-0.4, top * 0.5);
-      b.add(cx + inner * (half + 0.03), y, cz + half + 0.03 + rnd() * 0.08, 0.026, span(0.08, 0.6), bright * (1 - y / (top * 0.55)) * smoothstep(0.35, 0.7, noise2(y * 1.7, cx)) * (0.3 + 0.7 * rnd()));
+  /* Teto: blocos que descem em direção a quem entra, com a fenda no eixo -- */
+  box(-40, 40, SKY.y, 60, CROWN.z - 0.2, 1);
+  for (const s of [-1, 1]) {
+    const slabBox = (z0: number, z1: number, y: number): void => box(Math.min(s * CLEFT, s * 26), Math.max(s * CLEFT, s * 26), y, 60, z1, z0);
+    slabBox(1, BEAMS[0].z, OVERHEAD);
+    // Forro sobre a cabeça: caixotões fundos, com a luz do fundo raspando.
+    const soffit = (z0: number, z1: number, y: number, n: number, bright: number): void =>
+      quad([s * CLEFT, y - 0.12, z0], [s * 19, y - 0.12, z0], [s * 19, y - 0.12, z1], [s * CLEFT, y - 0.12, z1], n, 1.5, (u, v, m, t) => bright * cells(u, v, 2.1, 1.5, 7 + Math.round(y)) * (0.4 + 0.6 * worn(u, z0 - v, 31)) * mix(0.5, 1, t) * mix(1, 0.45, m));
+    soffit(1, BEAMS[0].z, OVERHEAD, 5500, 1.3);
+    BEAMS.forEach((m, i) => {
+      const back = m.z - m.d;
+      const next = BEAMS[i + 1]?.z ?? back;
+      slabBox(m.z, back, m.y);
+      if (next < back) {
+        slabBox(back, next, m.up);
+        soffit(back, next, m.up, 2600, 1.4);
+      }
+      soffit(m.z, back, m.y, 2600, 1.9);
+      // Frente da viga: quase preta, lavada por baixo; o alto some.
+      const face = i ? 4.6 : 2.8;
+      quad([s * CLEFT, m.y, m.z + 0.05], [s * 18, m.y, m.z + 0.05], [s * 18, m.y + face, m.z + 0.05], [s * CLEFT, m.y + face, m.z + 0.05], 6500, 1.55, (u, v, k, t) => 2.4 * plank(u, v, 90 + i) * (0.25 + 0.75 * worn(u + s * 9, v, 60 + i)) * (1 - 0.6 * t) * mix(1, 0.55, k));
+      ridge([s * CLEFT, m.y, m.z + 0.06], [s * 18, m.y, m.z + 0.06], 2200, 1.3, 0.7, 0.1);
+      ridge([s * CLEFT, m.y, back], [s * 18, m.y, back], 700, 1.1, 0.4, 0.06);
+      crumble([s * CLEFT, m.y, m.z - 0.3], [s * 15, m.y, m.z - 0.3], 22, 0.8, 0.7, 1.2);
+      crumble([s * CLEFT, m.y, back + 0.4], [s * CLEFT, m.y, m.z - 0.2], 5, 0.7, 1.6, 1.1);
+      // Quina da fenda, subindo.
+      ridge([s * CLEFT, m.y, m.z + 0.05], [s * CLEFT, m.y + 11, m.z + 0.05], 900, 1.1, 0.15, 0.3);
+    });
+    // Paredes da fenda: a luz do rasgo vem do fundo e morre na direção da entrada.
+    for (let k = 0; k < 10_000; k++) {
+      const z = span(BEAMS[2].z - BEAMS[2].d, 1);
+      const y = ceiling(z) + 13 * Math.pow(rnd(), 1.5);
+      const l = 1.25 * smoothstep(6, -20, z) * plank(z + 40, y, 33 + s) * worn(z, y, 35 + s) * (1 - 0.6 * smoothstep(14, 27, y));
+      if (y > SKY.y || rnd() > 0.02 + 1.6 * l) continue;
+      b.add(s * (CLEFT - 0.04), y, z, 0.034, span(0.08, 0.18), l * (0.7 + 0.4 * rnd()));
     }
-  };
-  column(-19, -10, 1.3, 36, 0.55);
-  column(19, -10, 1.3, 36, 0.55);
-  // Par ao fundo, espelhado, atrás dos pilares.
-  column(-13.4, -33, 2.1, 42, 0.62);
-  column(13.4, -34, 2.1, 42, 0.62);
-  b.part('colunas');
+  }
+  b.part('teto');
 
-  /* Parede parcial que se dissolve, à esquerda --------------------- */
-  box(-16.5, -14.6, -1.5, 4.2, -33, -5);
-  wall('x', -14.6, -33, -5, -0.4, 26, 62, (u, y) => 0.8 * panels(u, y, 2.3, 1.25, 31, 0.5) * (1 - y / 30) * (0.35 + 0.65 * noise2(u * 0.3, 4)), { dissolve: 0.7, scale: 1.4 });
+  /* Massa ao fundo: a luz do rasgo escorre por ela --------------------- */
+  const C = CROWN;
+  box(-C.x, C.x, C.y0, C.y1, C.z - 2.4, C.z);
+  box(-40, 40, C.y1, 60, SKY.z - 1, SKY.z);
+  slab({ x: 0, z: C.z, yaw: 0 }, 0.05, C.x * 2, C.y0, C.y1, 15_000, 1.8, 41, (u, y) => 2.7 * mix(0.3, 1, smoothstep(C.y0, C.y1, y)) * mix(1, 0.16, smoothstep(4, 13, Math.abs(u))));
+  ridge([-C.x, C.y0, C.z + 0.05], [0, C.y0, C.z + 0.05], 900, 0.15, 0.85);
+  ridge([C.x, C.y0, C.z + 0.05], [0, C.y0, C.z + 0.05], 900, 0.15, 0.85);
+  crumble([-11, C.y0, C.z - 0.2], [11, C.y0, C.z - 0.2], 46, 1.3, 1.5, 0.8);
+  for (let k = 0; k < 9000; k++) {
+    const x = span(-SKY.x, SKY.x);
+    const y = span(C.y1 - 0.2, SKY.y);
+    b.add(x, y, SKY.z + 0.1, 0.07, span(0.15, 0.5), 3.4 * (0.6 + 0.4 * plank(x, y, 7)) * (0.8 + 0.25 * rnd()));
+  }
+  crumble([-SKY.x, SKY.y, SKY.z + 1], [SKY.x, SKY.y, SKY.z + 1], 10, 0.8, 0.8, 0.4);
+  b.part('massa');
+
+  /* Paredes que avançam: de fora, deitadas sobre quem passa ------------- */
+  for (const s of [-1, 1]) {
+    const L = LEAN;
+    const at = (y: number): number => L.foot - L.slope * y;
+    const far = s * 40;
+    boxes.push({
+      min: [Math.min(s * at(-1), far), -1, L.z1],
+      max: [Math.max(s * at(-1), far), L.top, L.z0],
+      top: s < 0 ? [far, s * at(L.top), L.z1, L.z0] : [s * at(L.top), far, L.z1, L.z0],
+    });
+    const p = (y: number, z: number): P3 => [s * (at(y) - 0.06), y, z];
+    quad(p(0, L.z0), p(0, L.z1), p(15, L.z1), p(15, L.z0), 20_000, 1.35, (u, v, m, t) => 1.7 * cells(u, v, 2.4, 1.9, 40 + s) * worn(u, v, 43 + s) * mix(0.4, 1, m) * (1 - 0.6 * t));
+    ridge(p(0, L.z1), p(15, L.z1), 1400, 0.9, 0.4, 0.3);
+    ridge(p(0, L.z0), p(0, L.z1), 700, 0.25, 0.6, 0.06);
+    // Atrás delas a sala continua fechada, até o fundo.
+    box(Math.min(s * 17, far), Math.max(s * 17, far), -1, 60, -42, L.z1);
+    quad([s * 16.95, 0, L.z1], [s * 16.95, 0, -30], [s * 16.95, 24, -30], [s * 16.95, 24, L.z1], 12_000, 1.6, (u, v, _, t) => 1.5 * cells(u, v, 2.4, 1.9, 50 + s) * worn(u, v, 53 + s) * (1 - 0.7 * t));
+    // Colunas de dados, dos dois lados das pedras.
+    rain(s * 6.5, -16, 0.9, 0.9, 0, 10, 1900, 2);
+    rain(s * 15.4, -11.6, 1.1, 0.8, 0, 9, 700, 1.1);
+  }
   b.part('paredes');
 
-  /* Estrado e parede de linhas atrás do monólito ------------------- */
-  box(-DAIS.x, DAIS.x, -1.5, DAIS.y - 0.03, DAIS.z1, DAIS.z0);
-  for (let i = 0; i < 5200; i++) {
-    const x = span(-DAIS.x, DAIS.x);
-    const l = 1.7 * (1 - 0.55 * Math.pow(Math.abs(x) / DAIS.x, 2)) * (0.5 + 0.5 * noise2(x * 1.6, 2));
-    b.bar(x, DAIS.y - 0.05 * rnd(), DAIS.z0 + 0.05, l);
+  /* Lâminas: saem da água dos dois lados do caminho e tombam para a frente */
+  for (const s of [-1, 1]) {
+    const F = FIN;
+    const inTop = s * F.topIn;
+    const outTop = s * F.topOut;
+    boxes.push({
+      min: [Math.min(s * F.in, s * F.out), -0.4, F.back],
+      max: [Math.max(s * F.in, s * F.out), F.h, F.front],
+      top: [Math.min(inTop, outTop), Math.max(inTop, outTop), F.back + F.lean, F.front + F.lean],
+    });
+    const e = 0.05;
+    const a: P3 = [s * (F.in - e), 0, F.front + e];
+    const d: P3 = [s * (F.topIn - e), F.h, F.front + F.lean + e];
+    const a1: P3 = [s * (F.out + e), 0, F.front + e];
+    const d1: P3 = [s * (F.topOut + e), F.h, F.front + F.lean + e];
+    const a2: P3 = [s * (F.in - e), 0, F.back];
+    const d2: P3 = [s * (F.topIn - e), F.h, F.back + F.lean];
+    const a3: P3 = [s * (F.out + e), 0, F.back];
+    const d3: P3 = [s * (F.topOut + e), F.h, F.back + F.lean];
+    // De frente quase não se acende: é um vulto. O lado de dentro pega a luz do fundo.
+    quad(a, a1, d1, d, 5500, 1, (u, v, _, t) => 0.8 * plank(u, v, 95) * worn(u + s * 5, v, 97) * (1 - 0.5 * t));
+    quad(a, a2, d2, d, 9500, 1.15, (u, v, m, t) => 1.7 * plank(u, v, 101) * worn(u, v, 103 + s) * smoothstep(-0.2, 1, m) * (1 - 0.35 * t));
+    quad(a1, a3, d3, d1, 9000, 1.05, (u, v, m, t) => 0.8 * cells(u, v, 1.5, 1.3, 105) * worn(u, v, 107 + s) * mix(0.5, 1, m) * (1 - 0.4 * t));
+    ridge(a, d, 1700, 1.15, 0.5, 0.25);
+    ridge(a1, d1, 900, 0.5, 0.25, 0.25);
+    ridge(a2, d2, 1200, 1.2, 0.6, 0.25);
   }
-  wall('z', DAIS.z0, -DAIS.x, DAIS.x, 0, DAIS.y - 0.12, 260, (u, y) => 0.2 + 0.25 * noise2(u * 1.3, y * 5), { row: 0.15 });
-  b.scatter(DAIS.x * 2 * 10, 150, () => {
-    const x = span(-DAIS.x, DAIS.x);
-    const z = span(DAIS.z1, DAIS.z0);
-    const l = 0.85 * pool(x, z, 0, MONO.z + 1.6, 3.4, 2.4) + 0.24 * noise2(x, z);
-    return [x, DAIS.y, z, l];
+  b.part('lâminas');
+
+  /* Estrado: tronco de pirâmide, com a escada fina no eixo -------------- */
+  boxes.push({ min: [-DAIS.x, -1, DAIS.z1], max: [DAIS.x, DAIS.y - 0.04, DAIS.z0], top: [-DAIS.topX, DAIS.topX, DAIS.z1, DAIS.topZ] });
+  const climb = DAIS.z0 - DAIS.topZ;
+  b.scatter(DAIS.x * 2 * climb, 420, () => {
+    const k = rnd();
+    const x = span(-1, 1) * mix(DAIS.x, DAIS.topX, k);
+    const l = Math.abs(x) < 0.75 ? 0 : 0.5 * (0.55 + 0.45 * noise2(x * 2, k * 4)) * smoothstep(11, 2, Math.abs(x)) * mix(0.55, 1, k);
+    return [x, k * DAIS.y, DAIS.z0 - k * climb, l];
+  }, 0.55);
+  for (let i = 0; i <= 12; i++) {
+    const k = i / 12;
+    ridge([-0.7, k * DAIS.y + 0.03, DAIS.z0 - k * climb + 0.05], [0.7, k * DAIS.y + 0.03, DAIS.z0 - k * climb + 0.05], 130, 0.85, 0.85, 0.045);
+  }
+  for (const s of [-1, 1]) {
+    ridge([s * DAIS.x, 0, DAIS.z0], [s * DAIS.topX, DAIS.y, DAIS.topZ], 500, 0.6, 1);
+    ridge([s * 0.75, 0.02, DAIS.z0], [s * 0.75, DAIS.y, DAIS.topZ], 260, 0.9, 1, 0.1);
+  }
+  ridge([-DAIS.topX, DAIS.y, DAIS.topZ], [DAIS.topX, DAIS.y, DAIS.topZ], 1700, 0.9, 0.9, 0.04);
+  b.scatter(DAIS.topX * 2 * 8, 120, () => {
+    const x = span(-DAIS.topX, DAIS.topX);
+    const z = span(-38, DAIS.topZ);
+    return [x, DAIS.y, z, 0.75 * pool(x, z, 0, MONO.z + 1.8, 4, 2.6) + 0.14];
   });
-  // Contraluz: a claridade vaza pelas bordas do monólito e o recorta no preto.
-  box(-13, 13, -1, 34, -41.6, -41);
-  wall('z', -41, -13, 13, 1, 34, 62, (u, y) => {
-    const line = hash2(Math.floor(y / 0.42), 77);
-    const leak = Math.exp(-Math.max(0, Math.abs(u) - MONO.w * 0.55) / 2.1);
-    return 1.15 * leak * (0.25 + 0.75 * line * line) * (1 - 0.75 * smoothstep(6, 32, y)) * panels(u, y, 3.1, 0.42, 53, 0.75);
-  }, { dissolve: 0.35, row: 0.42, scale: 1.8 });
+  // Parede do fundo, vista pelos vãos entre as pedras.
+  box(-40, 40, -1, 60, -41.6, -41);
+  slab({ x: 0, z: -41, yaw: 0 }, 0.05, 26, 1, 17, 12_000, 1.7, 53, (u, y) => 1.5 * Math.exp(-Math.max(0, Math.abs(u) - MONO.w * 0.5) / 2.6) * mix(0.55, 1, y / 17));
   b.part('estrado');
 
   /* Monólito: objeto de interesse, com linhas de dados -------------- */
@@ -431,109 +648,61 @@ export function buildRoom(seed = 2077): Room {
   box(M.x - M.w / 2, M.x + M.w / 2, M.y0, M.y1, M.z - M.d / 2, M.z + M.d / 2);
   dust(contact);
   const front = M.z + M.d / 2 + 0.03;
-  script(M.w - 0.5, TEXT_TOP.mono + 0.75, M.y1, 901, (y) => 1.2 * (1 - 0.88 * smoothstep(12, 29, y)), (x, y) => [M.x + x, y, front]);
-  // Pedra em volta do texto: veios verticais, quase apagados junto das letras.
-  b.scatter(M.w * (M.y1 - M.y0), 120, () => {
-    const x = span(-M.w / 2, M.w / 2);
-    const y = M.y0 + (M.y1 - M.y0) * Math.pow(rnd(), 1.5);
-    const margin = y > TEXT_TOP.mono + 0.4 ? 0.35 : smoothstep(CONTACT_W * 0.52, CONTACT_W * 0.62, Math.abs(x));
-    return [M.x + x, y, front - 0.01, 0.5 * margin * Math.pow(noise2(x * 5, y * 0.35), 1.6) * (1 - 0.8 * smoothstep(4, 26, y))];
-  }, 1.3);
-  for (const side of [-1, 1]) {
-    // Quina: fio de luz contínuo, de baixo até sumir.
-    for (let i = 0; i < 4200; i++) {
-      const y = M.y0 + (M.y1 - M.y0) * Math.pow(rnd(), 1.25);
-      const l = 1.3 * (0.35 + 0.65 * noise2(y * 0.8, side * 3)) * (1 - 0.85 * smoothstep(6, 28, y));
-      b.add(M.x + side * (M.w / 2 + 0.03 - 0.12 * Math.pow(rnd(), 3)), y, M.z + M.d / 2 - rnd() * 0.25, 0.022, span(0.06, 0.45), l * (0.4 + 0.6 * rnd()), 0, 0, 1);
-    }
-  }
-  // Sinal escorrendo por baixo.
-  for (let i = 0; i < 1400; i++) {
-    b.add(M.x + span(-M.w / 2, M.w / 2), M.y0 - span(0.05, 0.9), M.z + span(-0.6, 0.8), 0.014, span(0.15, 0.8), Math.pow(rnd(), 2) * 0.6, 0, 0, 1);
-  }
+  script(M.w - 0.5, TEXT_TOP.mono + 0.75, M.y1, 901, (y) => 1.2 * (1 - 0.55 * smoothstep(12, 17, y)), (x, y) => [M.x + x, y, front]);
+  // Pedra em volta do texto, quase apagada junto das letras.
+  slab({ x: M.x, z: front - 0.02, yaw: 0 }, 0, M.w, M.y0, M.y1, 6000, 1.2, 59, (u, y) => 0.42 * (y > TEXT_TOP.mono + 0.4 ? 0.5 : smoothstep(CONTACT_W * 0.52, CONTACT_W * 0.62, Math.abs(u))));
+  for (const s of [-1, 1]) ridge([(s * M.w) / 2, M.y0, front], [(s * M.w) / 2, M.y1, front], 2600, 1.25, 0.7, 0.4);
   b.part('monólito');
 
-  /* Pilares suspensos: os dois feixes de matéria acesa --------------- */
-  for (const side of [-1, 1]) {
-    const { ra, rc } = PILLAR;
-    const a: [number, number, number] = [side * PILLAR.a[0], PILLAR.a[1], PILLAR.a[2]];
-    const c: [number, number, number] = [side * PILLAR.c[0], PILLAR.c[1], PILLAR.c[2]];
-    tubes.push({ a, b: c, ra: ra * 0.93, rb: rc * 0.93 });
-    const len = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
-    const stone = (k: number): [number, number, number, number] => {
-      const ang = rnd() * TAU;
-      const r = mix(ra, rc, k) * mix(0.45, 1, smoothstep(0, 0.035, k));
-      const nx = Math.cos(ang);
-      const nz = Math.sin(ang);
-      const y = mix(a[1], c[1], k);
-      const facing = clamp01(nz * 0.8 + -side * nx * 0.6 + 0.3);
-      // Caneluras: veios verticais que levam o olho para cima.
-      const flute = noise2(ang * 11 + side * 3, k * 5);
-      const grain = 0.12 + 1.15 * flute * flute + 0.35 * fbm(ang * 2.4 + side * 3, k * 14, 3);
-      // Em volta do texto a pedra escurece, como um rebaixo.
-      const off = Math.atan2(Math.sin(ang - Math.PI / 2 - side * 0.5), Math.cos(ang - Math.PI / 2 - side * 0.5));
-      const niche = (1 - smoothstep(0.36, 0.46, Math.abs(off))) * (1 - smoothstep(TEXT_TOP.pillar + 0.2, TEXT_TOP.pillar + 0.9, y));
-      const above = (1 - smoothstep(0.7, 1.1, Math.abs(off))) * 0.6;
-      const l = facing * grain * mix(2.1, 0.08, smoothstep(0.08, 0.85, k)) * (1 - Math.max(0.95 * niche, above));
-      return [mix(a[0], c[0], k) + nx * r, y + (rnd() - 0.5) * 0.1, mix(a[2], c[2], k) + nz * r, l];
-    };
-    // Embaixo, fino e denso, porque a câmera passa rente; em cima, mais grosso.
-    b.scatter(len * 8, 150, () => stone(0.3 * Math.pow(rnd(), 1.1)), 0.85);
-    b.scatter(len * 22, 62, () => stone(0.27 + 0.73 * Math.pow(rnd(), 1.4)), 1.55);
-    script(6.4, TEXT_TOP.pillar + 0.8, 27, 300 + side * 40, (y) => 1.2 * (1 - 0.9 * smoothstep(10, 27, y)), (x, y) => skin(side, x / 4.2, y));
-  }
+  /* Pilares: a frente leva o Sobre, o lado de dentro recebe a luz ------- */
+  pillars.forEach((f, i) => {
+    const s = i ? 1 : -1;
+    const P = PILLAR;
+    boxes.push({ min: [f.x - P.w / 2 + 0.04, -1, f.z - P.d / 2 + 0.04], max: [f.x + P.w / 2 - 0.04, P.y1, f.z + P.d / 2 - 0.04], yaw: f.yaw });
+    slab(f, P.d / 2 + 0.02, P.w, P.y0, 9.5, 13_000, 1.1, 71 + i, (u, y) => {
+      // Rebaixo escuro onde fica o texto.
+      const niche = Math.abs(u) < 1.62 && y < TEXT_TOP.pillar + 0.35 && y > 0.9;
+      return niche ? 0.02 : 1.7 * mix(1, 0.6, smoothstep(-P.w / 2, P.w / 2, u * s)) * mix(1, 0.4, smoothstep(5, 17, y));
+    });
+    const inner: Face = { x: onFace(f, (-s * P.w) / 2, 0)[0], z: onFace(f, (-s * P.w) / 2, 0)[1], yaw: f.yaw - (s * Math.PI) / 2 };
+    slab(inner, 0.03, P.d, P.y0, 9.5, 10_000, 1, 81 + i, (u, y) => 2 * smoothstep(-P.d * 0.75, P.d / 2, u * -s) * mix(1, 0.55, y / 17));
+    for (const [u, out, l] of [[(-s * P.w) / 2, P.d / 2, 1.2], [(s * P.w) / 2, P.d / 2, 0.5], [(-s * P.w) / 2, -P.d / 2, 1]] as const) {
+      const [x, z] = onFace(f, u, out + 0.04);
+      ridge([x, 0, z], [x, P.y1, z], 1500, l, l * 0.55, 0.35);
+    }
+    const [ax, az] = onFace(f, -P.w / 2, P.d / 2 + 0.05);
+    const [cx, cz] = onFace(f, P.w / 2, P.d / 2 + 0.05);
+    ridge([ax, 0.02, az], [cx, 0.02, cz], 700, 0.8, 0.8, 0.045);
+  });
+  // Acima do texto o pilar avança em degraus, em balanço sobre quem lê.
+  pillars.forEach((f, i) => {
+    const s = i ? 1 : -1;
+    [
+      { y0: 9.5, y1: 13.2, w: 6.6, out: 1.7, inner: 2.2 },
+      { y0: 13.2, y1: 17, w: 7.8, out: 3.5, inner: 2.5 },
+    ].forEach((T, k) => {
+      const front = PILLAR.d / 2 + T.out;
+      // A quina de dentro fica sempre à mesma distância do eixo, sem fechar o vão.
+      const [ix] = onFace(f, 0, front);
+      const mid = (s * (T.inner - Math.abs(ix))) / Math.cos(f.yaw) + (s * T.w) / 2;
+      const [cx, cz] = onFace(f, mid, front - 3.5);
+      boxes.push({ min: [cx - T.w / 2 + 0.04, T.y0, cz - 3.46], max: [cx + T.w / 2 - 0.04, T.y1 + 0.05, cz + 3.46], yaw: f.yaw });
+      const g: Face = { x: onFace(f, mid, front)[0], z: onFace(f, mid, front)[1], yaw: f.yaw };
+      slab(g, 0.02, T.w, T.y0, T.y1, 6500, 1.25, 111 + i + k * 2, (u, y) => 1.5 * mix(1, 0.35, (y - T.y0) / (T.y1 - T.y0)) * mix(1, 0.6, smoothstep(-T.w / 2, T.w / 2, u * s)));
+      const [lx, lz] = onFace(g, -T.w / 2, 0.05);
+      const [rx, rz] = onFace(g, T.w / 2, 0.05);
+      ridge([lx, T.y0, lz], [rx, T.y0, rz], 1300, 0.95, 0.95, 0.07);
+      const [nx, nz] = s < 0 ? [rx, rz] : [lx, lz];
+      ridge([nx, T.y0, nz], [nx, T.y1, nz], 600, 1.1, 0.7, 0.25);
+      crumble([lx, T.y0, lz - 0.4], [rx, T.y0, rz - 0.4], 16, 0.6, 0.5, 0.9);
+      // Face de baixo do balanço.
+      const [bx, bz] = onFace(g, -T.w / 2, -T.out - 0.3);
+      const [dx, dz] = onFace(g, T.w / 2, -T.out - 0.3);
+      quad([lx, T.y0 - 0.12, lz], [rx, T.y0 - 0.12, rz], [dx, T.y0 - 0.12, dz], [bx, T.y0 - 0.12, bz], 2600, 1.1, (u, v) => 0.55 * plank(u, v, 121) * worn(u, v, 123));
+    });
+  });
   about.forEach(dust);
   b.part('pilares');
-
-  /* Teto: não há. Blocos enormes pendem do preto sobre o eixo ---------- */
-  const hang = (cx: number, cz: number, hw: number, hd: number, low: number, bright: number): void => {
-    box(cx - hw, cx + hw, low, 60, cz - hd, cz + hd);
-    const fall = (y: number): number => 1.35 * (1 - smoothstep(0, 12, y - low));
-    const row = (u: number, y: number): number => bright * fall(y) * (0.25 + 0.75 * noise2(u * 1.4 + cx, y * 0.5)) * panels(u, y, 1.4, 0.8, 61 + Math.abs(Math.round(cx)), 0.6);
-    wall('z', cz + hd, cx - hw, cx + hw, low, low + 12, 120, row, { row: 0.24, scale: 1.7 });
-    // Quinas verticais, subindo até sumir.
-    for (const s of [-1, 1]) {
-      for (let i = 0; i < 420; i++) {
-        const y = low + 13 * Math.pow(rnd(), 1.6);
-        b.add(cx + s * hw, y, cz + hd + 0.04, 0.026, span(0.1, 0.7), bright * 1.1 * (1 - smoothstep(0, 13, y - low)) * (0.35 + 0.65 * rnd()));
-      }
-    }
-    // Fio aceso na quina de baixo: é ele que mostra o peso.
-    for (let i = 0; i < hw * 2 * 90; i++) {
-      const u = span(-hw, hw);
-      b.add(cx + u, low - 0.12 * rnd(), cz + hd + 0.04, 0.024, span(0.06, 0.35), bright * 1.05 * (0.25 + 0.75 * noise2(u * 1.7 + cx, cz)) * (0.4 + 0.6 * rnd()));
-    }
-    // Face de baixo, vista de quem está no chão.
-    b.scatter(hw * hd * 4, 46, () => {
-      const x = span(cx - hw, cx + hw);
-      const z = span(cz - hd, cz + hd);
-      return [x, low - 0.15, z, 0.42 * bright * panels(x, z, 0.9, 1.3, 83, 0.5)];
-    }, 1.7);
-  };
-  hang(0, -20.5, 3.6, 2.4, 17, 0.95);
-  hang(0, -9, 2.6, 2.2, 17.5, 0.6);
-  for (const side of [-1, 1]) {
-    hang(side * 7.4, -15.5, 2.3, 2, 14.4, 0.72);
-    hang(side * 14, -22, 2.6, 2.4, 16, 0.6);
-    hang(side * 6.4, -6.5, 1.5, 1.5, 15.5, 0.55);
-  }
-  b.part('teto');
-
-  /* Ao longe: estruturas muito ralas, só para dar escala ------------- */
-  for (let i = 0; i < 26; i++) {
-    const side = rnd() < 0.5 ? -1 : 1;
-    const x = side * span(20, 52);
-    const z = span(-78, -22);
-    const w = span(3, 9);
-    const top = span(26, 70);
-    const l = span(0.25, 0.6);
-    for (let k = 0; k < 300; k++) {
-      const u = rnd();
-      const y = Math.round(span(-1, top) / 1.2) * 1.2;
-      b.add(x + (u - 0.5) * w, y, z, 0.07, span(0.3, 1.2), l * rnd() * (1 - (y / top) * 0.6));
-    }
-  }
-  b.part('longe');
 
   /* Poeira de dados subindo ------------------------------------------ */
   for (let i = 0; i < 5200; i++) {
@@ -544,5 +713,5 @@ export function buildRoom(seed = 2077): Room {
   }
   b.part('poeira');
 
-  return b.finish(keep, { floor: { w: 60, d: 62, z: -13, height: ground }, fog: 0.0155, boxes, tubes });
+  return b.finish(keep, { water: WATER, fog: 0.0125, boxes, tubes });
 }

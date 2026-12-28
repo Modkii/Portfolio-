@@ -692,3 +692,13 @@ Entradas das outras salas ("melhore um pouco a escada (colocando uma sala acima 
 Letras ("use para a escrita a mesma fonte do site, algo mais quadrado com a letra O com o traço a dividindo", 28/12/2026): a fonte já era a JetBrains Mono; o corte em barrinhas é que a arredondava. Agora as letras redondas têm canto em esquadro, sem tremor de altura, e o O leva um traço diagonal desenhado por nós, porque a fonte só tem ponto no zero. No e-mail o O fica sem traço, para ninguém ler um zero.
 
 Sala de Fotografia ("ela deve funcionar como uma esposiçao, com as fotografias em pilares, quero que passe a ideia que sou pequeno perante a esse mundo, entao de uma forma muito brutalista faça pilares grandes e coloque as todos ja existentes no portfolio neles", 28/12/2026): `gallery.ts` monta uma nave com três pares de blocos de concreto de 8 m de largura e 52 m de altura, vigas atravessadas e uma fenda de luz no fundo. As seis fotos do site têm 8 m de altura e são a única cor da sala. De longe são barrinhas coloridas; perto, fecham até a foto inteira, sem corte nem filtro (`photos.ts`). Na pedra vai só o número ("retire as descriçoes das fotos, deixe so os numeros"); a descrição continua no aviso para leitor de tela. Entra-se pela porta no alto da escada, com a troca de sala no meio de um escuro (`door` em `views.ts`), e no fim há o botão Voltar ao Salão. São dez pontos agora. A sala só é montada quando se entra nela, e as fotos começam a baixar já ao chegar ao Salão. 252 mil barrinhas no PC, 63 mil no celular, 9 draw calls.
+
+### Salão: brutalismo pesado dentro do cyberspace
+
+Pedidos: "algo puxado para o brutalismo extremo, com formatos fortes"; depois "crie um teto [...] coloque paredes vindo para cima de mim, um pouco como era o antigo [...] um mundo mais hostil"; e, sobre o chão, "mantenha esse efeito".
+
+- **Chão (não mexer):** água preta dos dois lados do caminho, com reflexo de verdade (a sala desenhada de novo, espelhada, com metade das barrinhas).
+- **Teto:** vigas enormes, mais baixas quanto mais perto de quem olha, cortadas ao meio por uma fenda no eixo. No fundo da fenda, um rasgo de luz.
+- **Paredes que avançam:** duas lâminas saem da água e tombam sobre o caminho; as paredes de fora se deitam para dentro; os pilares avançam em degraus acima do texto.
+- **Cyberspace:** celas em grade nas paredes, bordas que se desfazem em blocos, desgaste de canto vivo, colunas de dados subindo da água e fiadas que saem do lugar por um instante (nada disso se mexe com movimento reduzido).
+- Os letreiros têm de aparecer inteiros do Salão e da Escada; a viagem entre os lados e o Sobre contorna as lâminas (`via` em `views.ts`).

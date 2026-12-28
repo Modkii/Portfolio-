@@ -94,6 +94,7 @@ interface Travel {
   to: number;
   from: Pose;
   door?: Door;
+  via?: [number, number];
   t: number;
   done: () => void;
 }
@@ -147,7 +148,8 @@ export class Rig {
 
   goTo(index: number, done: () => void): void {
     if (this.travel || index === this.current) return;
-    this.travel = { to: index, from: this.pose, t: 0, done, door: this.view.links.find((l) => l.to === views[index].id)?.door };
+    const link = this.view.links.find((l) => l.to === views[index].id);
+    this.travel = { to: index, from: this.pose, t: 0, done, door: link?.door, via: link?.via };
   }
 
   update(dt: number, time: number): Pose {
@@ -217,10 +219,15 @@ export class Rig {
     const dz = b[2] - a[2];
     // Curva: um arco para o lado e um pouco para cima, proporcional à distância.
     const bend = Math.sin(k * Math.PI) * 0.06;
+    // Com `via`, a curva passa a ser puxada por aquele ponto.
+    const pull = tr.via ? 2 * k * (1 - k) : 0;
+    const side = tr.via ? 0 : bend;
+    const vx = tr.via ? (tr.via[0] - (a[0] + b[0]) / 2) * pull : 0;
+    const vz = tr.via ? (tr.via[1] - (a[2] + b[2]) / 2) * pull : 0;
     let turn = to.yaw - tr.from.yaw;
     turn -= Math.PI * 2 * Math.round(turn / (Math.PI * 2));
     const pose: Pose = {
-      pos: [lerp(a[0], b[0], k) - dz * bend, lerp(a[1], b[1], k) + Math.hypot(dx, dz) * bend * 0.35, lerp(a[2], b[2], k) + dx * bend],
+      pos: [lerp(a[0], b[0], k) - dz * side + vx, lerp(a[1], b[1], k) + Math.hypot(dx, dz) * bend * 0.35, lerp(a[2], b[2], k) + dx * side + vz],
       yaw: tr.from.yaw + turn * k,
       pitch: lerp(tr.from.pitch, to.pitch, k),
       fov: lerp(tr.from.fov, to.fov, k) + 9 * this.warp,

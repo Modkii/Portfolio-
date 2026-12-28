@@ -57,6 +57,10 @@ export class DiveScene {
   private readonly places = new Map<Space, Place>();
   private readonly photos: Photos;
   private readonly bars: RawShaderMaterial;
+  /** As mesmas barrinhas, de cabeça para baixo na água */
+  private readonly reflected: RawShaderMaterial;
+  private readonly fog = { value: 0 };
+  private readonly water = { value: 0 };
   private place!: Place;
   private readonly scene = new Scene();
   private readonly viewProj = new Matrix4();
@@ -83,16 +87,21 @@ export class DiveScene {
     this.camera.rotation.order = 'YXZ';
 
     this.shared.u_motion.value = opts.reducedMotion ? 0 : 1;
-    this.bars = new RawShaderMaterial({
-      glslVersion: GLSL3,
-      vertexShader: barVertex.replace('#version 300 es\n', ''),
-      fragmentShader: barFragment.replace('#version 300 es\n', ''),
-      uniforms: {
-        ...this.shared,
-        u_size: { value: Math.pow(1 / opts.density, 0.2) },
-        u_fog: { value: 0.0155 },
-      },
-    });
+    const bars = (mirror: number): RawShaderMaterial =>
+      new RawShaderMaterial({
+        glslVersion: GLSL3,
+        vertexShader: barVertex.replace('#version 300 es\n', ''),
+        fragmentShader: barFragment.replace('#version 300 es\n', ''),
+        uniforms: {
+          ...this.shared,
+          u_size: { value: Math.pow(1 / opts.density, 0.2) },
+          u_fog: this.fog,
+          u_mirror: { value: mirror },
+          u_water: this.water,
+        },
+      });
+    this.bars = bars(0);
+    this.reflected = bars(1);
     // Marcadores por cima de tudo: um losango de barrinhas por vizinho.
     this.markers = new RawShaderMaterial({
       glslVersion: GLSL3,
@@ -121,7 +130,8 @@ export class DiveScene {
     if (this.place) this.place.group.visible = false;
     place.group.visible = true;
     this.place = place;
-    this.bars.uniforms.u_fog.value = place.room.fog;
+    this.fog.value = place.room.fog;
+    this.water.value = place.room.water ?? 0;
     if (space === 'foto') this.loadPhotos();
   }
 
@@ -143,13 +153,33 @@ export class DiveScene {
     const drawn = room.keep + Math.round((room.count - room.keep) * this.opts.density);
     // Primeiro os volumes pretos: o teste de profundidade corta o que está atrás.
     const occluders = new Mesh(this.occluderGeometry(room), new MeshBasicMaterial({ color: BACKGROUND, toneMapped: false }));
-    const bars = new Mesh(this.barGeometry(room, drawn), this.bars);
+    const geometry = this.barGeometry(room, drawn);
+    const bars = new Mesh(geometry, this.bars);
     bars.renderOrder = 1;
     const group = new Group();
     group.add(occluders, bars, ...(space === 'foto' ? this.photos.meshes : []));
     for (const m of group.children) {
       m.frustumCulled = false;
       m.matrixAutoUpdate = false;
+    }
+    if (room.water !== undefined) {
+      // Reflexo de verdade: a sala espelhada na água. A lista é embaralhada, então
+      // metade dela já dá a imagem, mais rala, como se espera de um reflexo.
+      const under = new Mesh(occluders.geometry, occluders.material);
+      under.scale.y = -1;
+      under.position.y = room.water * 2;
+      under.updateMatrix();
+      const half = geometry.clone();
+      for (const name of ['a_pos', 'a_dim', 'a_fx']) half.setAttribute(name, geometry.getAttribute(name));
+      half.instanceCount = room.keep + Math.round((drawn - room.keep) * 0.5);
+      const image = new Mesh(half, this.reflected);
+      image.renderOrder = 1;
+      for (const m of [under, image]) {
+        m.frustumCulled = false;
+        m.matrixAutoUpdate = false;
+        group.add(m);
+      }
+      group.updateMatrixWorld(true);
     }
     this.scene.add(group);
     return { room, drawn, group };
@@ -235,8 +265,16 @@ export class DiveScene {
   /** Junta caixas, tubos e o terreno numa geometria só. */
   private occluderGeometry(room: Room): BufferGeometry {
     const parts: BufferGeometry[] = [];
-    for (const { min, max, yaw } of room.boxes) {
+    for (const { min, max, yaw, top } of room.boxes) {
       const g = new BoxGeometry(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
+      if (top) {
+        const p = g.getAttribute('position');
+        for (let i = 0; i < p.count; i++) {
+          if (p.getY(i) < 0) continue;
+          p.setX(i, (p.getX(i) < 0 ? top[0] : top[1]) - (min[0] + max[0]) / 2);
+          p.setZ(i, (p.getZ(i) < 0 ? top[2] : top[3]) - (min[2] + max[2]) / 2);
+        }
+      }
       if (yaw) g.rotateY(yaw);
       g.translate((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2);
       parts.push(g);
@@ -251,13 +289,12 @@ export class DiveScene {
       g.translate(mid.x, mid.y, mid.z);
       parts.push(g);
     }
-    const { w, d, z, height } = room.floor;
-    const floor = new PlaneGeometry(w, d, 120, 124);
-    floor.rotateX(-Math.PI / 2);
-    floor.translate(0, 0, z);
-    const p = floor.getAttribute('position');
-    for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)) - 0.1);
-    parts.push(floor);
+    if (room.floor) {
+      const floor = new PlaneGeometry(room.floor.w, room.floor.d);
+      floor.rotateX(-Math.PI / 2);
+      floor.translate(0, -0.1, room.floor.z);
+      parts.push(floor);
+    }
 
     let vertices = 0;
     let indices = 0;

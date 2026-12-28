@@ -13,8 +13,12 @@ const SIDE_X = 11.5;
  * o destino está atrás da câmera, numa direção a partir do enquadramento
  * (`aim`: graus para a direita e para cima).
  */
-/** `button` é um texto próprio, sempre à vista e com moldura, em vez do nome do destino. */
-export type Link = { to: string; door?: Door; button?: string } & ({ at: Vec3 } | { aim: [number, number] });
+/**
+ * `button` é um texto próprio, sempre à vista e com moldura, em vez do nome do
+ * destino. `via` puxa a viagem para um ponto do chão (x, z), para contornar as
+ * lâminas do Salão.
+ */
+export type Link = { to: string; door?: Door; button?: string; via?: [number, number] } & ({ at: Vec3 } | { aim: [number, number] });
 
 /**
  * Passagem para outra sala: a câmera vai até `out` na sala de agora, tudo
@@ -31,6 +35,9 @@ const NAVE_IN: Vec3 = [0, 1.6, 25];
 /** Meio de cada par de blocos com fotos, em z */
 export const PAIRS = [-16, -38, -60];
 const STEP_BACK = 15.5;
+
+/** Pelo eixo, antes das lâminas */
+const AROUND: [number, number] = [0, -11];
 
 /** Pontos de vista fixos, cada um com o quanto dá para olhar em volta. */
 export interface View {
@@ -93,7 +100,7 @@ export const views: View[] = [
     label: 'Salão',
     space: 'sala',
     pos: [0, 1.4, -2],
-    target: [0, 4.9, -20],
+    target: [0, 5.9, -20],
     fov: 64,
     look: { left: 38, right: 38, up: 26, down: 12 },
     links: [
@@ -113,7 +120,7 @@ export const views: View[] = [
     look: { left: 34, right: 34, up: 24, down: 10 },
     links: [
       { to: 'salao', aim: [-14, -19] },
-      { to: 'sobre', aim: [14, -19] },
+      { to: 'sobre', aim: [14, -19], via: AROUND },
     ],
   },
   {
@@ -125,7 +132,7 @@ export const views: View[] = [
     fov: 60,
     look: { left: 34, right: 34, up: 24, down: 10 },
     links: [
-      { to: 'sobre', aim: [-14, -19] },
+      { to: 'sobre', aim: [-14, -19], via: AROUND },
       { to: 'foto', at: [SIDE_X, 9.6, -21.4], door: { out: STAIRS_TOP, into: NAVE_IN } },
       { to: 'salao', aim: [14, -19] },
     ],
@@ -140,9 +147,9 @@ export const views: View[] = [
     tall: { pos: [0, 1.7, -15.5], fov: 46, yaw: 21 },
     look: { left: 34, right: 34, up: 24, down: 20 },
     links: [
-      { to: 'projetos', aim: [-29, -20] },
+      { to: 'projetos', aim: [-29, -20], via: AROUND },
       { to: 'contato', at: [0, 2.3, -28.5] },
-      { to: 'escada', aim: [29, -20] },
+      { to: 'escada', aim: [29, -20], via: AROUND },
       { to: 'salao', aim: [0, -32] },
     ],
   },

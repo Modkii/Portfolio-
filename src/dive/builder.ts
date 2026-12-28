@@ -7,6 +7,8 @@ export interface OccluderBox {
   max: [number, number, number];
   /** Giro em torno do próprio eixo vertical, em radianos */
   yaw?: number;
+  /** Topo menor que a base (tronco de pirâmide): x0, x1, z0, z1 */
+  top?: [number, number, number, number];
 }
 
 export interface OccluderTube {
@@ -23,14 +25,28 @@ export interface Room {
   pos: Float32Array;
   dim: Float32Array;
   fx: Uint8Array;
-  /** Chão preto: largura, comprimento, meio em z e a altura em cada ponto */
-  floor: { w: number; d: number; z: number; height: (x: number, z: number) => number };
+  /** Chão preto liso: largura, comprimento e meio em z */
+  floor?: { w: number; d: number; z: number };
+  /** Altura da lâmina d'água: tudo que está acima dela aparece refletido */
+  water?: number;
   /** Quanto a distância apaga a sala; 0.0155 é o do Salão */
   fog: number;
   boxes: OccluderBox[];
   tubes: OccluderTube[];
   /** Quantas barrinhas cada parte usou (para o ?debug) */
   parts: Record<string, number>;
+}
+
+/** Face em pé: `u` para a direita de quem olha, `out` para fora. */
+export interface Face {
+  x: number;
+  z: number;
+  /** Giro em torno do eixo vertical, em radianos */
+  yaw: number;
+}
+
+export function onFace(f: Face, u: number, out: number): [number, number] {
+  return [f.x + Math.cos(f.yaw) * u + Math.sin(f.yaw) * out, f.z - Math.sin(f.yaw) * u + Math.cos(f.yaw) * out];
 }
 
 export class Builder {
@@ -95,7 +111,7 @@ export class Builder {
   }
 
   /** Embaralha e entrega a sala pronta. */
-  finish(keep: number, volumes: Pick<Room, 'floor' | 'fog' | 'boxes' | 'tubes'>): Room {
+  finish(keep: number, volumes: Pick<Room, 'floor' | 'water' | 'fog' | 'boxes' | 'tubes'>): Room {
     shuffle(this, keep);
     const n = this.count;
     return { count: n, keep, pos: this.pos.slice(0, n * 3), dim: this.dim.slice(0, n * 4), fx: this.fx.slice(0, n * 4), parts: this.parts, ...volumes };

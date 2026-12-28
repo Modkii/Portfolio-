@@ -6,7 +6,8 @@
 import { DataTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter, Mesh, PlaneGeometry, RawShaderMaterial, Texture, type IUniform, type WebGLRenderer } from 'three';
 
 import { content } from '../content';
-import { faces, onFace, PHOTO } from './gallery';
+import { onFace } from './builder';
+import { faces, PHOTO } from './gallery';
 import { TALL } from './rig';
 
 const BLOCK_FRONT = 2.3; // meia espessura do bloco
