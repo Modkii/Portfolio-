@@ -10,10 +10,10 @@ import { DiveScene } from './scene';
 import { views } from './views';
 
 /*
- * Deep dive, etapa 1, fase 3: a sala com marcadores, viagem e HUD.
+ * Deep dive: o Salão e a sala de Fotografia, com marcadores, viagem e HUD.
  * O mouse ou o dedo olham em volta (look.ts); clicar num marcador viaja até o
  * vizinho (rig.ts). Teclado: Tab ou setas escolhem, Enter viaja, Esc volta.
- * Parâmetros: ?debug (medidas, e teclas 1 a 5 vão direto), ?pv=1..5, ?n=0..1.
+ * Parâmetros: ?debug (medidas, e teclas 1 a 9 vão direto), ?pv=1..10, ?n=0..1.
  */
 const params = new URLSearchParams(location.search);
 const stage = document.querySelector<HTMLElement>('#stage');
@@ -32,9 +32,9 @@ const dive = new DiveScene(canvas, {
   maxDpr: phone ? 1 : 1.5,
   reducedMotion,
 });
-const buildMs = performance.now() - t0;
-
 const start = Math.min(Math.max(Math.trunc(Number(params.get('pv')) || 1), 1), views.length) - 1;
+dive.show(views[start].space);
+const buildMs = performance.now() - t0;
 const look = new LookControl(stage, () => dive.degPerPx);
 const rig = new Rig(start, look, reducedMotion);
 const hud = new Hud(stage, { travel, face: (yaw, pitch) => look.face(yaw, pitch) });
@@ -50,7 +50,13 @@ function travel(to: number, back = false): void {
     if (!back) trail.push(from);
     hud.arrive(to, exitsOf(rig.view, rig.aspect), keyboard);
     hud.announce(to);
+    foresee();
   });
+}
+
+/** As fotos começam a baixar quando a porta delas está à frente. */
+function foresee(): void {
+  if (rig.view.links.some((l) => l.to === 'foto')) dive.loadPhotos();
 }
 
 function resize(): void {
@@ -60,6 +66,7 @@ function resize(): void {
 rig.fit(dive.resize());
 hud.arrive(start, exitsOf(rig.view, rig.aspect), false);
 addEventListener('resize', resize);
+foresee();
 
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || rig.moving) return;
@@ -89,10 +96,12 @@ function frame(now: number): void {
   raf = requestAnimationFrame(frame);
   const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1);
   last = now;
-  dive.setPose(rig.update(dt, now / 1000));
-  hud.update(dive, dt);
+  const pose = rig.update(dt, now / 1000);
+  dive.show(rig.space);
+  dive.setPose(pose);
+  hud.update(dive, dt, rig.crossing);
   if (rig.fade !== fade) canvas!.style.opacity = String((fade = rig.fade));
-  dive.render(now / 1000, rig.warp);
+  dive.render(now / 1000, rig.warp, dt);
   frames++;
   if (debug && now - since > 500) {
     const fps = (frames * 1000) / (now - since);

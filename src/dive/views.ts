@@ -2,6 +2,9 @@ import type { LookLimits } from './look';
 
 export type Vec3 = [number, number, number];
 
+/** Cada espaço tem a própria sala e as próprias coordenadas */
+export type Space = 'sala' | 'foto';
+
 /** Meio dos caminhos laterais, espelhados (igual a SIDE_X em room.ts) */
 const SIDE_X = 11.5;
 
@@ -10,12 +13,30 @@ const SIDE_X = 11.5;
  * o destino está atrás da câmera, numa direção a partir do enquadramento
  * (`aim`: graus para a direita e para cima).
  */
-export type Link = { to: string } & ({ at: Vec3 } | { aim: [number, number] });
+/** `button` é um texto próprio, sempre à vista e com moldura, em vez do nome do destino. */
+export type Link = { to: string; door?: Door; button?: string } & ({ at: Vec3 } | { aim: [number, number] });
+
+/**
+ * Passagem para outra sala: a câmera vai até `out` na sala de agora, tudo
+ * escurece, e ela segue de `into` na outra até o destino.
+ */
+export interface Door {
+  out: Vec3;
+  into: Vec3;
+}
+
+/** Porta no alto da escada, vista do Salão, e a entrada da Fotografia */
+const STAIRS_TOP: Vec3 = [SIDE_X, 9.5, -22.3];
+const NAVE_IN: Vec3 = [0, 1.6, 25];
+/** Meio de cada par de blocos com fotos, em z */
+export const PAIRS = [-16, -38, -60];
+const STEP_BACK = 15.5;
 
 /** Pontos de vista fixos, cada um com o quanto dá para olhar em volta. */
 export interface View {
   id: string;
   label: string;
+  space: Space;
   pos: Vec3;
   target: Vec3;
   fov: number;
@@ -29,6 +50,25 @@ export interface View {
   look: LookLimits;
   /** Vizinhos alcançáveis; todo caminho tem volta */
   links: Link[];
+  /** Fotos à frente deste ponto (posição em content.photography.photos) */
+  photos?: [number, number];
+}
+
+/** Diante de um par de blocos: a foto da esquerda e a da direita. */
+function station(i: number, links: Link[]): View {
+  const z = PAIRS[i] + STEP_BACK;
+  return {
+    id: `foto-${i + 1}`,
+    label: `Fotos ${i * 2 + 1} e ${i * 2 + 2}`,
+    space: 'foto',
+    pos: [0, 1.5, z],
+    target: [0, 5.8, z - STEP_BACK],
+    fov: 62,
+    tall: { pos: [0, 1.5, z + 9.5], fov: 38, yaw: 17 },
+    look: { left: 34, right: 34, up: 30, down: 14 },
+    links,
+    photos: [i * 2, i * 2 + 1],
+  };
 }
 
 /**
@@ -41,6 +81,7 @@ export const views: View[] = [
   {
     id: 'entrada',
     label: 'Entrada',
+    space: 'sala',
     pos: [0, 1.4, 13],
     target: [0, 5, -10],
     fov: 60,
@@ -50,6 +91,7 @@ export const views: View[] = [
   {
     id: 'salao',
     label: 'Salão',
+    space: 'sala',
     pos: [0, 1.4, -2],
     target: [0, 4.9, -20],
     fov: 64,
@@ -64,6 +106,7 @@ export const views: View[] = [
   {
     id: 'projetos',
     label: 'Projetos',
+    space: 'sala',
     pos: [-SIDE_X, 1.5, -3],
     target: [-SIDE_X, 5.4, -20],
     fov: 60,
@@ -76,18 +119,21 @@ export const views: View[] = [
   {
     id: 'escada',
     label: 'Escada',
+    space: 'sala',
     pos: [SIDE_X, 1.5, -3],
     target: [SIDE_X, 6.4, -20],
     fov: 60,
     look: { left: 34, right: 34, up: 24, down: 10 },
     links: [
       { to: 'sobre', aim: [-14, -19] },
+      { to: 'foto', at: [SIDE_X, 9.6, -21.4], door: { out: STAIRS_TOP, into: NAVE_IN } },
       { to: 'salao', aim: [14, -19] },
     ],
   },
   {
     id: 'sobre',
     label: 'Sobre',
+    space: 'sala',
     pos: [0, 1.7, -19.5],
     target: [0, 5.2, -27],
     fov: 65,
@@ -103,6 +149,7 @@ export const views: View[] = [
   {
     id: 'contato',
     label: 'Contato',
+    space: 'sala',
     pos: [0, 1.7, -26.6],
     target: [0, 5.4, -34.6],
     fov: 60,
@@ -110,6 +157,32 @@ export const views: View[] = [
     look: { left: 34, right: 34, up: 26, down: 18 },
     links: [{ to: 'sobre', aim: [0, -22] }],
   },
+  {
+    id: 'foto',
+    label: 'Fotografia',
+    space: 'foto',
+    pos: [0, 1.5, 14],
+    target: [0, 7.6, -16],
+    fov: 62,
+    look: { left: 34, right: 34, up: 30, down: 12 },
+    links: [
+      { to: 'foto-1', at: [0, 1.6, 0] },
+      { to: 'escada', aim: [0, -30], door: { out: NAVE_IN, into: STAIRS_TOP } },
+    ],
+  },
+  station(0, [
+    { to: 'foto-2', at: [0, 1.7, -20] },
+    { to: 'foto', aim: [0, -32] },
+  ]),
+  station(1, [
+    { to: 'foto-3', at: [0, 1.7, -42] },
+    { to: 'foto-1', aim: [0, -32] },
+  ]),
+  // Do último par sai-se pela fenda, direto para o Salão.
+  station(2, [
+    { to: 'salao', at: [0, 1.7, -64], button: 'Voltar ao Salão', door: { out: [0, 2.2, -80], into: [0, 1.8, 9] } },
+    { to: 'foto-2', aim: [0, -32] },
+  ]),
 ];
 
 export const indexOf = (id: string): number => {

@@ -5,7 +5,7 @@
  */
 import type { Exit } from './hud';
 import type { LookControl, LookLimits } from './look';
-import { views, type Vec3, type View } from './views';
+import { views, type Door, type Space, type Vec3, type View } from './views';
 
 /** Posição e direção da câmera; ângulos em radianos, fov em graus. */
 export interface Pose {
@@ -17,6 +17,7 @@ export interface Pose {
 
 const TRAVEL_S = 1.2;
 const FADE_S = 0.5;
+const CROSS_S = 2.6; // de uma sala para outra
 const NECK = 0.45; // m
 const RAD = Math.PI / 180;
 
@@ -24,7 +25,7 @@ const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** Seno integrado: sai e chega com velocidade e aceleração suaves. */
 const easeInOut = (t: number): number => t - Math.sin(t * Math.PI * 2) / (Math.PI * 2);
 
-const TALL = 0.8; // proporção abaixo da qual a tela conta como em pé
+export const TALL = 0.8; // proporção abaixo da qual a tela conta como em pé
 
 const placeOf = (v: View, aspect: number): Vec3 => (v.tall && aspect < TALL ? v.tall.pos : v.pos);
 const limitsOf = (v: View, aspect: number): LookLimits => (v.tall && aspect < TALL ? { ...v.look, left: v.tall.yaw, right: v.tall.yaw } : v.look);
@@ -75,12 +76,13 @@ export function exitsOf(v: View, aspect: number): Exit[] {
       const yaw = base.yaw - l.aim[0] * RAD;
       const pitch = base.pitch + l.aim[1] * RAD;
       const flat = Math.cos(pitch) * 7;
-      return { to: l.to, at: [x - Math.sin(yaw) * flat, y + Math.sin(pitch) * 7, z - Math.cos(yaw) * flat], yaw: l.aim[0], pitch: l.aim[1] };
+      return { to: l.to, button: l.button, at: [x - Math.sin(yaw) * flat, y + Math.sin(pitch) * 7, z - Math.cos(yaw) * flat], yaw: l.aim[0], pitch: l.aim[1] };
     }
     const dx = l.at[0] - x;
     const dz = l.at[2] - z;
     return {
       to: l.to,
+      button: l.button,
       at: l.at,
       yaw: (base.yaw - Math.atan2(-dx, -dz)) / RAD,
       pitch: (Math.atan2(l.at[1] - y, Math.hypot(dx, dz)) - base.pitch) / RAD,
@@ -91,6 +93,7 @@ export function exitsOf(v: View, aspect: number): Exit[] {
 interface Travel {
   to: number;
   from: Pose;
+  door?: Door;
   t: number;
   done: () => void;
 }
@@ -102,6 +105,8 @@ export class Rig {
   /** Opacidade da cena no corte com fade */
   fade = 1;
   aspect = 1;
+  /** Sala em que a câmera está; na passagem, muda no meio, com a tela preta */
+  space: Space;
   /** A respiração volta aos poucos depois da chegada, sem tranco */
   private calm = 0;
   private travel: Travel | null = null;
@@ -113,6 +118,7 @@ export class Rig {
     private readonly reducedMotion: boolean,
   ) {
     this.current = start;
+    this.space = views[start].space;
     this.pose = framing(views[start], 1);
     look.reset(views[start].look);
   }
@@ -134,9 +140,14 @@ export class Rig {
     return this.travel !== null;
   }
 
+  /** Em viagem para outra sala? */
+  get crossing(): boolean {
+    return this.travel !== null && views[this.travel.to].space !== this.view.space;
+  }
+
   goTo(index: number, done: () => void): void {
     if (this.travel || index === this.current) return;
-    this.travel = { to: index, from: this.pose, t: 0, done };
+    this.travel = { to: index, from: this.pose, t: 0, done, door: this.view.links.find((l) => l.to === views[index].id)?.door };
   }
 
   update(dt: number, time: number): Pose {
@@ -155,12 +166,37 @@ export class Rig {
 
   private arrive(tr: Travel): void {
     this.current = tr.to;
+    this.space = this.view.space;
     this.calm = 0;
     this.look.reset(limitsOf(this.view, this.aspect));
   }
 
+  /**
+   * De uma sala para outra: acelera até a porta, tudo escurece, e na outra sala
+   * freia até o ponto. Sem porta (tecla direta), só escurece e clareia.
+   */
+  private cross(tr: Travel, to: Pose): Pose {
+    const half = tr.t >= 0.5;
+    const k = half ? 1 - Math.pow(2 - tr.t * 2, 2) : Math.pow(tr.t * 2, 2);
+    this.warp = 0.55 * Math.pow(Math.sin(tr.t * Math.PI), 2);
+    this.fade = Math.min(1, Math.abs(tr.t - 0.5) / 0.22);
+    if (half) this.space = views[tr.to].space;
+    const a: Pose = half ? { ...to, pos: tr.door?.into ?? to.pos, pitch: 0 } : tr.from;
+    const b: Pose = half ? to : { ...tr.from, pos: tr.door?.out ?? tr.from.pos, yaw: 0, pitch: 0 };
+    if (tr.t >= 1) {
+      this.arrive(tr);
+      this.finish(tr);
+    }
+    return {
+      pos: [lerp(a.pos[0], b.pos[0], k), lerp(a.pos[1], b.pos[1], k), lerp(a.pos[2], b.pos[2], k)],
+      yaw: lerp(a.yaw, b.yaw, k),
+      pitch: lerp(a.pitch, b.pitch, k),
+      fov: lerp(a.fov, b.fov, k),
+    };
+  }
+
   private advance(tr: Travel, dt: number): Pose {
-    tr.t = Math.min(1, tr.t + dt / (this.reducedMotion ? FADE_S : TRAVEL_S));
+    tr.t = Math.min(1, tr.t + dt / (this.reducedMotion ? FADE_S : this.crossing ? CROSS_S : TRAVEL_S));
     const to = framing(views[tr.to], this.aspect);
 
     if (this.reducedMotion) {
@@ -170,6 +206,8 @@ export class Rig {
       if (tr.t >= 1) this.finish(tr);
       return half ? to : tr.from;
     }
+
+    if (this.crossing) return this.cross(tr, to);
 
     const k = easeInOut(tr.t);
     this.warp = Math.pow(Math.sin(tr.t * Math.PI), 1.5);

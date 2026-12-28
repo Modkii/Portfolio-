@@ -3,6 +3,7 @@
  * vai um <button> de verdade, que recebe mouse, toque, Tab e leitor de tela.
  * Caminho fora do quadro encosta na borda, com uma seta para o lado certo.
  */
+import { content } from '../content';
 import type { DiveScene } from './scene';
 import { indexOf, views, type Vec3 } from './views';
 
@@ -13,6 +14,8 @@ export interface Exit {
   /** Giro que centraliza o marcador, em graus a partir do enquadramento */
   yaw: number;
   pitch: number;
+  /** Texto próprio, sempre à vista */
+  button?: string;
 }
 
 export interface HudEvents {
@@ -39,6 +42,14 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
   el.className = className;
   el.textContent = text;
   return el;
+}
+
+/** Descrição das fotos à frente do ponto, para quem usa leitor de tela. */
+function seen(index: number): string {
+  const list = views[index].photos;
+  if (!list) return '';
+  const [a, b] = list.map((i) => content.photography.photos[i].image.alt);
+  return ` À esquerda: ${a}. À direita: ${b}.`;
 }
 
 export class Hud {
@@ -78,8 +89,9 @@ export class Hud {
       const el = make('button', 'dive-marker');
       el.type = 'button';
       el.dataset.to = exit.to;
-      el.setAttribute('aria-label', `Ir para ${label}`);
-      el.append(make('span', 'dive-arrow'), make('span', 'dive-label', label));
+      el.setAttribute('aria-label', exit.button ?? `Ir para ${label}`);
+      el.classList.toggle('is-button', exit.button !== undefined);
+      el.append(make('span', 'dive-arrow'), make('span', 'dive-label', exit.button ?? label));
       el.addEventListener('click', () => this.events.travel(indexOf(exit.to)));
       el.addEventListener('focus', () => {
         if (!this.quiet && el.matches(':focus-visible')) this.events.face(exit.yaw, exit.pitch);
@@ -97,7 +109,7 @@ export class Hud {
   }
 
   announce(index: number): void {
-    this.live.textContent = `Você está em ${views[index].label}. Caminhos: ${views[index].links.map((l) => views[indexOf(l.to)].label).join(', ')}.`;
+    this.live.textContent = `Você está em ${views[index].label}.${seen(index)} Caminhos: ${views[index].links.map((l) => views[indexOf(l.to)].label).join(', ')}.`;
   }
 
   /** Saiu do ponto: marcadores somem até a chegada. */
@@ -122,7 +134,9 @@ export class Hud {
   }
 
   /** Põe os botões sobre os losangos e passa o destaque para o shader. */
-  update(scene: DiveScene, dt: number): void {
+  update(scene: DiveScene, dt: number, crossing: boolean): void {
+    // Entre duas salas os losangos não têm lugar em nenhuma delas.
+    if (crossing) return scene.setMarkers([]);
     const w = innerWidth;
     const h = innerHeight;
     const bottom = h - (w > 700 ? (h < 500 ? 68 : BOTTOM_WIDE) : EDGE.bottom);

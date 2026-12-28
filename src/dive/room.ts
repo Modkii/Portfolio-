@@ -6,38 +6,12 @@
  * Eixos em metros: x para a direita, y para cima, z negativo para o fundo.
  * O corredor vai de z = 16 a 2; o salão, de z = 2 a -40.
  */
+import { Builder, type OccluderBox, type OccluderTube, type Room } from './builder';
 import { views } from './views';
 import { inscribe, type Mark } from './inscription';
 import { ABOUT_COLS, aboutLeft, aboutRight, CONTACT_COLS, contactLines, galleryName, projectsName } from './texts';
-import { clamp01, fbm, hash2, mix, mulberry32, noise2, smoothstep, type Rng } from './noise';
+import { clamp01, fbm, hash2, mix, mulberry32, noise2, smoothstep } from './noise';
 
-/** Caixa preta que só esconde o que está atrás. */
-export interface OccluderBox {
-  min: [number, number, number];
-  max: [number, number, number];
-}
-
-export interface OccluderTube {
-  a: [number, number, number];
-  b: [number, number, number];
-  ra: number;
-  rb: number;
-}
-
-export interface Room {
-  count: number;
-  /** As primeiras são letras: nunca podem faltar, em nenhuma qualidade */
-  keep: number;
-  pos: Float32Array;
-  dim: Float32Array;
-  fx: Uint8Array;
-  boxes: OccluderBox[];
-  tubes: OccluderTube[];
-  /** Quantas barrinhas cada parte usou (para o ?debug) */
-  parts: Record<string, number>;
-}
-
-const MAX = 360_000;
 const TAU = Math.PI * 2;
 
 /** Meio dos dois caminhos laterais, espelhados: Projetos à esquerda, escada à direita */
@@ -131,64 +105,9 @@ function floorLight(x: number, z: number): number {
   return l * mix(1, 0.25, smoothstep(12, 17, Math.abs(x))) + 0.85 * lane(x, z);
 }
 
-class Builder {
-  readonly pos = new Float32Array(MAX * 3);
-  readonly dim = new Float32Array(MAX * 4);
-  readonly fx = new Uint8Array(MAX * 4);
-  readonly parts: Record<string, number> = {};
-  count = 0;
-  private partStart = 0;
-
-  constructor(readonly rnd: Rng) {}
-
-  add(x: number, y: number, z: number, w: number, h: number, light: number, red = 0, rise = 0, pulse = 0, text = 0): void {
-    if (this.count >= MAX || light < 0.01) return;
-    const i = this.count++;
-    this.pos.set([x, y, z], i * 3);
-    this.dim.set([w, h, light, this.rnd()], i * 4);
-    this.fx.set([red * 255, rise * 255, pulse * 255, text * 255], i * 4);
-  }
-
-  /** Barrinha comum: tamanho sorteado, com poucas grandes e poucas muito altas. */
-  bar(x: number, y: number, z: number, light: number, scale = 1, pulse = 0): void {
-    const r = this.rnd;
-    let w = (0.01 + 0.011 * r()) * scale;
-    let h = (0.035 + 0.07 * r() * r()) * scale;
-    let l = light * (0.4 + 0.75 * r());
-    const k = r();
-    if (k < 0.01) {
-      // bloco de dado
-      w *= 2.2;
-      h *= 1.8;
-      l *= 1.2;
-    } else if (k < 0.015) {
-      // streak: sinal escorrendo
-      h = (0.5 + 1.6 * r()) * scale;
-      w *= 0.45;
-      l *= 0.4;
-    }
-    const red = h < 0.4 && r() < 0.0004 ? 1 : 0;
-    this.add(x, y, z, w, h, red ? Math.max(l, 0.5) : l, red, 0, pulse);
-  }
-
-  /** Sorteia `area * density` pontos e aceita na proporção da luz. */
-  scatter(area: number, density: number, sample: () => [number, number, number, number], scale = 1): void {
-    const n = Math.round(area * density);
-    for (let i = 0; i < n; i++) {
-      const [x, y, z, l] = sample();
-      if (this.rnd() < 0.05 + 1.5 * l) this.bar(x, y, z, l, scale);
-    }
-  }
-
-  part(name: string): void {
-    this.parts[name] = this.count - this.partStart;
-    this.partStart = this.count;
-  }
-}
-
 export function buildRoom(seed = 2077): Room {
   const rnd = mulberry32(seed);
-  const b = new Builder(rnd);
+  const b = new Builder(rnd, 360_000);
   const boxes: OccluderBox[] = [];
   const tubes: OccluderTube[] = [];
   const span = (a: number, c: number): number => a + (c - a) * rnd();
@@ -311,7 +230,7 @@ export function buildRoom(seed = 2077): Room {
     return [x, ground(x, z), z, floorLight(x, z)];
   });
   // Reforço ao redor de cada ponto de vista: barrinhas finas e densas perto da lente.
-  for (const v of views) {
+  for (const v of views.filter((v) => v.space === 'sala')) {
     const [vx, , vz] = v.pos;
     b.scatter(1, 11500, () => {
       const r = 0.9 + 7.5 * rnd();
@@ -625,36 +544,5 @@ export function buildRoom(seed = 2077): Room {
   }
   b.part('poeira');
 
-  shuffle(b, keep);
-  return {
-    count: b.count,
-    keep,
-    pos: b.pos.slice(0, b.count * 3),
-    dim: b.dim.slice(0, b.count * 4),
-    fx: b.fx.slice(0, b.count * 4),
-    boxes,
-    tubes,
-    parts: b.parts,
-  };
-}
-
-/**
- * Embaralha as barrinhas: assim desenhar só as primeiras N rareia a sala
- * inteira por igual, e a qualidade pode mudar sem gerar nada de novo. As letras
- * (as `keep` primeiras) ficam de fora.
- */
-function shuffle(b: Builder, keep: number): void {
-  const swap = (arr: Float32Array | Uint8Array, i: number, j: number, n: number): void => {
-    for (let k = 0; k < n; k++) {
-      const t = arr[i * n + k];
-      arr[i * n + k] = arr[j * n + k];
-      arr[j * n + k] = t;
-    }
-  };
-  for (let i = b.count - 1; i > keep; i--) {
-    const j = keep + Math.floor(b.rnd() * (i - keep + 1));
-    swap(b.pos, i, j, 3);
-    swap(b.dim, i, j, 4);
-    swap(b.fx, i, j, 4);
-  }
+  return b.finish(keep, { floor: { w: 60, d: 62, z: -13, height: ground }, fog: 0.0155, boxes, tubes });
 }

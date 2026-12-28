@@ -1,4 +1,7 @@
-/** Monta a cena em três draw calls: volumes pretos, barrinhas e marcadores. */
+/**
+ * Monta a cena: por sala, volumes pretos e barrinhas (mais as fotos, na de
+ * Fotografia); por cima, os marcadores. Só a sala de agora é desenhada.
+ */
 import {
   BoxGeometry,
   BufferAttribute,
@@ -8,6 +11,7 @@ import {
   GLSL3,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
+  Group,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -23,10 +27,13 @@ import {
   WebGLRenderer,
 } from 'three';
 
-import { buildRoom, ground, type Room } from './room';
+import type { Room } from './builder';
+import { buildGallery } from './gallery';
+import { Photos } from './photos';
+import { buildRoom } from './room';
 import type { Pose } from './rig';
 import { barFragment, barVertex, MARK_BARS, MARK_SLOTS, markVertex } from './shaders';
-import type { Vec3 } from './views';
+import type { Space, Vec3 } from './views';
 
 export const BACKGROUND = 0x08090a;
 
@@ -37,11 +44,20 @@ export interface DiveOptions {
   reducedMotion: boolean;
 }
 
+/** Uma sala já montada */
+interface Place {
+  room: Room;
+  drawn: number;
+  group: Group;
+}
+
 export class DiveScene {
-  readonly room: Room;
   readonly renderer: WebGLRenderer;
   readonly camera = new PerspectiveCamera(60, 1, 0.1, 140);
-  readonly drawn: number;
+  private readonly places = new Map<Space, Place>();
+  private readonly photos: Photos;
+  private readonly bars: RawShaderMaterial;
+  private place!: Place;
   private readonly scene = new Scene();
   private readonly viewProj = new Matrix4();
   private readonly tmp = new Vector4();
@@ -66,12 +82,8 @@ export class DiveScene {
     this.scene.matrixWorldAutoUpdate = false;
     this.camera.rotation.order = 'YXZ';
 
-    this.room = buildRoom();
-    const { count, keep } = this.room;
-    this.drawn = keep + Math.round((count - keep) * opts.density);
-
     this.shared.u_motion.value = opts.reducedMotion ? 0 : 1;
-    const barMaterial = new RawShaderMaterial({
+    this.bars = new RawShaderMaterial({
       glslVersion: GLSL3,
       vertexShader: barVertex.replace('#version 300 es\n', ''),
       fragmentShader: barFragment.replace('#version 300 es\n', ''),
@@ -91,20 +103,56 @@ export class DiveScene {
       depthWrite: false,
     });
 
-    // Primeiro os volumes pretos: o teste de profundidade corta o que está atrás.
-    const occluders = new Mesh(this.occluderGeometry(), new MeshBasicMaterial({ color: BACKGROUND, toneMapped: false }));
-    occluders.renderOrder = 0;
-    const bars = new Mesh(this.barGeometry(), barMaterial);
-    bars.renderOrder = 1;
     const quad = this.quad();
     quad.instanceCount = MARK_BARS * MARK_SLOTS;
     const marks = new Mesh(quad, this.markers);
     marks.renderOrder = 2;
-    for (const m of [occluders, bars, marks]) {
+    marks.frustumCulled = false;
+    marks.matrixAutoUpdate = false;
+    this.scene.add(marks);
+    this.photos = new Photos(this.shared);
+  }
+
+  /** Passa para a sala pedida, montando-a na primeira vez. */
+  show(space: Space): void {
+    let place = this.places.get(space);
+    if (!place) this.places.set(space, (place = this.build(space)));
+    if (place === this.place) return;
+    if (this.place) this.place.group.visible = false;
+    place.group.visible = true;
+    this.place = place;
+    this.bars.uniforms.u_fog.value = place.room.fog;
+    if (space === 'foto') this.loadPhotos();
+  }
+
+  /** Começa a baixar as fotos; chamado já ao pé da escada. */
+  loadPhotos(): void {
+    this.photos.load(this.renderer, this.opts.maxDpr > 1 ? 1333 : 800);
+  }
+
+  get room(): Room {
+    return this.place.room;
+  }
+
+  get drawn(): number {
+    return this.place.drawn;
+  }
+
+  private build(space: Space): Place {
+    const room = space === 'foto' ? buildGallery() : buildRoom();
+    const drawn = room.keep + Math.round((room.count - room.keep) * this.opts.density);
+    // Primeiro os volumes pretos: o teste de profundidade corta o que está atrás.
+    const occluders = new Mesh(this.occluderGeometry(room), new MeshBasicMaterial({ color: BACKGROUND, toneMapped: false }));
+    const bars = new Mesh(this.barGeometry(room, drawn), this.bars);
+    bars.renderOrder = 1;
+    const group = new Group();
+    group.add(occluders, bars, ...(space === 'foto' ? this.photos.meshes : []));
+    for (const m of group.children) {
       m.frustumCulled = false;
       m.matrixAutoUpdate = false;
-      this.scene.add(m);
     }
+    this.scene.add(group);
+    return { room, drawn, group };
   }
 
   /** Ajusta o buffer ao tamanho da tela; devolve a proporção. */
@@ -117,6 +165,7 @@ export class DiveScene {
     this.camera.aspect = w / h;
     this.renderer.getDrawingBufferSize(this.shared.u_res.value);
     this.shared.u_px.value = dpr;
+    this.photos.fit(w / h);
     return w / h;
   }
 
@@ -157,7 +206,8 @@ export class DiveScene {
     });
   }
 
-  render(time: number, warp: number): void {
+  render(time: number, warp: number, dt = 0): void {
+    this.photos.update(dt, this.opts.reducedMotion);
     this.shared.u_time.value = time;
     this.shared.u_warp.value = warp;
     this.renderer.render(this.scene, this.camera);
@@ -173,24 +223,25 @@ export class DiveScene {
     return g;
   }
 
-  private barGeometry(): InstancedBufferGeometry {
+  private barGeometry(room: Room, drawn: number): InstancedBufferGeometry {
     const g = this.quad();
-    g.setAttribute('a_pos', new InstancedBufferAttribute(this.room.pos, 3));
-    g.setAttribute('a_dim', new InstancedBufferAttribute(this.room.dim, 4));
-    g.setAttribute('a_fx', new InstancedBufferAttribute(this.room.fx, 4, true));
-    g.instanceCount = this.drawn;
+    g.setAttribute('a_pos', new InstancedBufferAttribute(room.pos, 3));
+    g.setAttribute('a_dim', new InstancedBufferAttribute(room.dim, 4));
+    g.setAttribute('a_fx', new InstancedBufferAttribute(room.fx, 4, true));
+    g.instanceCount = drawn;
     return g;
   }
 
   /** Junta caixas, tubos e o terreno numa geometria só. */
-  private occluderGeometry(): BufferGeometry {
+  private occluderGeometry(room: Room): BufferGeometry {
     const parts: BufferGeometry[] = [];
-    for (const { min, max } of this.room.boxes) {
+    for (const { min, max, yaw } of room.boxes) {
       const g = new BoxGeometry(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
+      if (yaw) g.rotateY(yaw);
       g.translate((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2);
       parts.push(g);
     }
-    for (const t of this.room.tubes) {
+    for (const t of room.tubes) {
       const a = new Vector3(...t.a);
       const b = new Vector3(...t.b);
       const dir = b.clone().sub(a);
@@ -200,11 +251,12 @@ export class DiveScene {
       g.translate(mid.x, mid.y, mid.z);
       parts.push(g);
     }
-    const floor = new PlaneGeometry(60, 62, 120, 124);
+    const { w, d, z, height } = room.floor;
+    const floor = new PlaneGeometry(w, d, 120, 124);
     floor.rotateX(-Math.PI / 2);
-    floor.translate(0, 0, -13);
+    floor.translate(0, 0, z);
     const p = floor.getAttribute('position');
-    for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i)) - 0.1);
+    for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)) - 0.1);
     parts.push(floor);
 
     let vertices = 0;
