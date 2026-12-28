@@ -17,6 +17,7 @@
  * canvas fica preso ao documento, mais alto que a janela, rola junto com a
  * página e é só reposicionado em volta da janela a cada quadro.
  */
+import { dotSize, isSmall } from './crossing';
 import { DEFAULT_PARAMS, InkEngine, type Rect } from './ink/engine';
 
 const rand = (a: number, b: number): number => a + Math.random() * (b - a);
@@ -58,13 +59,13 @@ function contentBox(el: HTMLElement): DOMRect {
   return new DOMRect(left, top, right - left, bottom - top);
 }
 
-export function initSiteInk(): InkEngine | null {
+/** `whole`: a página volta da sala, e a tinta já tem de estar inteira, sem gota abrindo ao vivo. */
+export function initSiteInk(whole = false): InkEngine | null {
   if (!InkEngine.isSupported()) return null;
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Celular ou máquina modesta: menos pontos, pool menor, DPR mais baixo.
-  const small =
-    window.matchMedia('(max-width: 47.9375em)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
+  const small = isSmall();
 
   // Rolagem nativa: toque (o Lenis só conduz a roda do mouse) ou sem o Lenis.
   const anchored = reduced || window.matchMedia('(pointer: coarse)').matches;
@@ -93,7 +94,7 @@ export function initSiteInk(): InkEngine | null {
   const engine = new InkEngine(canvas, {
     mode: 'dark',
     autoDrops: false,
-    params: small ? { ...DEFAULT_PARAMS, density: Math.round(DEFAULT_PARAMS.density * 0.55), dotSize: 1.25 } : DEFAULT_PARAMS,
+    params: small ? { ...DEFAULT_PARAMS, density: Math.round(DEFAULT_PARAMS.density * 0.55), dotSize: dotSize() } : DEFAULT_PARAMS,
     poolSize: small ? 1 << 17 : 1 << 18,
     maxDpr: small ? 1.5 : 2,
   });
@@ -210,8 +211,8 @@ export function initSiteInk(): InkEngine | null {
     anchor.y = y;
   };
 
-  /** Semeia a corrente do hero ao rodapé e adianta a simulação. */
-  const seedChain = (): void => {
+  /** Semeia a corrente do hero ao rodapé e adianta a simulação (`gently`: quem chama adianta). */
+  const seedChain = (gently = false): void => {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const hero = document.getElementById('inicio');
@@ -236,7 +237,7 @@ export function initSiteInk(): InkEngine | null {
       }
     }
     // O bastante para as gotas abrirem e começarem a marmorizar, sem virar fios.
-    engine.warmup(4.5);
+    if (!gently) engine.warmup(4.5);
   };
 
   // Ponteiro: sopro ao passar, gota ao clicar no fundo ------------------------
@@ -276,11 +277,20 @@ export function initSiteInk(): InkEngine | null {
   // A tinta já existe na página inteira ao abrir. Com movimento reduzido ela
   // vira um quadro parado (marmorizado uma vez, sem fluxo, balanço, atraso
   // nem sopro); senão, só a gota principal do hero abre ao vivo.
-  if (reduced) {
+  const mainDrop = (): void => {
     const hero = document.getElementById('inicio');
     const r = hero?.getBoundingClientRect();
     const y = r ? r.top + window.scrollY + r.height * 0.42 : window.innerHeight * 0.45;
     engine.sequence(window.innerWidth * 0.66, y, 1.3);
+  };
+  if (whole && !reduced) {
+    mainDrop();
+    seedChain(true);
+    engine.ready = engine.warmupGently(4.5).then(() => engine.start());
+    return engine;
+  }
+  if (reduced) {
+    mainDrop();
     seedChain();
     engine.setParams({ speed: 0 });
     engine.start();
@@ -288,13 +298,7 @@ export function initSiteInk(): InkEngine | null {
   }
   seedChain();
   engine.start();
-  window.setTimeout(() => {
-    const hero = document.getElementById('inicio');
-    const r = hero?.getBoundingClientRect();
-    const x = window.innerWidth * 0.66;
-    const y = r ? r.top + window.scrollY + r.height * 0.42 : window.innerHeight * 0.45;
-    engine.sequence(x, y, 1.3);
-  }, 400);
+  window.setTimeout(mainDrop, 400);
 
   return engine;
 }

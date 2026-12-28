@@ -802,3 +802,14 @@ Pedidos: links "repositório" e "vídeo" mais claros em cada projeto; "deixe sem
 - **Movimento reduzido:** imagem parada e viagem como corte com fade. Placa perdida e recuperada volta a desenhar.
 - **`?debug`** mostra FPS, nível, barrinhas e draw calls; `?q=0..3` fixa o nível.
 - **Falta:** medir num iPhone de verdade. Giroscópio (opcional no brief) não foi feito.
+
+### Fase 6: botão no site, conectar e desconectar (28/12/2026)
+
+- **Pedido:** botão "visivel logo ao abrir o site"; na entrada, os pontos da tela "se juntando [...] depois se transformam no ambiente virtual"; na saída, "um efeito de glitch e os pontos se juntando, depois eles se separam e viram os suminagashis".
+- **Botão:** à direita do nome, nos lugares que o Gabriel circulou, com uma descrição curta, "ja que cyberespaço nao é muito bem entendido". Em telas a partir de 2200 px ele sai da coluna e fica ao lado do nome inteiro; abaixo disso, ao lado da segunda linha; no celular, ao lado das três linhas. Conferido em 16 larguras, de 320 a 2560 px, sem encostar no nome.
+- **O anel (`crossing.ts`):** as duas páginas continuam separadas. Uma termina num anel de pontos e a outra começa nele, com os mesmos pontos (sorteio de semente fixa) e no mesmo giro (`sessionStorage`). `blocking="render"` no script segura a imagem da página anterior até a nova desenhar.
+- **Giro para um lado só:** "deixe eles girando para o mesmo lado [...] no connect tbm". Os pontos andam em raio e ângulo, sempre no sentido do anel, na ida e na volta. Antes uma torção ia e voltava no meio do voo, e as rotas em linha reta cruzavam o centro.
+- **Volta (`scatter` em `ink/shaders.ts`):** o anel solta cinco ondas, como gotas de suminagashi. Cada ponto pousa quando a onda passa pelo lugar dele, então a tinta e as letras aparecem desenhadas de dentro para fora. A versão anterior soltava uns 100 mil pontos de uma vez e virava uma mancha branca.
+- **O site piscava antes de se formar:** a página nascia visível e a transição de opacidade partia daí. Agora nasce escondida (`is-arriving`). A tinta também é adiantada um pouco por quadro (`warmupGently`), com a imagem do anel (`veil.ts`) girando por cima: a maior pausa na volta caiu de 0,62 s para 0,4 s abrindo o site pela primeira vez, e é de 0,27 s para quem veio dele, com o anel na tela.
+- **Quando não dá:** movimento reduzido, sem WebGL 2 ou Ctrl+clique, o botão é um link comum. Os botões Voltar e Avançar do navegador refazem a animação.
+- **Falta:** ver num iPhone de verdade.

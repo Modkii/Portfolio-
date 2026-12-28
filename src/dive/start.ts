@@ -1,4 +1,5 @@
 import { openGl } from './gl';
+import { Gate } from './gate';
 import { Hud } from './hud';
 import { FONT } from './inscription';
 import { LookControl } from './look';
@@ -6,6 +7,7 @@ import { firstTier, Governor, TIERS } from './quality';
 import { bearing, exitsOf, Rig } from './rig';
 import { DiveScene } from './scene';
 import { Sound } from './sound';
+import { veil } from '../veil';
 import { views } from './views';
 
 /*
@@ -51,12 +53,20 @@ const hud = new Hud(stage, {
   },
   sound: (on) => sound.set(on),
   volume: (v) => sound.volume(v),
+  exit: (href) => {
+    // No meio de uma viagem, ou sem movimento, é só um link.
+    if (reducedMotion || rig.moving) return false;
+    hud.closeCard();
+    gate.close(href);
+    return true;
+  },
 });
+const gate = new Gate(stage, dive, sound);
 /** Pontos por onde passou, para o Esc voltar */
 const trail: number[] = [];
 
 function travel(to: number, back = false): void {
-  if (rig.moving || to === rig.current) return;
+  if (rig.moving || gate.busy || to === rig.current) return;
   const from = rig.current;
   const keyboard = hud.focused && document.activeElement?.matches(':focus-visible') === true;
   hud.leave();
@@ -83,9 +93,10 @@ rig.fit(dive.resize());
 hud.arrive(start, exitsOf(rig.view, rig.aspect), false);
 addEventListener('resize', resize);
 foresee();
+if (veil.up) gate.open();
 
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.altKey || e.metaKey || rig.moving) return;
+  if (e.ctrlKey || e.altKey || e.metaKey || rig.moving || gate.busy) return;
   if (hud.reading) {
     if (e.key === 'Escape') hud.closeCard();
     return;
@@ -115,14 +126,15 @@ let fade = 1;
 function frame(now: number): void {
   raf = requestAnimationFrame(frame);
   const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1);
-  if (fixed === null) governor.tick(now - last, !rig.moving);
+  if (fixed === null) governor.tick(now - last, !rig.moving && !gate.busy);
   last = now;
   const pose = rig.update(dt, now / 1000);
   dive.show(rig.space);
   dive.setPose(pose);
-  hud.update(dive, dt, rig.crossing);
+  gate.update(dt);
+  hud.update(dive, dt, rig.crossing || gate.busy);
   if (rig.fade !== fade) canvas!.style.opacity = String((fade = rig.fade));
-  dive.render(now / 1000, rig.warp, dt);
+  dive.render(now / 1000, Math.max(rig.warp, gate.warp), dt);
   frames++;
   if (debug && now - since > 500) {
     const fps = (frames * 1000) / (now - since);

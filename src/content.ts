@@ -69,6 +69,8 @@ export interface SiteContent {
       availability: string;
     };
     scrollHint: string;
+    /** Botão que leva ao ciberespaço, o que ele é, e os recados da passagem */
+    dive: Link & { note: string; connecting: string; disconnecting: string };
   };
   about: SectionHead & {
     blocks: string[];
@@ -129,6 +131,13 @@ export const content: SiteContent = {
       availability: '[DISPONÍVEL PARA ESTÁGIO E NOVOS PROJETOS]',
     },
     scrollHint: 'Rolar',
+    dive: {
+      label: 'Mergulhar no ciberespaço',
+      href: '/deep-dive.html',
+      note: 'Entre numa versão 3D deste portfólio e explore cada parte como um lugar.',
+      connecting: 'Conectando',
+      disconnecting: 'Desconectando',
+    },
   },
 
   about: {

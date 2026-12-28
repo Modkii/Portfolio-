@@ -11,6 +11,7 @@
  * conteúdo ("ilhas") desviam o fluxo; as posições são em px do documento e
  * o render desloca pelo scroll.
  */
+import { ROW, toRows } from '../crossing';
 import { BG_FS, BG_VS, EMPTY_FS, RENDER_FS, RENDER_VS, UPDATE_VS } from './shaders';
 
 export type InkMode = 'dark' | 'light';
@@ -68,6 +69,27 @@ export interface LightSpread {
   /** Amplitude do ruído na borda */
   amp: number;
   seed: number;
+}
+
+/** Pontos se juntando no anel da passagem para a sala (px do documento). */
+export interface Gather {
+  /** 0 tinta no lugar, 1 tudo no anel */
+  amount: number;
+  cx: number;
+  cy: number;
+  r: number;
+  angle: number;
+  /** Giro que o anel tinha quando os pontos começaram a se juntar, ou a se soltar */
+  from: number;
+  view: Rect;
+  /** Volta: o anel se desfaz em ondas. Sem ela, vale `amount`. */
+  wave: Wave | null;
+}
+
+export interface Wave {
+  /** Segundos desde que o anel começou a se desfazer, e quando tudo acaba */
+  t: number;
+  end: number;
 }
 
 export interface InkStats {
@@ -306,6 +328,11 @@ export class InkEngine {
   private lightCount = 0;
   private spread: LightSpread = { cx: 0, cy: 0, r: 1e7, amp: 0, seed: 0 };
   private dissolve: Dissolve = { y: 1e9, depth: 600, strength: 0 };
+  private gather: Gather | null = null;
+  /** Resolve quando a tinta já está marmorizada e se movendo */
+  ready: Promise<void> = Promise.resolve();
+  private readonly dotTextures: WebGLTexture[];
+  private readonly dotCount = [0, 0];
   private lastScrollY = 0;
   private scrollVel = 0;
   private lag = 0;
@@ -372,7 +399,7 @@ export class InkEngine {
       'u_resolution', 'u_offset', 'u_pointSize', 'u_color', 'u_colorLight', 'u_round',
       'u_islandCount', 'u_islands', 'u_islandKeep', 'u_quietCount', 'u_quiet', 'u_quietKeep',
       'u_lightCount', 'u_light', 'u_spread', 'u_spreadSeed', 'u_noiseTime', 'u_sway',
-      'u_lag', 'u_dissolve',
+      'u_lag', 'u_dissolve', 'u_gather', 'u_ring', 'u_view', 'u_ringDots', 'u_textDots', 'u_dotCount', 'u_wave',
     ]) {
       this.ur[name] = gl.getUniformLocation(this.renderProg, name);
     }
@@ -380,6 +407,13 @@ export class InkEngine {
     for (const name of ['u_rect', 'u_resolution', 'u_offset', 'u_color', 'u_spread', 'u_spreadSeed']) {
       this.ub[name] = gl.getUniformLocation(this.bgProg, name);
     }
+
+    this.dotTextures = [0, 1].map(() => {
+      const tex = gl.createTexture();
+      if (!tex) throw new Error('Não foi possível criar a textura');
+      return tex;
+    });
+    this.setDots(new Float32Array(2), new Float32Array(0));
 
     const zeros = new Float32Array(this.pool * 4);
     this.stateBufs = [this.makeBuffer(zeros, gl.DYNAMIC_COPY), this.makeBuffer(zeros, gl.DYNAMIC_COPY)];
@@ -525,6 +559,30 @@ export class InkEngine {
     this.dissolve = { ...this.dissolve, ...d };
   }
 
+  /** Lugares que os pontos ocupam na passagem: no anel (em raios) e nas letras (px do documento). */
+  setDots(ring: Float32Array, text: Float32Array): void {
+    const gl = this.gl;
+    [ring, text].forEach((dots, i) => {
+      const { data, height } = toRows(dots);
+      this.dotCount[i] = dots.length / 2;
+      gl.activeTexture(gl.TEXTURE0 + i);
+      gl.bindTexture(gl.TEXTURE_2D, this.dotTextures[i]);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, ROW, height, 0, gl.RG, gl.FLOAT, data);
+    });
+  }
+
+  /** Junta os pontos no anel, ou devolve à tinta (null). Só no render: a tinta não se mexe. */
+  setGather(gather: Gather | null): void {
+    this.gather = gather;
+  }
+
+  /** Desenha já, sem esperar o próximo quadro. */
+  draw(): void {
+    this.render();
+  }
+
   /**
    * Uma gota de suminagashi no ponto (x, y): uma única expansão contínua
    * em que `rings` anéis de tinta emergem do centro, separados por água.
@@ -635,6 +693,15 @@ export class InkEngine {
     this.render();
   }
 
+  /** O mesmo, um pouco por quadro: não trava o que estiver se movendo na tela. */
+  async warmupGently(seconds: number, dt = 1 / 30): Promise<void> {
+    for (let left = Math.round(seconds / dt); left > 0; left -= 9) {
+      for (let i = Math.min(9, left); i > 0; i--) this.simulate(dt);
+      this.render();
+      await new Promise(requestAnimationFrame);
+    }
+  }
+
   start(): void {
     if (this.running) return;
     this.running = true;
@@ -677,6 +744,7 @@ export class InkEngine {
     gl.deleteBuffer(this.idBuf);
     for (const v of this.updateVaos) gl.deleteVertexArray(v);
     for (const v of this.renderVaos) gl.deleteVertexArray(v);
+    for (const t of this.dotTextures) gl.deleteTexture(t);
     gl.deleteTransformFeedback(this.tf);
     gl.deleteProgram(this.updateProg);
     gl.deleteProgram(this.renderProg);
@@ -964,7 +1032,7 @@ export class InkEngine {
     gl.clear(gl.COLOR_BUFFER_BIT);
 
     // Fundo das faixas claras, antes dos pontos.
-    if (this.lightCount > 0) {
+    if (this.lightCount > 0 && !this.gather) {
       const ub = this.ub;
       gl.useProgram(this.bgProg);
       gl.uniform2f(ub.u_resolution, this.width, this.height);
@@ -1000,6 +1068,16 @@ export class InkEngine {
     gl.uniform1i(ur.u_quietCount, this.quietCount);
     gl.uniform4fv(ur.u_quiet, this.quietData);
     gl.uniform2f(ur.u_quietKeep, this.quietKeep, this.quietFeather);
+    const ga = this.gather;
+    gl.uniform1f(ur.u_gather, ga?.amount ?? 0);
+    gl.uniform1i(ur.u_ringDots, 0);
+    gl.uniform1i(ur.u_textDots, 1);
+    gl.uniform2i(ur.u_dotCount, this.dotCount[0], this.dotCount[1]);
+    gl.uniform3f(ur.u_wave, ga?.wave?.t ?? -1, ga?.wave?.end ?? 1, ga?.from ?? 0);
+    if (ga) {
+      gl.uniform4f(ur.u_ring, ga.cx, ga.cy, ga.r, ga.angle);
+      gl.uniform4f(ur.u_view, ga.view.x, ga.view.y, ga.view.w, ga.view.h);
+    }
     gl.bindVertexArray(this.renderVaos[this.cur]);
     gl.drawArrays(gl.POINTS, 0, this.pool);
     gl.bindVertexArray(null);

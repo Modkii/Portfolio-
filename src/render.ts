@@ -89,6 +89,10 @@ function hero(c: SiteContent['hero'], scrollTarget: string): string {
     <span class="hero__num label" data-quiet>${esc(c.number)}</span>
     <p class="hero__sub label" data-quiet>${esc(c.role)}</p>
     <p class="hero__intro" data-quiet>${esc(c.intro)}</p>
+    <div class="hero__dive">
+      <a class="btn" href="${esc(c.dive.href)}" aria-describedby="dive-note" data-dive>${esc(c.dive.label)}</a>
+      <p class="hero__note" id="dive-note" data-quiet>${esc(c.dive.note)}</p>
+    </div>
     ${scrollHint(scrollTarget, c.scrollHint, { className: 'hero__scroll' })}
     <p class="hero__avail micro" data-quiet>${esc(c.corners.availability)}</p>
   </div>

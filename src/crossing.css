@@ -1,0 +1,66 @@
+/* Passagem entre o site e a sala (crossing.ts): vale nas duas páginas. */
+.crossing-caption {
+  position: fixed;
+  z-index: 40;
+  top: calc(50% + var(--ring) * 1.75);
+  left: 0;
+  width: 100%;
+  margin: 0;
+  color: #c9ccca;
+  font: 11px/1.4 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+.crossing-caption.is-gone {
+  opacity: 0;
+}
+
+/* No site, a página some e ficam só os pontos. */
+#app {
+  transition: opacity 0.45s;
+}
+
+.is-crossing #app {
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: 0.1s;
+}
+
+/* Chegando da sala ela já nasce escondida: sem isto a transição partiria dela visível. */
+.is-arriving #app {
+  transition: none;
+}
+
+/* A tinta já desenha o anel por baixo da imagem dele: só uma das duas aparece. */
+.is-veiled .site-ink {
+  opacity: 0;
+}
+
+/* Na sala, some o que fica por cima do desenho. */
+#stage.is-crossing > :not(canvas) {
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
+}
+
+#stage.is-crossing * {
+  pointer-events: none;
+}
+
+#stage > .dive-corner,
+#stage > .dive-place,
+#stage > .dive-tools {
+  transition: opacity 0.4s;
+}
+
+/* O anel da sala enquanto ela é montada: gira pelo navegador, sem depender do JS. */
+.crossing-veil {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  pointer-events: none;
+}

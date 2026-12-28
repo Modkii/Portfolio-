@@ -22,6 +22,13 @@ uniform float u_px;      // px do buffer por px de CSS
 uniform float u_warp;    // 0 parado, 1 no meio da viagem
 uniform float u_mirror;  // 1 para o reflexo na água
 uniform float u_water;   // altura da água
+uniform float u_glitch;  // falha do sinal ao desconectar
+uniform float u_gather;  // 0 sala no lugar, 1 barrinhas juntas no anel
+uniform vec3 u_ring;     // raio em px do buffer, giro, lado do ponto em px do buffer
+uniform vec3 u_turn;     // giro do anel quando as barrinhas começam a se mexer, quanto ele gira até o fim, 1 abrindo
+uniform highp sampler2D u_ringDots; // lugares no anel, em raios (crossing.ts)
+uniform int u_ringCount;
+const float TURN = 6.2831853;
 
 #ifdef CAR
 in vec4 a_normal;        // normal da superfície
@@ -168,6 +175,12 @@ void main() {
   light *= exp(-pow(max(d - 6.0, 0.0) * u_fog, 1.3));
   light *= 1.0 - 0.22 * u_mirror;
   if (h <= 0.0) light = 0.0;
+#if defined(CAR) || defined(FLOW)
+  // Na passagem só as barrinhas da sala viram o anel; o resto se apaga antes.
+  light *= 1.0 - smoothstep(0.0, 0.3, u_gather);
+#else
+  light *= 1.0 - u_mirror * smoothstep(0.0, 0.3, u_gather);
+#endif
   // Perto demais da lente: some, em vez de virar um bloco. Fios altos e poeira somem antes.
   float loose = (1.0 - text) * max(step(0.4, a_dim.y), step(0.01, a_fx.y));
   light *= smoothstep(mix(0.8, 3.0, loose), mix(2.2, 7.0, loose), d);
@@ -177,7 +190,21 @@ void main() {
   float wdraw = max(wpx, 1.05 * u_px);
   light *= mix(1.0, clamp(wpx / wdraw, 0.0, 1.0), 0.35);
 
-  if (d < 0.4 || light < 0.012) {
+  // Quanto esta barrinha já está no anel: cada uma sai na sua hora.
+  float e = 0.0;
+#if !defined(CAR) && !defined(FLOW)
+  if (u_mirror < 0.5 && u_gather > 0.0) {
+    if (gl_InstanceID < u_ringCount * 3) {
+      e = clamp(u_gather * 1.7 - 0.7 * hash(seed * 57.0), 0.0, 1.0);
+      e = e * e * (3.0 - 2.0 * e);
+    } else {
+      // Só parte delas voa, senão a tela vira um borrão: as outras se acendem no lugar.
+      light *= 1.0 - smoothstep(0.0, 0.4, u_gather - 0.4 * hash(seed * 19.0));
+    }
+  }
+#endif
+
+  if (e <= 0.0 && (d < 0.4 || light < 0.012)) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     v_color = vec3(0.0);
     v_y = 0.0;
@@ -195,6 +222,51 @@ void main() {
   vec3 red = vec3(0.62, 0.06, 0.09) * (0.35 + 1.1 * light);
   v_color = mix(col, red, a_fx.x);
   v_y = position.y;
+
+  if (e > 0.0) {
+    int wide = textureSize(u_ringDots, 0).x;
+    int dot_ = gl_InstanceID % u_ringCount;
+    vec2 to = texelFetch(u_ringDots, ivec2(dot_ % wide, dot_ / wide), 0).xy;
+    vec2 mid = u_res * 0.5;
+    // Ângulos como no site, onde o y desce. O que está atrás da câmera vem de fora da tela.
+    vec2 home = clamp(lo.xy / max(lo.w, 0.001), -1.6, 1.6) * mid;
+    float far = d < 0.4 ? length(mid) * 1.3 : length(home);
+    float aim = d < 0.4 ? hash(seed * 83.0) * TURN : atan(-home.y, home.x);
+    float rest = atan(to.y, to.x) + u_turn.x;
+    float spun = u_ring.y - u_turn.x;
+    float ang;
+    // Sempre para o lado em que o anel gira, sem ida e volta.
+    if (u_turn.z > 0.5) {
+      // Abrindo: sai no embalo do anel, na hora dela, e pousa no rumo do lugar dela.
+      float left = u_turn.y * 0.7 * (1.0 - hash(seed * 57.0)) / 1.7;
+      rest += min(spun, left);
+      float swing = mod(aim - rest - 0.6, TURN) + 0.6;
+      ang = rest + mix(clamp(spun - left, 0.0, 0.6), swing, 1.0 - e);
+    } else {
+      ang = aim + e * (mod(rest - aim, TURN) + spun);
+    }
+    vec2 at = mix(far, length(to) * u_ring.x, e) * vec2(cos(ang), -sin(ang));
+    // No caminho a barrinha risca o ar; no anel é um ponto igual ao do site.
+    float tall = max(hpx * stretch, 1.7 * u_px) * (1.0 + 2.0 * sin(e * 3.14159265));
+    // Rente à câmera a barrinha é larga: no ar ela fica fina, para não virar risco deitado.
+    float wide_ = mix(wdraw, min(wdraw, 2.5 * u_px), smoothstep(0.0, 0.25, e));
+    vec2 size = mix(vec2(wide_, d < 0.4 ? 2.0 * u_px : min(tall, 0.4 * u_res.y)), vec2(u_ring.z), e);
+    float z = d < 0.4 ? -0.95 : mix(clamp(lo.z / lo.w, -1.0, 1.0), -0.95, min(1.0, e * 5.0));
+    gl_Position = vec4((at + vec2(position.x, position.y - 0.5 * e) * size) / mid, z, 1.0);
+    v_color = mix(v_color, vec3(0.949, 0.941, 0.918), e);
+    v_y = mix(v_y, 1.0, e);
+    v_set *= 1.0 - e;
+  }
+
+  // Falha do sinal: faixas da tela inteira saltam de lado.
+  if (u_glitch > 0.0) {
+    float tick = floor(u_time * 17.0);
+    // Pela base, igual para os quatro cantos: a barrinha salta inteira, sem entortar.
+    float band = floor((clamp(lo.y / max(lo.w, 0.4), -3.0, 3.0) + 3.0) * (4.0 + 9.0 * hash(tick)));
+    float hit = step(1.0 - 0.75 * u_glitch, hash(band * 1.9 + tick * 3.1));
+    gl_Position.x += hit * u_glitch * (1.0 - e) * (hash(band + tick * 7.3) - 0.5) * 0.9 * gl_Position.w;
+    v_color *= 1.0 + 0.9 * hit * u_glitch;
+  }
 }
 `;
 

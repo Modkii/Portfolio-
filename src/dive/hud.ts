@@ -4,6 +4,7 @@
  * Caminho fora do quadro encosta na borda, com uma seta para o lado certo.
  */
 import { content } from '../content';
+import { isPlain } from '../crossing';
 import { anchor, ProjectCard } from './card';
 import { make } from './dom';
 import type { DiveScene } from './scene';
@@ -32,6 +33,8 @@ export interface HudEvents extends SoundEvents {
   face: (yaw: number, pitch: number) => void;
   /** O mesmo, para um lugar qualquer da sala */
   faceAt: (at: Vec3) => void;
+  /** Desconectar: falso deixa o link seguir sozinho */
+  exit: (href: string) => boolean;
 }
 
 interface Marker {
@@ -90,6 +93,9 @@ export class Hud {
       : 'Mova o mouse para olhar. Clique num marcador para ir.';
     const out = make('a', 'dive-exit', 'Desconectar');
     out.href = '/';
+    out.addEventListener('click', (e) => {
+      if (isPlain(e) && events.exit(out.href)) e.preventDefault();
+    });
     const corner = make('div', 'dive-corner');
     corner.append(soundControl(events), out);
     const place = make('div', 'dive-place');

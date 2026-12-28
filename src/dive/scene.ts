@@ -8,6 +8,8 @@ import {
   BufferGeometry,
   Color,
   CylinderGeometry,
+  DataTexture,
+  FloatType,
   GLSL3,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
@@ -20,6 +22,7 @@ import {
   PlaneGeometry,
   Quaternion,
   RawShaderMaterial,
+  RGFormat,
   Scene,
   Sphere,
   Vector2,
@@ -28,6 +31,7 @@ import {
   WebGLRenderer,
 } from 'three';
 
+import { dotSize, ROW, toRows, type Ring } from '../crossing';
 import type { Room } from './builder';
 import { buildAlerta } from './alerta';
 import { buildLupa } from './lupa';
@@ -110,6 +114,12 @@ export class DiveScene {
     u_motion: { value: 1 },
     u_px: { value: 1 },
     u_warp: { value: 0 },
+    u_gather: { value: 0 },
+    u_glitch: { value: 0 },
+    u_ring: { value: new Vector3() },
+    u_turn: { value: new Vector3() },
+    u_ringDots: { value: null as DataTexture | null },
+    u_ringCount: { value: 1 },
   };
   private readonly markers: RawShaderMaterial;
   private readonly post: Post | null;
@@ -204,6 +214,25 @@ export class DiveScene {
     if (flow && room.flow) flow.instanceCount = part(room.flow.count, room.flow.keep, Math.max(density, 0.35));
     if (room === this.places.get('cardex')?.room) this.car.thin(Math.max(density, 0.5));
     this.size.value = Math.pow(1 / density, 0.3);
+  }
+
+  /** Lugares que as barrinhas ocupam no anel da passagem. */
+  setRing(ring: Ring): void {
+    const { data, height } = toRows(ring.dots);
+    const tex = new DataTexture(data, ROW, height, RGFormat, FloatType);
+    tex.needsUpdate = true;
+    this.shared.u_ringDots.value?.dispose();
+    this.shared.u_ringDots.value = tex;
+    this.shared.u_ringCount.value = ring.dots.length / 2;
+  }
+
+  /** Passagem: quanto já está no anel, o raio dele em px CSS, o giro e a falha do sinal. */
+  gather(amount: number, r: number, angle: number, glitch: number, turn?: { from: number; total: number; opening: boolean }): void {
+    const css = this.shared.u_res.value.y / (this.canvas.clientHeight || innerHeight);
+    this.shared.u_gather.value = amount;
+    this.shared.u_ring.value.set(r * css, angle, Math.max(1, dotSize() * css));
+    this.shared.u_glitch.value = glitch;
+    if (turn) this.shared.u_turn.value.set(turn.from, turn.total, turn.opening ? 1 : 0);
   }
 
   /** Começa a baixar as fotos; chamado já ao pé da escada. */

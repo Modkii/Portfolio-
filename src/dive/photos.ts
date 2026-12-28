@@ -36,6 +36,7 @@ uniform float u_ready;
 uniform float u_time;
 uniform float u_motion;
 uniform float u_warp;
+uniform float u_gather;
 uniform float u_back;    // m a mais de recuo, com a tela em pé
 out vec4 o_color;
 
@@ -68,7 +69,7 @@ void main() {
 
   c = mix(BG, c, u_ready * step(seed, u_ready * 1.02));
   float fog = exp(-pow(max(v_d - 14.0, 0.0) * 0.0125, 1.3));
-  o_color = vec4(mix(BG, c, fog * (1.0 - 0.45 * u_warp)), 0.0);  // alfa 0: o acabamento não mexe na foto
+  o_color = vec4(mix(BG, c, fog * (1.0 - 0.45 * u_warp) * (1.0 - smoothstep(0.0, 0.35, u_gather))), 0.0);  // alfa 0: o acabamento não mexe na foto
 }
 `;
 

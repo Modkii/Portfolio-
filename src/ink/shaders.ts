@@ -7,6 +7,8 @@
  * As posições são em px CSS do documento; o render desloca pelo scroll.
  */
 
+import { SPIN } from '../crossing';
+
 /** Simplex noise 3D (Ashima Arts / Stefan Gustavson, licença MIT). */
 const NOISE_GLSL = /* glsl */ `
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -233,11 +235,23 @@ uniform float u_noiseTime;
 uniform vec2 u_sway;       // amplitude (px) e escala (1/px) do balanço da água
 uniform float u_lag;       // atraso vertical (px) da tinta em relação ao scroll
 uniform vec3 u_dissolve;   // y inicial, profundidade, força (px): tinta se desfazendo
+uniform float u_gather;    // 0 tinta no lugar, 1 pontos juntos no anel
+uniform vec4 u_ring;       // cx, cy (documento), raio, giro
+uniform vec4 u_view;       // janela em px do documento: x, y, largura, altura
+uniform highp sampler2D u_ringDots; // lugares no anel, em raios
+uniform highp sampler2D u_textDots; // lugares das letras à vista, em px do documento
+uniform ivec2 u_dotCount;  // quantos há em cada textura
+uniform vec3 u_wave;       // volta: segundos desde o começo (< 0 desligada), fim; e o giro do anel no começo, na ida e na volta
 out float v_light;
 out float v_alpha;
 
 ${NOISE_GLSL}
 ${LIGHT_GLSL}
+
+vec2 dotAt(highp sampler2D from, int i) {
+  int wide = textureSize(from, 0).x;
+  return texelFetch(from, ivec2(i % wide, i / wide), 0).xy;
+}
 
 // Opacidade de um ponto em relação a um retângulo: 1 fora, k.x no miolo,
 // com transição suave de k.y px a partir da borda, por dentro.
@@ -247,6 +261,60 @@ float alphaIn(vec2 p, vec4 q, vec2 k) {
   float inside = min(dx, dy);
   if (inside <= 0.0) return 1.0;
   return mix(1.0, k.x, smoothstep(0.0, k.y, inside));
+}
+
+void place(vec2 p) {
+  vec2 c = (p - u_offset) / u_resolution * 2.0 - 1.0;
+  gl_Position = vec4(c.x, -c.y, 0.0, 1.0);
+  gl_PointSize = u_pointSize;
+}
+
+// Percurso de 0 a 1 que anda reto e pousa devagar.
+float land(float x) {
+  x = clamp(x, 0.0, 1.3);
+  float over = max(x - 0.7, 0.0);
+  return x - over * over / 1.2;
+}
+
+const float TURN = 6.2831853;
+const float SPIN = ${SPIN.toFixed(3)};
+
+// Volta da sala: o anel solta os pontos em ondas, como gotas de suminagashi. Cada
+// onda é um anel que se abre, e cada ponto pousa quando ela passa pela distância
+// dele. Tudo em raio e ângulo, para nenhum ponto cortar caminho pelo meio.
+vec2 scatter(vec2 home, float luck, bool letter) {
+  const float WAVES = 5.0;
+  const float GAP = 0.24;
+  float wave = floor(luck * WAVES);
+  float leave = wave * GAP + 0.07 * fract(luck * 977.0);
+  float t = u_wave.x - leave;
+  float last = u_wave.y - WAVES * GAP;
+  float reach = 1.3 * (length(u_view.zw) * 0.5 + 4.5 * u_ring.z);
+  float front = reach * pow(clamp(t / last, 0.0, 1.0), 1.7);
+
+  vec2 dot_ = dotAt(u_ringDots, gl_VertexID % max(u_dotCount.x, 1)) * u_ring.z;
+  float from = length(dot_);
+  float to = length(home);
+  float at = atan(dot_.y, dot_.x) + u_wave.z + SPIN * min(u_wave.x, leave);
+  // Quanto falta girar até o rumo dele, sempre para o lado do anel.
+  float swing = mod(atan(home.y, home.x) - at - 0.6, TURN) + 0.6;
+
+  float out_ = land(front / max(abs(to - from), 1.0));
+  float side = land(front / (abs(to - from) + 0.45 * swing * min(to, from) + 1.0));
+  // Sai no embalo do anel e pousa no rumo, sem nunca voltar.
+  float ang = at + mix(min(SPIN * max(t, 0.0), 0.6), swing, side);
+  float r = mix(from, to, out_);
+  // Borda ondulada, a mesma para os vizinhos: anel de tinta na água, não compasso.
+  vec2 dir = vec2(cos(ang), sin(ang));
+  r += 0.16 * abs(to - from) * sin(3.14159265 * out_) * snoise(vec3(dir * 1.1, wave * 5.0 + u_wave.x * 0.35));
+
+  v_alpha = mix(1.0, v_alpha, out_);
+  if (letter) {
+    // Há muito mais pontos fora da janela do que lugares nas letras: os que sobram se apagam ao sair.
+    if (gl_VertexID >= u_dotCount.y * 3) v_alpha = 1.0 - clamp(t / 0.2, 0.0, 1.0);
+    v_alpha *= 1.0 - smoothstep(u_wave.y - 0.4, u_wave.y, u_wave.x);
+  }
+  return dir * r;
 }
 
 void main() {
@@ -297,9 +365,34 @@ void main() {
   }
   v_light = light;
 
-  vec2 c = (p - u_offset) / u_resolution * 2.0 - 1.0;
-  gl_Position = vec4(c.x, -c.y, 0.0, 1.0);
-  gl_PointSize = u_pointSize;
+  // Passagem para a sala: cada ponto vai para um lugar fixo do anel.
+  // Os que estão fora da janela saem das letras, que se desfazem junto.
+  if (u_gather > 0.0 || u_wave.x >= 0.0) {
+    v_light = 0.0;
+    vec2 rel = p - u_view.xy;
+    bool away = rel.x < -20.0 || rel.y < -20.0 || rel.x > u_view.z + 20.0 || rel.y > u_view.w + 20.0;
+    if (away && u_dotCount.y > 0) {
+      p = dotAt(u_textDots, gl_VertexID % u_dotCount.y);
+      v_alpha = 1.0;
+    }
+    float luck = fract(sin(float(gl_VertexID % 65536) * 12.9898) * 43758.5453);
+    if (u_wave.x >= 0.0) {
+      place(u_ring.xy + scatter(p - u_ring.xy, luck, away));
+      return;
+    }
+    float e = clamp(u_gather * 1.6 - 0.6 * luck, 0.0, 1.0);
+    e = e * e * (3.0 - 2.0 * e);
+    v_alpha = mix(v_alpha, 1.0, e);
+    vec2 to = dotAt(u_ringDots, gl_VertexID % max(u_dotCount.x, 1));
+    vec2 q = p - u_ring.xy;
+    // Em raio e ângulo, sempre para o lado em que o anel gira: um redemoinho, sem ida e volta.
+    float ang = atan(q.y, q.x);
+    float swing = mod(atan(to.y, to.x) + u_wave.z - ang, TURN);
+    ang += e * (swing + u_ring.w - u_wave.z);
+    p = u_ring.xy + mix(length(q), length(to) * u_ring.z, e) * vec2(cos(ang), sin(ang));
+  }
+
+  place(p);
 }
 `;
 

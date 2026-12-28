@@ -192,6 +192,18 @@ export class Sound {
     if (this.on) passage(this.ctx, this.out, this.air, seconds, this.trips++);
   }
 
+  /** Desconectou: o som se apaga em `seconds`. */
+  leave(seconds: number): void {
+    this.ramp(0, seconds);
+  }
+
+  /** Voltou para a sala pelo histórico do navegador. */
+  comeBack(): void {
+    if (!this.on) return;
+    void this.ctx.resume();
+    this.ramp(this.level, FADE.in);
+  }
+
   private ramp(to: number, time: number): void {
     const { gain } = this.out;
     const now = this.ctx.currentTime;

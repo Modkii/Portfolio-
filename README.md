@@ -4,6 +4,28 @@ Site de portfólio em página única: Vite + TypeScript, sem framework de UI.
 Só preto, branco e cinzas. A tinta do fundo é suminagashi feito de pontos,
 100% procedural em WebGL2 (`src/ink`).
 
+No ar em [modki.vercel.app](https://modki.vercel.app).
+
+## Novidades desta versão: o ciberespaço
+
+O portfólio ganhou uma segunda forma de ser visto: um espaço 3D de concreto e
+ruído, inspirado no ciberespaço de Cyberpunk 2077, em que cada seção é um lugar.
+
+- **Botão na abertura:** "Mergulhar no ciberespaço", ao lado do nome, com uma
+  linha que explica o que ele é.
+- **Conectar:** as letras e a tinta da página se soltam em pontos, giram até
+  formar um anel, e o anel se abre na sala.
+- **Desconectar:** o sinal falha, a sala volta a ser o anel, e ele solta os
+  pontos em ondas que desenham de novo a tinta e as letras.
+- **As salas:** Entrada, Salão (Sobre e Contato nos pilares), galeria de fotos
+  em blocos de concreto e a ala de projetos, com um cenário para cada um:
+  Cardex, Alerta Enchente, Lupa, Portão Zero e SampleView.
+- **O mesmo conteúdo:** textos, fotos e links saem de `src/content.ts`, como no
+  site. Repositórios, vídeos, currículo e contatos abrem de dentro da sala.
+- **Som:** ruído leve, um som calmo nas viagens, volume e mudo.
+- **Desempenho:** quatro níveis de qualidade, escolhidos pela placa e ajustados
+  sozinhos. O Three.js só é baixado por quem demonstra que vai entrar.
+
 ## Rodar
 
 ```powershell
@@ -28,7 +50,8 @@ Os dados do currículo já estão nele; o que ficou entre colchetes é espaço p
 dentro da string. Nenhum texto fica fixo no HTML.
 
 Seções, na ordem do arquivo: `meta` (título da aba e descrição), `nav`,
-`hero`, `about`, `projects`, `photography`, `contact`.
+`hero`, `about`, `projects`, `photography`, `contact`. O botão do ciberespaço e
+a descrição dele estão em `hero.dive`.
 
 ## Trocar as fotos e imagens de projeto
 
@@ -49,11 +72,45 @@ velocidade, sopro) estão em `DEFAULT_PARAMS` em [`src/ink/engine.ts`](src/ink/e
 No dev server, a tecla H abre o painel para testar ao vivo na própria página;
 `/lab` mostra a tinta sozinha em tela cheia.
 
+## O ciberespaço (`/deep-dive.html`)
+
+É uma página à parte, para a principal seguir leve. O código está em `src/dive`:
+
+| Arquivo | O que faz |
+| --- | --- |
+| `main.ts`, `start.ts` | porta de entrada (testa o WebGL 2) e a sala em si |
+| `room.ts`, `gallery.ts`, `corridor.ts` | Entrada e Salão, galeria de fotos, ala de projetos |
+| `cardex.ts`, `alerta.ts`, `lupa.ts`, `portao.ts`, `sample.ts` | a sala de cada projeto |
+| `views.ts`, `rig.ts`, `look.ts` | pontos de parada, viagens da câmera e o olhar |
+| `scene.ts`, `shaders.ts`, `post.ts` | desenho em barrinhas e acabamento da imagem |
+| `quality.ts` | níveis de qualidade e ajuste automático |
+| `sound.ts`, `volume.ts` | ruído, som das viagens, música e volume |
+| `gate.ts` | conectar e desconectar, do lado da sala |
+
+A passagem entre as duas páginas está em `src/crossing.ts` (o anel, igual dos
+dois lados), `src/dive-door.ts` (lado do site) e `src/veil.ts` (o anel enquanto
+a página nova é montada).
+
+**Controles:** clique ou toque nos marcadores para andar, arraste para olhar em
+volta, Tab e Enter pelo teclado, Esc para voltar.
+
+**Para testar:** `?debug` mostra FPS e nível, `?q=0` a `?q=3` fixa o nível de
+qualidade e `?cru` tira o acabamento da imagem.
+
+**Música:** o repositório não traz nenhuma, porque a faixa usada nos testes é de
+terceiros. Sem o arquivo `public/dive/trilha.aac` a sala toca só o ruído e o som
+das viagens. Para pôr uma, use uma faixa com licença para publicar e ajuste
+`MUSIC.span` em `src/dive/sound.ts` com a duração do loop.
+
 ## Acessibilidade e movimento
 
 Com `prefers-reduced-motion` a tinta vira um quadro parado, o scroll fica
 nativo e os textos e fotos aparecem sem animação. Há link de pular para o
 conteúdo, foco visível por teclado e contraste AA nos dois temas.
+
+No ciberespaço, movimento reduzido troca as viagens por um corte suave e o botão
+vira um link comum, sem a animação dos pontos. Sem WebGL 2 aparece um aviso com
+o caminho de volta ao site, que tem o mesmo conteúdo.
 
 ## Publicar (Vercel, gratuito)
 

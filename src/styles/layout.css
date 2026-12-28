@@ -228,6 +228,7 @@ footer {
 .hero__num,
 .hero__sub,
 .scroll-hint,
+.hero__note,
 .hero__avail {
   -webkit-text-stroke: 0.18em var(--bg);
   paint-order: stroke fill;
@@ -243,6 +244,7 @@ footer {
   .hero__num,
   .hero__sub,
   .scroll-hint,
+  .hero__note,
   .hero__avail {
     -webkit-text-stroke: 0;
     text-shadow:
@@ -292,6 +294,102 @@ footer {
   grid-row: 5;
   justify-self: start;
   margin-top: var(--s-8);
+}
+
+/* Botão do ciberespaço e o que ele é: à direita do nome. O nome toma quase a
+   linha toda, então o botão fica ao lado da segunda linha dele. */
+.hero__dive {
+  grid-column: 7 / -1;
+  grid-row: 3;
+  align-self: end;
+  justify-self: end;
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-1);
+}
+
+.hero__dive .btn {
+  min-height: 4rem;
+  padding-inline: 2rem;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.hero__note {
+  max-width: 38ch;
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Nome menor: o botão encolhe para caber ao lado da segunda linha. */
+@media (min-width: 40.0625em) and (max-width: 79.9375em) {
+  .hero__dive {
+    gap: var(--s-1);
+    margin-bottom: calc(var(--s-1) * -1);
+  }
+
+  .hero__dive .btn {
+    min-height: 2.75rem;
+    padding-inline: 1.25rem;
+    font-size: var(--text-xs);
+  }
+
+  .hero__note {
+    font-size: var(--text-xs);
+  }
+}
+
+/* Celular: o nome quebra em três linhas curtas e o botão cabe à direita delas. */
+@media (max-width: 40em) {
+  .hero__dive {
+    align-self: center;
+    /* Cabe "no ciberespaço" numa linha a partir de 360 px */
+    width: min(9.25rem, 34.5vw);
+    justify-items: stretch;
+    gap: var(--s-1);
+    margin: 0;
+  }
+
+  .hero__dive .btn {
+    min-height: 4rem;
+    padding-inline: 0.4rem;
+    font-size: var(--text-xs);
+    line-height: 1.5;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .hero__note {
+    font-size: var(--text-2xs);
+  }
+}
+
+/* Celular bem estreito: o nome ocupa mais, e o botão cede. */
+@media (max-width: 22em) {
+  .hero__dive {
+    width: 5.75rem;
+  }
+
+  .hero__dive .btn {
+    padding-inline: 0.2rem;
+  }
+}
+
+/* Tela bem larga: sobra lugar fora da coluna, e o botão fica ao lado do nome inteiro. */
+@media (min-width: 2200px) {
+  .hero__dive {
+    align-self: center;
+    margin: 0 -16rem 0 0;
+  }
+
+  .hero__dive .btn {
+    min-height: 4.5rem;
+    font-size: var(--text-md);
+  }
 }
 
 @keyframes scroll-line {
@@ -407,6 +505,8 @@ footer {
 
   .hero__grid {
     grid-template-rows: auto 1fr auto auto auto auto;
+    /* Aqui a nav tem duas linhas (7.35rem) e passa do espaço reservado a ela */
+    padding-top: calc(7.35rem - var(--nav-h) + var(--s-2));
   }
 
   .hero__corner--tl {
