@@ -139,7 +139,7 @@ void main() {
   float light = max(col.r, max(col.g, col.b));
   float tick = floor(u_time * u_motion * 18.0);
   float grain = hash(gl_FragCoord.xy / max(1.0, u_px) + mod(tick, 64.0) * vec2(37.0, 17.0)) - 0.5;
-  col += grain * (0.016 + 0.075 * light) * (1.0 - 0.7 * keep);
+  col += grain * (0.016 + 0.075 * light) * (1.0 - 0.9 * keep);
   o_color = vec4(col, 1.0);
 }
 `;

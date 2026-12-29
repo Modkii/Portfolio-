@@ -74,7 +74,9 @@ No dev server, a tecla H abre o painel para testar ao vivo na própria página;
 
 ## O ciberespaço (`/deep-dive.html`)
 
-É uma página à parte, para a principal seguir leve. O código está em `src/dive`:
+É uma página à parte, para a principal seguir leve. O botão do site a abre numa
+moldura de tela cheia, porque no celular o toque só libera o som na página em que
+aconteceu (`src/host.ts`). O código está em `src/dive`:
 
 | Arquivo | O que faz |
 | --- | --- |
@@ -82,6 +84,7 @@ No dev server, a tecla H abre o painel para testar ao vivo na própria página;
 | `room.ts`, `gallery.ts`, `corridor.ts` | Entrada e Salão, galeria de fotos, ala de projetos |
 | `cardex.ts`, `alerta.ts`, `lupa.ts`, `portao.ts`, `sample.ts` | a sala de cada projeto |
 | `views.ts`, `rig.ts`, `look.ts` | pontos de parada, viagens da câmera e o olhar |
+| `clear.ts` | apaga os traços que passariam na frente dos textos |
 | `scene.ts`, `shaders.ts`, `post.ts` | desenho em barrinhas e acabamento da imagem |
 | `quality.ts` | níveis de qualidade e ajuste automático |
 | `sound.ts`, `volume.ts` | ruído, som das viagens, música e volume |

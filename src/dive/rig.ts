@@ -22,10 +22,15 @@ const NECK = 0.45; // m
 const RAD = Math.PI / 180;
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+const smooth = (a: number, b: number, v: number): number => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 /** Seno integrado: sai e chega com velocidade e aceleração suaves. */
 const easeInOut = (t: number): number => t - Math.sin(t * Math.PI * 2) / (Math.PI * 2);
 
 export const TALL = 0.8; // proporção abaixo da qual a tela conta como em pé
+const FLAT = 1.9; // e acima da qual conta como celular deitado
 
 const placeOf = (v: View, aspect: number): Vec3 => (v.tall && aspect < TALL ? v.tall.pos : v.pos);
 const limitsOf = (v: View, aspect: number): LookLimits => (v.tall && aspect < TALL ? { ...v.look, left: v.tall.yaw, right: v.tall.yaw } : v.look);
@@ -63,8 +68,19 @@ function turned(base: Pose, yaw: number, pitch: number): Pose {
 /** Tela em pé: fecha a lente conforme a câmera vira para o texto de um lado. */
 function reading(v: View, aspect: number, pose: Pose, yaw: number): Pose {
   if (!v.tall || aspect >= TALL) return pose;
-  const t = Math.min(1, Math.max(0, Math.abs(yaw) / v.tall.yaw - 0.25) / 0.75);
-  return { ...pose, fov: lerp(pose.fov, v.tall.fov, t * t * (3 - 2 * t)) };
+  return { ...pose, fov: lerp(pose.fov, v.tall.fov, smooth(0.25, 1, Math.abs(yaw) / v.tall.yaw)) };
+}
+
+/**
+ * Tela larga: perto da foto ou do texto de um lado, a câmera é puxada para o meio
+ * dele e a lente fecha. Olhar para o chão ou para o teto desfaz.
+ */
+function drawn(v: View, aspect: number, yaw: number, pitch: number): { yaw: number; pitch: number; zoom: number; fov: number } {
+  if (!v.near || (v.tall && aspect < TALL)) return { yaw, pitch, zoom: 0, fov: v.fov };
+  // Celular deitado: o botão de voltar toma mais da altura, e o texto fica acima dele.
+  const n = aspect > FLAT ? { ...v.near, pitch: v.near.pitch - 4, fov: Math.min(v.fov, v.near.fov * 1.2) } : v.near;
+  const zoom = smooth(0.35, 0.9, Math.abs(yaw) / n.yaw) * (1 - smooth(6, 13, -pitch)) * (1 - smooth(10, 20, pitch - n.pitch));
+  return { yaw: lerp(yaw, (yaw + Math.sign(yaw) * n.yaw) / 2, zoom), pitch: lerp(pitch, n.pitch + pitch / 2, zoom), zoom, fov: n.fov };
 }
 
 /** Giro, em graus a partir do enquadramento, que centraliza um lugar da sala. */
@@ -83,14 +99,14 @@ export function exitsOf(v: View, aspect: number): Exit[] {
   const base = framing(v, aspect);
   const [x, y, z] = base.pos;
   return v.links.map((l) => {
-    if ('back' in l) return { to: l.to, at: base.pos, yaw: 0, pitch: 0, back: true };
+    if ('back' in l) return { to: l.to, name: l.name, at: base.pos, yaw: 0, pitch: 0, back: true };
     if ('aim' in l) {
       const yaw = base.yaw - l.aim[0] * RAD;
       const pitch = base.pitch + l.aim[1] * RAD;
       const flat = Math.cos(pitch) * 7;
-      return { to: l.to, button: l.button, at: [x - Math.sin(yaw) * flat, y + Math.sin(pitch) * 7, z - Math.cos(yaw) * flat], yaw: l.aim[0], pitch: l.aim[1] };
+      return { to: l.to, name: l.name, button: l.button, at: [x - Math.sin(yaw) * flat, y + Math.sin(pitch) * 7, z - Math.cos(yaw) * flat], yaw: l.aim[0], pitch: l.aim[1] };
     }
-    return { to: l.to, button: l.button, at: l.at, ...bearing(v, aspect, l.at) };
+    return { to: l.to, name: l.name, button: l.button, at: l.at, ...bearing(v, aspect, l.at) };
   });
 }
 
@@ -98,7 +114,6 @@ interface Travel {
   to: number;
   from: Pose;
   door?: Door;
-  via?: [number, number];
   t: number;
   done: () => void;
 }
@@ -158,7 +173,7 @@ export class Rig {
   goTo(index: number, done: () => void): void {
     if (this.travel || index === this.current) return;
     const link = this.view.links.find((l) => l.to === views[index].id);
-    this.travel = { to: index, from: this.pose, t: 0, done, door: link?.door, via: link?.via };
+    this.travel = { to: index, from: this.pose, t: 0, done, door: link?.door };
   }
 
   update(dt: number, time: number): Pose {
@@ -167,11 +182,13 @@ export class Rig {
     // Respiração: a câmera nunca fica parada de verdade.
     this.calm = Math.min(1, this.calm + dt / 2);
     const sway = this.reducedMotion ? 0 : this.calm;
+    const eye = drawn(this.view, this.aspect, this.look.yaw, this.look.pitch);
     const pose = turned(
       framing(this.view, this.aspect),
-      this.look.yaw + sway * 0.35 * Math.sin(time * 0.37),
-      this.look.pitch + sway * 0.22 * Math.sin(time * 0.53 + 1),
+      eye.yaw + sway * 0.35 * Math.sin(time * 0.37),
+      eye.pitch + sway * 0.22 * Math.sin(time * 0.53 + 1),
     );
+    pose.fov = lerp(pose.fov, eye.fov, eye.zoom);
     return (this.pose = reading(this.view, this.aspect, pose, this.look.yaw));
   }
 
@@ -198,8 +215,11 @@ export class Rig {
       this.arrive(tr);
       this.finish(tr);
     }
+    // Com `via`, a ida até a porta é uma curva puxada por aquele ponto.
+    const via = half ? undefined : tr.door?.via;
+    const on = (i: 0 | 1 | 2): number => lerp(a.pos[i], b.pos[i], k) + (via ? (via[i] - (a.pos[i] + b.pos[i]) / 2) * 2 * k * (1 - k) : 0);
     return {
-      pos: [lerp(a.pos[0], b.pos[0], k), lerp(a.pos[1], b.pos[1], k), lerp(a.pos[2], b.pos[2], k)],
+      pos: [on(0), on(1), on(2)],
       yaw: lerp(a.yaw, b.yaw, k),
       pitch: lerp(a.pitch, b.pitch, k),
       fov: lerp(a.fov, b.fov, k),
@@ -228,15 +248,10 @@ export class Rig {
     const dz = b[2] - a[2];
     // Curva: um arco para o lado e um pouco para cima, proporcional à distância.
     const bend = Math.sin(k * Math.PI) * 0.06;
-    // Com `via`, a curva passa a ser puxada por aquele ponto.
-    const pull = tr.via ? 2 * k * (1 - k) : 0;
-    const side = tr.via ? 0 : bend;
-    const vx = tr.via ? (tr.via[0] - (a[0] + b[0]) / 2) * pull : 0;
-    const vz = tr.via ? (tr.via[1] - (a[2] + b[2]) / 2) * pull : 0;
     let turn = to.yaw - tr.from.yaw;
     turn -= Math.PI * 2 * Math.round(turn / (Math.PI * 2));
     const pose: Pose = {
-      pos: [lerp(a[0], b[0], k) - dz * side + vx, lerp(a[1], b[1], k) + Math.hypot(dx, dz) * bend * 0.35, lerp(a[2], b[2], k) + dx * side + vz],
+      pos: [lerp(a[0], b[0], k) - dz * bend, lerp(a[1], b[1], k) + Math.hypot(dx, dz) * bend * 0.35, lerp(a[2], b[2], k) + dx * bend],
       yaw: tr.from.yaw + turn * k,
       pitch: lerp(tr.from.pitch, to.pitch, k),
       fov: lerp(tr.from.fov, to.fov, k) + 9 * this.warp,

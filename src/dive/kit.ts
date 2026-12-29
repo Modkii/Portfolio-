@@ -71,7 +71,9 @@ export function makeKit(b: Builder, boxes: OccluderBox[]) {
     for (const m of marks) {
       if (m.dust !== faint) continue;
       const [x, y, z] = at(m.x, m.y);
-      b.add(x, y + m.up, z, m.w, m.h, m.light, m.red ? 1 : 0, 0, 0, 1);
+      // A pedra pode esticar o texto para os lados: a tira estica junto.
+      const [x2, , z2] = at(m.x + m.w, m.y);
+      b.add(x, y + m.up, z, Math.hypot(x2 - x, z2 - z), m.h, m.light, m.red ? 1 : 0, 0, 0, 1);
     }
   };
   /** Letras: vão primeiro na lista, para nunca serem rareadas. */

@@ -270,10 +270,10 @@ export function buildAlerta(seed = 2024): Room {
       const side = k % 4 === 0;
       const u = span(-STONE.w / 2, STONE.w / 2);
       const at = side ? onFace(face, inner * (STONE.w / 2 + 0.05), span(-STONE.d / 2, STONE.d / 2)) : onFace(face, u, STONE.d / 2 + 0.03);
-      // Sobre as letras a gota é um fio fraco, atrás delas: o texto vem primeiro.
-      // Um terço brota embaixo da última linha, e ali corre inteira.
-      const below = k % 3 === 0;
-      const quiet = !side && !below && Math.abs(u) < STONE.text / 2 + 0.1 ? 0.45 : 1;
+      // Sobre as letras a gota quase não se vê: o texto vem primeiro.
+      // Metade brota embaixo da última linha, e ali corre inteira.
+      const below = k % 2 === 1;
+      const quiet = !side && !below && Math.abs(u) < STONE.text / 2 + 0.1 ? 0.12 : 1;
       const top = below && !side ? lastLine - span(0.3, 0.9) : span(6, 14);
       const speed = span(0.035, 0.085);
       const phase = rnd();

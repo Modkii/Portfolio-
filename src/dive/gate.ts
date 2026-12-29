@@ -5,6 +5,7 @@
  */
 import { content } from '../content';
 import { caption, handOver, ringOf, SPIN, takeOver, warm, type Ring } from '../crossing';
+import { host } from '../host';
 import type { DiveScene } from './scene';
 import type { Sound } from './sound';
 import { veil } from '../veil';
@@ -114,7 +115,8 @@ export class Gate {
     if (this.mode === 'close' && k >= 1 && (this.loaded || this.t > FAIL + CLOSE + PATIENCE)) {
       this.mode = 'gone';
       handOver('site', this.angle);
-      location.assign(this.href);
+      // Dentro da moldura, é a página inteira que volta a ser o site.
+      (host ? window.parent : window).location.assign(this.href);
     }
   }
 }

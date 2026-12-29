@@ -23,6 +23,8 @@ export interface Exit {
   pitch: number;
   /** Caminho de volta: preso à tela, embaixo, no meio, para onde quer que se olhe */
   back?: boolean;
+  /** Nome no marcador, quando não é o do ponto */
+  name?: string;
   /** Texto próprio, sempre à vista */
   button?: string;
 }
@@ -111,7 +113,7 @@ export class Hud {
     this.nav.inert = false;
     this.nav.classList.remove('is-away');
     this.markers = exits.map((exit) => {
-      const label = views[indexOf(exit.to)].label;
+      const label = exit.name ?? views[indexOf(exit.to)].label;
       const el = make('button', 'dive-marker');
       el.type = 'button';
       el.dataset.to = exit.to;
@@ -170,7 +172,7 @@ export class Hud {
   }
 
   announce(index: number): void {
-    this.live.textContent = `Você está em ${views[index].label}.${seen(index)} Caminhos: ${views[index].links.map((l) => views[indexOf(l.to)].label).join(', ')}.`;
+    this.live.textContent = `Você está em ${views[index].label}.${seen(index)} Caminhos: ${views[index].links.map((l) => l.name ?? views[indexOf(l.to)].label).join(', ')}.`;
   }
 
   /** Saiu do ponto: marcadores somem até a chegada. */

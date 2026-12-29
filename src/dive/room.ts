@@ -225,10 +225,10 @@ export function buildRoom(seed = 2077): Room {
   const keep = b.count;
   b.part('escrita');
 
-  /** O letreiro da Fotografia tem de aparecer inteiro do Salão e da Escada. */
+  /** O letreiro da Fotografia tem de aparecer inteiro do Salão. */
   const hidesSign = (x: number, y: number, z: number, half: number): boolean =>
     views.some((v) => {
-      if (v.id !== 'salao' && v.id !== 'escada') return false;
+      if (v.id !== 'salao') return false;
       const k = (UPPER.z - v.pos[2]) / (z - v.pos[2]);
       return k > 1 && Math.abs(v.pos[0] + (x - v.pos[0]) * k - SIDE_X) < 3 + half * k && v.pos[1] + (y - v.pos[1]) * k < UPPER.y + 9;
     });

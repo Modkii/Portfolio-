@@ -1,15 +1,15 @@
 /**
  * Escrita na pedra: texto de verdade, na fonte do site, feito de barrinhas.
  * Cada letra é cortada em tiras verticais e cada trecho com tinta vira uma
- * barrinha. De longe parece uma linha de dados; de perto, dá para ler.
+ * barrinha. As tiras se encostam e têm quase a mesma luz: ler vem antes do efeito.
  */
 import { hash2 } from './noise';
 
 export const FONT = '500 100px "JetBrains Mono"';
 /** Tiras por letra, e a largura da letra em relação ao corpo (fonte mono) */
-const STRIPS = 9;
+const STRIPS = 15;
 const ADVANCE = 0.6;
-const PX = 8; // px por tira no desenho de amostra
+const PX = 6; // px por tira no desenho de amostra
 const EM = (STRIPS * PX) / ADVANCE;
 const FOOT = 1.05; // linha de base, em corpos a partir do topo
 const CAP = 0.73; // altura das maiúsculas da JetBrains Mono, em corpos
@@ -18,8 +18,11 @@ const CAP = 0.73; // altura das maiúsculas da JetBrains Mono, em corpos
  * sem o canto, o D viraria um O.
  */
 const SQUARE = /[CGJOQSUÇÓÔÕÚ0235689]/;
-/** Luz dos links; o texto comum fica entre 0,86 e 1,22 */
+/** Luz do texto e a dos links, mais claros */
+const TEXT_LIGHT = 0.95;
 const LINK_LIGHT = 2;
+/** Largura da tira em relação ao passo: um pouco mais que ele, para não abrir fresta */
+const FILL = 1.06;
 const CORNER = 0.14; // até onde uma ponta é puxada para o topo ou para a base
 
 export interface Line {
@@ -93,11 +96,10 @@ function runsOf(char: string, cut: boolean): Run[] {
   }
   if (slashed) {
     // Uma barrinha por tira do miolo, subindo da esquerda para a direita.
-    const inner = [3, 4, 5];
-    inner.forEach((s, i) => {
-      const mid = FOOT - CAP * (0.31 + 0.19 * i);
-      runs.push([s, mid - 0.075, mid + 0.075]);
-    });
+    for (let s = 5; s <= 9; s++) {
+      const mid = FOOT - CAP * (0.5 + 0.1 * (s - 7));
+      runs.push([s, mid - 0.06, mid + 0.06]);
+    }
   }
   cache.set(key, runs);
   return runs;
@@ -145,19 +147,18 @@ export function inscribe(lines: Line[], cols: number, width: number, red: string
     for (const [i, word] of words.entries()) {
       const isRed = !painted && word.replace(/[^\p{L}]/gu, '') === red;
       if (isRed) painted = true;
-      // Cada palavra com uma força, como sinal que chega desigual.
-      const power = link ? LINK_LIGHT : 0.86 + 0.36 * hash2(i * 3 + seed, r + 11);
+      const power = link ? LINK_LIGHT : TEXT_LIGHT;
       if (link) {
         // Um espaço só ainda é o mesmo link; mais de um separa dois.
         const joined = word && words[i + 1] ? 1 : 0;
         for (let s = 0; s < (word.length + joined) * STRIPS; s++) {
-          marks.push({ x: col * adv + (s + 0.5) * strip, y: y + FOOT * em, up: -0.24 * em, w: strip, h: 0.07 * em, light: power, red: false, dust: false });
+          marks.push({ x: col * adv + (s + 0.5) * strip, y: y + FOOT * em, up: -0.24 * em, w: strip * FILL, h: 0.07 * em, light: power, red: false, dust: false });
         }
       }
       for (const char of word) {
         for (const [s, a, b] of runsOf(char, cut)) {
           const n = hash2(col * STRIPS + s, r * 7 + seed);
-          marks.push({ x: col * adv + (s + 0.5) * strip, y: y + FOOT * em, up: (FOOT - b) * em, w: strip * 0.88, h: (b - a) * em, light: power * (1 + 0.18 * n), red: isRed, dust: false });
+          marks.push({ x: col * adv + (s + 0.5) * strip, y: y + FOOT * em, up: (FOOT - b) * em, w: strip * FILL, h: (b - a) * em, light: power * (1 + 0.08 * n), red: isRed, dust: false });
         }
         col++;
       }
@@ -165,10 +166,10 @@ export function inscribe(lines: Line[], cols: number, width: number, red: string
     }
     // Resto da linha: sinal quase apagado.
     if (text && scale === 1) {
-      for (let x = (col + 0.5) * STRIPS; x < cols * STRIPS; x += 1.6) {
-        if (hash2(Math.floor(x / 7) + seed, r + 50) < 0.45) continue;
+      for (let x = (col + 0.5) * STRIPS; x < cols * STRIPS; x += STRIPS / 6) {
+        if (hash2(Math.floor((x / STRIPS) * 1.3) + seed, r + 50) < 0.45) continue;
         const n = hash2(x + seed, r + 90);
-        marks.push({ x: x * strip, y: y + FOOT * em, up: 0, w: strip * 0.82, h: em * (0.4 + 0.35 * n), light: 0.07 + 0.1 * n, red: false, dust: true });
+        marks.push({ x: x * strip, y: y + FOOT * em, up: 0, w: adv / 11, h: em * (0.4 + 0.35 * n), light: 0.05 + 0.06 * n, red: false, dust: true });
       }
     }
   }

@@ -48,7 +48,8 @@ import { Post } from './post';
 import { buildRoom } from './room';
 import type { Pose } from './rig';
 import { barFragment, barVertex, MARK_BARS, MARK_SLOTS, markVertex } from './shaders';
-import type { Space, Vec3 } from './views';
+import { clearText } from './clear';
+import { views, type Space, type Vec3 } from './views';
 
 export const BACKGROUND = 0x08090a;
 
@@ -235,7 +236,7 @@ export class DiveScene {
     if (turn) this.shared.u_turn.value.set(turn.from, turn.total, turn.opening ? 1 : 0);
   }
 
-  /** Começa a baixar as fotos; chamado já ao pé da escada. */
+  /** Começa a baixar as fotos; chamado já no Salão. */
   loadPhotos(): void {
     this.photos.load(this.renderer, this.tier.photo);
   }
@@ -256,6 +257,7 @@ export class DiveScene {
 
   private build(space: Space): Place {
     const room = BUILD[space]();
+    clearText(room, views.filter((v) => v.space === space));
     // Do nível da abertura não se sobe: o que ele não desenha nem fica na memória.
     const most = part(room.count, room.keep, densityOf(room, this.opts.tier));
     room.pos = room.pos.slice(0, most * 3);

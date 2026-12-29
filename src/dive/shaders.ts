@@ -121,7 +121,7 @@ void main() {
   // Tremulação: respiração lenta mais um salto curto e raro.
   float slot = floor(t * 9.0 + seed * 37.0);
   float jump = step(0.985 - 0.12 * u_warp, hash(slot * 1.37 + seed * 511.0));
-  // Letra treme bem menos, para continuar legível.
+  // A letra não treme: esticada, ela viraria um traço no meio da palavra.
   float text = a_fx.w;
 #ifdef CAR
   jump *= 0.06;
@@ -129,7 +129,7 @@ void main() {
 #ifdef FLOW
   jump *= 0.15;
 #endif
-  jump *= mix(1.0, step(0.9, hash(slot * 0.71 + seed * 97.0)), text);
+  jump *= 1.0 - text;
   p.y += jump * (hash(slot + seed) - 0.5) * 0.25;
   h *= 1.0 + mix(0.18, 0.0, text) * sin(t * (0.8 + 2.4 * seed) + seed * 40.0) + jump * 1.5;
 
@@ -165,11 +165,12 @@ void main() {
   vec4 hi = u_viewProj * vec4(p + vec3(0.0, h, 0.0), 1.0);
   float d = min(lo.w, hi.w);
 
-  light *= 0.86 + 0.14 * sin(t * (1.1 + 3.0 * hash(seed * 7.0)) + seed * 80.0);
+  // A luz da letra quase não oscila: palavra apagada pela metade cansa de ler.
+  light *= 1.0 - mix(0.14, 0.03, text) * (1.0 - sin(t * (1.1 + 3.0 * hash(seed * 7.0)) + seed * 80.0));
   light *= mix(1.0, 0.72 + 0.28 * sin(t * 1.3 - p.y * 0.5), a_fx.z);
   // Sombra que atravessa a sala do fundo para a frente, como algo enorme passando.
   float wave = 0.5 + 0.5 * sin(p.z * 0.11 - t * 0.55 + sin(p.x * 0.09) * 0.8);
-  light *= 1.0 - 0.5 * smoothstep(0.62, 1.0, wave) * (1.0 - 0.75 * text) * step(0.001, u_motion);
+  light *= 1.0 - 0.5 * smoothstep(0.62, 1.0, wave) * (1.0 - 0.9 * text) * step(0.001, u_motion);
   light += jump * 0.25 * step(0.05, light);
   light *= 1.0 - 0.68 * u_warp;
   light *= exp(-pow(max(d - 6.0, 0.0) * u_fog, 1.3));
@@ -277,8 +278,9 @@ in float v_y;
 in float v_set;
 out vec4 o_color;
 void main() {
-  // topo mais claro que a base: a barrinha parece escorrer
-  o_color = vec4(mix(vec3(0.031, 0.035, 0.039), v_color, 0.55 + 0.45 * v_y), v_set);
+  // topo mais claro que a base: a barrinha parece escorrer; a letra fica lisa
+  float fade = 0.45 * smoothstep(0.25, 0.6, v_set);
+  o_color = vec4(mix(vec3(0.031, 0.035, 0.039), v_color, 1.0 - fade * (1.0 - v_y)), v_set);
 }
 `;
 

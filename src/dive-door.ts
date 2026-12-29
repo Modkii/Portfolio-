@@ -2,13 +2,14 @@
  * Porta para o ciberespaço, do lado do site.
  *
  * Na ida, os pontos da tinta e as letras da tela se soltam e se juntam num anel
- * (crossing.ts), e a sala abre a partir dele. Na volta, a página abre com o anel,
+ * (crossing.ts), e a sala abre a partir dele, numa moldura por cima do site (host.ts). Na volta, a página abre com o anel,
  * que solta os pontos em ondas, como gotas de suminagashi: cada onda se abre e
  * deixa a tinta e as letras por onde passa. Sem WebGL 2 ou com movimento reduzido
  * o botão é só um link.
  */
 import { content } from './content';
 import { caption, handOver, isPlain, ringOf, SPIN, takeOver, warm } from './crossing';
+import { loadMusic } from './host';
 import type { InkEngine, Wave } from './ink/engine';
 import { veil } from './veil';
 
@@ -18,6 +19,8 @@ const SCATTER = 3.1;
 /** Quando as letras de verdade começam a aparecer por cima dos pontos delas */
 const WORDS = 2.1;
 const PATIENCE = 5;
+/** Sem sinal da sala na moldura depois disto (ms), troca de página */
+const GIVE_UP = 12_000;
 /** Teto de pontos tirados das letras */
 const MOST = 40_000;
 
@@ -90,6 +93,8 @@ export function initDoor(ink: InkEngine | null, back: number | null): void {
 
   let busy = false;
   let leaving = false;
+  /** A sala está aberta na moldura */
+  let inside = false;
   /** Clicaram no botão enquanto a página ainda se formava */
   let again = false;
   let amount = 0;
@@ -150,11 +155,54 @@ export function initDoor(ink: InkEngine | null, back: number | null): void {
       amount = Math.min(1, t / GATHER);
       return t >= GATHER + 0.25 && (loaded || t > PATIENCE);
     });
-    leaving = true;
-    handOver('sala', angle);
-    location.assign(link!.href);
-    // O anel continua girando até a página ser trocada.
+    // O anel continua girando até a sala desenhar o dela por cima, no mesmo giro.
+    const opened = enter();
+    await run(() => inside || leaving);
+    if (await opened) return;
     await run(() => !leaving);
+  }
+
+  /** Libera o som e começa a baixar a música. Só vale dentro de um clique. */
+  function wake(): void {
+    if (window.sala) return void window.sala.audio.resume();
+    const audio = new AudioContext();
+    void audio.resume();
+    window.sala = { audio, music: loadMusic(audio), angle: () => angle, arrived: () => undefined };
+  }
+
+  /** Abre a sala na moldura; se ela não der sinal, troca de página como um link comum. */
+  function enter(): Promise<boolean> {
+    return new Promise((done) => {
+      const frame = document.createElement('iframe');
+      const late = setTimeout(() => fail(), GIVE_UP);
+      const fail = (): void => {
+        if (inside || leaving) return;
+        clearTimeout(late);
+        leaving = true;
+        handOver('sala', angle);
+        location.assign(link!.href);
+        done(false);
+      };
+      window.sala!.arrived = () => {
+        if (inside || leaving) return;
+        clearTimeout(late);
+        inside = true;
+        root.classList.add('is-diving');
+        app!.inert = true;
+        ink!.stop();
+        say?.();
+        say = null;
+        document.title = frame.contentDocument?.title ?? document.title;
+        history.pushState(null, '', link!.href);
+        frame.contentWindow?.focus();
+        done(true);
+      };
+      frame.className = 'dive-frame';
+      frame.title = words.label;
+      frame.src = link!.href;
+      frame.addEventListener('load', fail);
+      document.body.append(frame);
+    });
   }
 
   async function scatter(): Promise<void> {
@@ -196,13 +244,21 @@ export function initDoor(ink: InkEngine | null, back: number | null): void {
   link.addEventListener('click', (e) => {
     if (!isPlain(e)) return;
     e.preventDefault();
+    wake();
     void connect();
   });
   // O giro do último quadro mostrado é o do primeiro da sala.
   addEventListener('pagehide', () => {
     if (leaving) handOver('sala', angle);
   });
-  // Botão Voltar do navegador: a página volta como estava, com tudo no anel.
+  // Voltar e Avançar entre o site e a sala da moldura: o endereço muda sem trocar de
+  // página, então ela é recarregada no lugar certo.
+  addEventListener('popstate', () => {
+    if ((location.pathname === link.pathname) === inside) return;
+    if (inside) handOver('site', angle);
+    location.reload();
+  });
+  // A troca de página comum, desfeita pelo Voltar: tudo volta como estava, no anel.
   addEventListener('pageshow', (e) => {
     if (!e.persisted || !leaving) return;
     leaving = false;

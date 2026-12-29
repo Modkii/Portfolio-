@@ -1,16 +1,15 @@
 /**
  * Som da sala: a música em loop e, bem baixo atrás dela, um ruído contínuo feito
- * aqui mesmo; nas viagens, um sopro no tom da música. Já começa ligado, mas o
- * navegador só deixa tocar depois do primeiro clique, toque ou tecla. Cala quando a
- * aba fica escondida.
+ * aqui mesmo; nas viagens, um sopro no tom da música. Já começa ligado: o clique no
+ * botão do site libera o som (host.ts). Cala quando a aba fica escondida.
  */
+import { host, loadMusic } from '../host';
 
 /**
- * Música: fica fora do git (a gravação não é nossa, e o repositório é público).
- * Sem o arquivo, a sala toca só o ruído. O arquivo tem 0,25 s de sobra em cada
- * ponta, com a continuação do loop, para a volta cair dentro do áudio.
+ * Loop da música. O arquivo tem 0,25 s de sobra em cada ponta, com a continuação do
+ * loop, para a volta cair dentro do áudio.
  */
-const MUSIC = { url: '/dive/trilha.aac', from: 0.12, span: 123.40002083 };
+const MUSIC = { from: 0.12, span: 123.40002083 };
 /** Grave profundo da música, em dB: um pouco menos, para ela não pesar */
 const BASS = { hz: 110, db: -6 };
 /** Volume do ruído em relação à música. É o número a mexer se ele aparecer demais. */
@@ -128,7 +127,7 @@ export function passage(ctx: BaseAudioContext, to: AudioNode, air: AudioBuffer, 
 export class Sound {
   // Tudo é montado já na abertura da página, em silêncio: quando o navegador
   // deixar tocar, não falta baixar nem preparar nada.
-  private readonly ctx = new AudioContext();
+  private readonly ctx = host?.audio ?? new AudioContext();
   private readonly out = this.ctx.createGain();
   private readonly air = hiss(this.ctx);
   private level = 0;
@@ -144,8 +143,8 @@ export class Sound {
     bed(this.ctx, noise, this.air);
     void this.music();
 
-    // Quem vem de um clique no site já ouve na abertura. Quem abre o endereço direto
-    // só no primeiro clique, toque ou tecla: é regra dos navegadores. Vale também
+    // Quem vem do botão do site já ouve na abertura. Quem abre o endereço direto só
+    // no primeiro clique, toque ou tecla: é regra dos navegadores. Vale também
     // para quando o celular interrompe o áudio (uma ligação, por exemplo).
     const wake = (): void => {
       if (this.on && !document.hidden && this.ctx.state !== 'running') void this.ctx.resume();
@@ -165,26 +164,23 @@ export class Sound {
 
   private async music(): Promise<void> {
     const { ctx } = this;
-    try {
-      const file = await fetch(MUSIC.url);
-      const source = ctx.createBufferSource();
-      source.buffer = await ctx.decodeAudioData(await file.arrayBuffer());
-      source.loop = true;
-      source.loopStart = MUSIC.from;
-      source.loopEnd = MUSIC.from + MUSIC.span;
-      const bass = ctx.createBiquadFilter();
-      bass.type = 'lowshelf';
-      bass.frequency.value = BASS.hz;
-      bass.gain.value = BASS.db;
-      // Se o ruído já estiver tocando, a música entra sem tranco.
-      const enter = ctx.createGain();
-      enter.gain.setValueAtTime(0, ctx.currentTime);
-      enter.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.4);
-      source.connect(bass).connect(enter).connect(this.out);
-      source.start(0, MUSIC.from);
-    } catch {
-      // Sem o arquivo, ou sem rede: fica o ruído.
-    }
+    const music = await (host?.music ?? loadMusic(ctx));
+    if (!music) return;
+    const source = ctx.createBufferSource();
+    source.buffer = music;
+    source.loop = true;
+    source.loopStart = MUSIC.from;
+    source.loopEnd = MUSIC.from + MUSIC.span;
+    const bass = ctx.createBiquadFilter();
+    bass.type = 'lowshelf';
+    bass.frequency.value = BASS.hz;
+    bass.gain.value = BASS.db;
+    // Se o ruído já estiver tocando, a música entra sem tranco.
+    const enter = ctx.createGain();
+    enter.gain.setValueAtTime(0, ctx.currentTime);
+    enter.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.4);
+    source.connect(bass).connect(enter).connect(this.out);
+    source.start(0, MUSIC.from);
   }
 
   /** A câmera saiu para uma viagem que dura `seconds`. */
