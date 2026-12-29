@@ -86,6 +86,7 @@ export function stoneBodies(b: Builder, boxes: OccluderBox[], { span, ridge, cru
     }
     const [cx, cz] = onFace(f, -s * (w / 2), d / 2 - 0.3);
     const [ex, ez] = onFace(f, s * (w / 2), d / 2 - 0.3);
-    crumble([cx, 11.4, cz], [ex, 13.5, ez], 20, 0.9, 1, 0.8);
+    // Nenhum pedaço da quebra pende sobre o título: visto de baixo, ele taparia as letras.
+    crumble([cx, 11.4, cz], [ex, 13.5, ez], 20, 0.9, 1, 0.8, (_x, foot) => foot < STONE.top + 0.35);
   });
 }

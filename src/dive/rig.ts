@@ -65,22 +65,37 @@ function turned(base: Pose, yaw: number, pitch: number): Pose {
   };
 }
 
-/** Tela em pé: fecha a lente conforme a câmera vira para o texto de um lado. */
-function reading(v: View, aspect: number, pose: Pose, yaw: number): Pose {
-  if (!v.tall || aspect >= TALL) return pose;
-  return { ...pose, fov: lerp(pose.fov, v.tall.fov, smooth(0.25, 1, Math.abs(yaw) / v.tall.yaw)) };
-}
+/** Giro para o lado, giro para cima e abertura da lente, em graus */
+type Pull = [number, number, number];
+
+/** Giro, em fração do caminho até a foto ou o texto, em que a aproximação começa e em que já está inteira */
+const PULL = [0.05, 0.22] as const;
+const PULL_TALL = [0.08, 0.4] as const; // no dedo o giro é direto, e precisa de um pouco mais
+/** Quanto a câmera ainda acompanha o olhar depois de puxada */
+const SLACK = 0.15;
+/** Ritmo da aproximação, em 1/s: uns dois segundos do começo ao fim, com saída e chegada macias */
+const EASE = 2.2;
+/** E o da volta, quando o olhar retorna ao meio: mais rápido */
+const EASE_BACK = 3.2;
 
 /**
- * Tela larga: perto da foto ou do texto de um lado, a câmera é puxada para o meio
- * dele e a lente fecha. Olhar para o chão ou para o teto desfaz.
+ * Basta virar um pouco para um lado: a câmera é puxada para o meio da foto ou do
+ * texto de lá e a lente fecha. Na tela larga, olhar para o teto ou para baixo, onde
+ * ficam os marcadores, desfaz: senão eles fugiriam do mouse. Recebe a abertura da
+ * lente no enquadramento e devolve o que somar ao giro e a ela, em graus.
  */
-function drawn(v: View, aspect: number, yaw: number, pitch: number): { yaw: number; pitch: number; zoom: number; fov: number } {
-  if (!v.near || (v.tall && aspect < TALL)) return { yaw, pitch, zoom: 0, fov: v.fov };
+function drawn(v: View, aspect: number, open: number, yaw: number, pitch: number): Pull {
+  const pulled = (to: number): number => Math.sign(yaw) * to + (yaw - Math.sign(yaw) * to) * SLACK;
+  if (v.tall && aspect < TALL) {
+    const [from, to] = v.near ? PULL_TALL : [0.25, 1];
+    const zoom = smooth(from, to, Math.abs(yaw) / v.tall.yaw);
+    return [v.near ? (pulled(v.tall.yaw) - yaw) * zoom : 0, 0, (v.tall.fov - open) * zoom];
+  }
+  if (!v.near) return [0, 0, 0];
   // Celular deitado: o botão de voltar toma mais da altura, e o texto fica acima dele.
   const n = aspect > FLAT ? { ...v.near, pitch: v.near.pitch - 4, fov: Math.min(v.fov, v.near.fov * 1.2) } : v.near;
-  const zoom = smooth(0.35, 0.9, Math.abs(yaw) / n.yaw) * (1 - smooth(6, 13, -pitch)) * (1 - smooth(10, 20, pitch - n.pitch));
-  return { yaw: lerp(yaw, (yaw + Math.sign(yaw) * n.yaw) / 2, zoom), pitch: lerp(pitch, n.pitch + pitch / 2, zoom), zoom, fov: n.fov };
+  const zoom = smooth(...PULL, Math.abs(yaw) / n.yaw) * (1 - smooth(4, 8.5, -pitch)) * (1 - smooth(10, 20, pitch - n.pitch));
+  return [(pulled(n.yaw) - yaw) * zoom, (n.pitch - pitch / 2) * zoom, (n.fov - open) * zoom];
 }
 
 /** Giro, em graus a partir do enquadramento, que centraliza um lugar da sala. */
@@ -129,6 +144,9 @@ export class Rig {
   space: Space;
   /** A respiração volta aos poucos depois da chegada, sem tranco */
   private calm = 0;
+  /** O que a aproximação soma agora ao olhar, e a velocidade disso */
+  private pull: Pull = [0, 0, 0];
+  private speed: Pull = [0, 0, 0];
   private travel: Travel | null = null;
   private pose: Pose;
 
@@ -148,7 +166,7 @@ export class Rig {
     const turned = aspect < TALL !== this.aspect < TALL;
     this.aspect = aspect;
     if (!turned || !this.view.tall || this.travel) return false;
-    this.look.reset(limitsOf(this.view, aspect));
+    this.settle();
     return true;
   }
 
@@ -182,21 +200,39 @@ export class Rig {
     // Respiração: a câmera nunca fica parada de verdade.
     this.calm = Math.min(1, this.calm + dt / 2);
     const sway = this.reducedMotion ? 0 : this.calm;
-    const eye = drawn(this.view, this.aspect, this.look.yaw, this.look.pitch);
+    const base = framing(this.view, this.aspect);
+    const { yaw, pitch } = this.look;
+    // Mola sem balanço: o giro segue o mouse na hora, e a aproximação vem atrás, devagar.
+    const goals = drawn(this.view, this.aspect, base.fov, yaw, pitch);
+    const ease = Math.abs(goals[2]) < Math.abs(this.pull[2]) - 0.05 ? EASE_BACK : EASE;
+    const slip = Math.exp(-ease * dt);
+    goals.forEach((goal, i) => {
+      const off = this.pull[i] - goal;
+      const push = (this.speed[i] + ease * off) * dt;
+      this.speed[i] = (this.speed[i] - ease * push) * slip;
+      this.pull[i] = goal + (off + push) * slip;
+    });
     const pose = turned(
-      framing(this.view, this.aspect),
-      eye.yaw + sway * 0.35 * Math.sin(time * 0.37),
-      eye.pitch + sway * 0.22 * Math.sin(time * 0.53 + 1),
+      base,
+      yaw + this.pull[0] + sway * 0.35 * Math.sin(time * 0.37),
+      pitch + this.pull[1] + sway * 0.22 * Math.sin(time * 0.53 + 1),
     );
-    pose.fov = lerp(pose.fov, eye.fov, eye.zoom);
-    return (this.pose = reading(this.view, this.aspect, pose, this.look.yaw));
+    pose.fov += this.pull[2];
+    return (this.pose = pose);
   }
 
   private arrive(tr: Travel): void {
     this.current = tr.to;
     this.space = this.view.space;
     this.calm = 0;
+    this.settle();
+  }
+
+  /** Olhar de volta ao enquadramento, sem resto de aproximação. */
+  private settle(): void {
     this.look.reset(limitsOf(this.view, this.aspect));
+    this.pull = [0, 0, 0];
+    this.speed = [0, 0, 0];
   }
 
   /**
