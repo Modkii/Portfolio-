@@ -73,10 +73,23 @@ const PULL = [0.05, 0.22] as const;
 const PULL_TALL = [0.08, 0.4] as const; // no dedo o giro é direto, e precisa de um pouco mais
 /** Quanto a câmera ainda acompanha o olhar depois de puxada */
 const SLACK = 0.15;
+/** Tela em pé: px tomados em cima pelos botões e embaixo pelos caminhos, e quanto da largura o texto ocupa */
+const FREE = { top: 78, foot: 188, wide: 0.86 };
 /** Ritmo da aproximação, em 1/s: uns dois segundos do começo ao fim, com saída e chegada macias */
 const EASE = 2.2;
 /** E o da volta, quando o olhar retorna ao meio: mais rápido */
 const EASE_BACK = 3.2;
+
+/** Tela em pé: giro para cima e lente que põem o que se lê na parte livre da tela. */
+function fitted(tall: NonNullable<View['tall']>, aspect: number): { pitch: number; fov: number } {
+  if ('fov' in tall) return { pitch: 0, fov: tall.fov };
+  const [wide, top, foot] = tall.box.map((a) => Math.tan(a * RAD));
+  // Meia altura e meio da parte livre, em meias telas.
+  const half = 1 - (FREE.top + FREE.foot) / innerHeight;
+  const mid = (FREE.foot - FREE.top) / innerHeight;
+  const lens = Math.max(wide / FREE.wide / aspect, (top - foot) / 2 / half);
+  return { pitch: (Math.atan((top + foot) / 2) - Math.atan(mid * lens)) / RAD, fov: (2 * Math.atan(lens)) / RAD };
+}
 
 /**
  * Basta virar um pouco para um lado: a câmera é puxada para o meio da foto ou do
@@ -89,7 +102,10 @@ function drawn(v: View, aspect: number, open: number, yaw: number, pitch: number
   if (v.tall && aspect < TALL) {
     const [from, to] = v.near ? PULL_TALL : [0.25, 1];
     const zoom = smooth(from, to, Math.abs(yaw) / v.tall.yaw);
-    return [v.near ? (pulled(v.tall.yaw) - yaw) * zoom : 0, 0, (v.tall.fov - open) * zoom];
+    const { pitch: lift, fov } = fitted(v.tall, aspect);
+    // O Contato se lê de frente: em tela curta a câmera baixa um pouco, e o último link sai de trás do botão de voltar.
+    if (!v.near) return [0, -4.5 * smooth(0.6, 0.68, aspect), (fov - open) * zoom];
+    return [(pulled(v.tall.yaw) - yaw) * zoom, lift * zoom, (fov - open) * zoom];
   }
   if (!v.near) return [0, 0, 0];
   // Celular deitado: o botão de voltar toma mais da altura, e o texto fica acima dele.

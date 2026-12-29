@@ -218,6 +218,8 @@ export class Hud {
     const w = innerWidth;
     const h = innerHeight;
     const bottom = h - (w > 700 ? (h < 500 ? 68 : BOTTOM_WIDE) : EDGE.bottom);
+    // Celular em pé: o texto toma a largura toda, e os caminhos dos lados descem para baixo dele.
+    const narrow = w <= 700 && h > 500;
     const k = 1 - Math.exp(-12 * dt);
     const home = this.markers.find((m) => m.exit.back);
     const spots = this.markers.map((m) => {
@@ -232,13 +234,16 @@ export class Hud {
       const beside = side === 'down' && h <= 500;
       const left = upright && !beside ? Math.max(EDGE.x, m.half) : EDGE.x;
       const right = beside ? m.half * 2 + 14 : left;
-      return { m, side, x: clamp(px, left, w - right), y: clamp(p.y, EDGE.top, bottom) };
+      const y = clamp(p.y, EDGE.top, bottom);
+      // Aos poucos, conforme o marcador se afasta da borda, para não pular.
+      const out = !narrow || upright || !side ? 0 : p.front ? clamp((EDGE.x - Math.min(px, w - px)) / 90, 0, 1) : 1;
+      return { m, side, x: clamp(px, left, w - right), y: y + (bottom + 10 - y) * out };
     });
     // Na borda, em tela estreita, o nome pode alcançar o do caminho de volta: fica acima dele.
     for (const s of spots) {
       if (home && (s.side === 'left' || s.side === 'right') && 38 + s.m.half * 2 > w / 2 - home.half) s.y = Math.min(s.y, bottom - 74);
     }
-    // Embaixo ninguém cobre o caminho de volta nem o vizinho: quem chega depois sobe uma fileira.
+    // Embaixo ninguém cobre o caminho de volta nem o vizinho: quem chega depois sobe uma fileira ou vai para o lado.
     const flat = h <= 500;
     const row = flat ? 40 : 74;
     const reach = (s: { m: Marker; x: number }): [number, number] => (flat ? [s.x - 14, s.x + 14 + s.m.half * 2] : [s.x - s.m.half, s.x + s.m.half]);
@@ -248,7 +253,13 @@ export class Hud {
         const [a, b] = [reach(s), reach(o)];
         if (Math.abs(s.y - o.y) >= row || a[0] > b[1] || b[0] > a[1]) continue;
         s.side = 'down';
-        s.y = o.y - row;
+        // Em pé, uma fileira acima é onde fica o texto: vai para o lado, se couber.
+        const gap = Math.max(BUTTON, s.m.half + o.m.half + 12);
+        const to = o.x + (s.x < o.x ? -gap : gap);
+        if (narrow && to - s.m.half > 6 && to + s.m.half < w - 6) {
+          s.x = to;
+          s.y = o.y;
+        } else s.y = o.y - row;
       }
     });
     // Dois caminhos na mesma borda: empilha, para os botões não se cobrirem.

@@ -85,11 +85,12 @@ export interface View {
   target: Vec3;
   fov: number;
   /**
-   * Tela em pé, onde a cena não cabe na largura: a câmera recua para `pos` e,
-   * ao virar para um dos lados, a lente fecha até `fov` para ler. O giro para
-   * em `yaw` graus, de frente para o texto.
+   * Tela em pé, onde a cena não cabe na largura: a câmera recua para `pos`, e o
+   * giro para em `yaw` graus, de frente para o texto ou a foto. `box` é o que se
+   * lê ali, em graus a partir do enquadramento: meia largura, topo e base. A lente
+   * fecha até ele encher a parte livre da tela; sem `box`, até `fov`.
    */
-  tall?: { pos: Vec3; fov: number; yaw: number };
+  tall?: { pos: Vec3; yaw: number } & ({ box: [number, number, number] } | { fov: number });
   /**
    * Tela larga: a foto ou o texto de cada lado. Quando a câmera se vira para ele,
    * para de frente (`yaw` e `pitch`, em graus do enquadramento) e a lente fecha até `fov`.
@@ -115,7 +116,7 @@ function station(i: number, links: Link[]): View {
     pos: [0, 1.5, z],
     target: [0, 5.8, z - STEP_BACK],
     fov: 62,
-    tall: { pos: [0, 1.5, z + 9.5], fov: 38, yaw: 17 },
+    tall: { pos: [0, 1.5, z + 9.5], yaw: 17, box: [6, 12.7, -8] },
     near: { yaw: 30.5, pitch: 3, fov: 38 },
     look: { left: 34, right: 34, up: 30, down: 14 },
     links,
@@ -169,7 +170,7 @@ export const views: View[] = [
     pos: [0, 1.7, -19.5],
     target: [0, 3.9, -27],
     fov: 65,
-    tall: { pos: [0, 1.7, -15], fov: 46, yaw: 20.5 },
+    tall: { pos: [0, 1.7, -15], yaw: 20.5, box: [8.7, 15.5, -12.3] },
     near: { yaw: 29, pitch: -4, fov: 55 },
     look: { left: 34, right: 34, up: 24, down: 20 },
     links: [
@@ -224,7 +225,7 @@ export const views: View[] = [
     pos: [0, 1.5, 11.5],
     target: [0, 4, -4.5],
     fov: 62,
-    tall: { pos: [0, 1.5, 8.7], fov: 52, yaw: 35.5 },
+    tall: { pos: [0, 1.5, 8.7], yaw: 35.5, box: [10.9, 23.1, -8.6] },
     near: STONES,
     look: { left: 34, right: 34, up: 24, down: 12 },
     links: [
@@ -240,7 +241,7 @@ export const views: View[] = [
     pos: [0, 1.45, 5],
     target: [0, 2.7, -4.5],
     fov: 62,
-    tall: { pos: [0, 1.45, 8.5], fov: 52, yaw: 35.5 },
+    tall: { pos: [0, 1.45, 8.5], yaw: 35.5, box: [11.4, 28.8, -3.1] },
     near: { yaw: 47, pitch: 11, fov: 50 },
     look: { left: 44, right: 44, up: 26, down: 14 },
     links: [{ to: 'cardex', back: true }],
@@ -253,7 +254,7 @@ export const views: View[] = [
     pos: [0, 1.6, 11.5],
     target: [0, 4.4, -5],
     fov: 62,
-    tall: { pos: [0, 1.6, 8.7], fov: 52, yaw: 35.5 },
+    tall: { pos: [0, 1.6, 8.7], yaw: 35.5, box: [10.7, 22, -2.9] },
     near: STONES,
     look: { left: 38, right: 38, up: 24, down: 14 },
     links: [{ to: 'corredor', back: true, door: { out: ROOM_IN, into: LEFT_DOOR, turnIn: Math.PI / 2 } }],
@@ -266,7 +267,7 @@ export const views: View[] = [
     pos: [0, 1.6, 11.5],
     target: [0, 3.9, -5],
     fov: 64,
-    tall: { pos: [0, 1.6, 8.7], fov: 52, yaw: 35.5 },
+    tall: { pos: [0, 1.6, 8.7], yaw: 35.5, box: [10.4, 24, 5] },
     near: STONES,
     look: { left: 38, right: 38, up: 22, down: 18 },
     links: [{ to: 'corredor-fundo', back: true, door: { out: ROOM_IN, into: LUPA_DOOR, turnIn: -Math.PI / 2 } }],
@@ -279,7 +280,7 @@ export const views: View[] = [
     pos: [0, 1.6, 11.5],
     target: [0, 4, -5],
     fov: 62,
-    tall: { pos: [0, 1.6, 8.7], fov: 52, yaw: 35.5 },
+    tall: { pos: [0, 1.6, 8.7], yaw: 35.5, box: [10.5, 23.6, -1.2] },
     near: STONES,
     look: { left: 38, right: 38, up: 24, down: 14 },
     links: [{ to: 'corredor-fundo', back: true, door: { out: ROOM_IN, into: PORTAO_DOOR, turnIn: Math.PI / 2 } }],
@@ -292,7 +293,7 @@ export const views: View[] = [
     pos: [0, 1.6, 11.5],
     target: [0, 4, -5],
     fov: 62,
-    tall: { pos: [0, 1.6, 8.7], fov: 52, yaw: 35.5 },
+    tall: { pos: [0, 1.6, 8.7], yaw: 35.5, box: [10.3, 23.6, 6.3] },
     near: STONES,
     look: { left: 38, right: 38, up: 24, down: 14 },
     links: [{ to: 'corredor-fundo', back: true, door: { out: ROOM_IN, into: SAMPLE_DOOR, turnIn: Math.PI / 2 } }],

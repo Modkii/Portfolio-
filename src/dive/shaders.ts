@@ -173,7 +173,8 @@ void main() {
   light *= 1.0 - 0.5 * smoothstep(0.62, 1.0, wave) * (1.0 - 0.9 * text) * step(0.001, u_motion);
   light += jump * 0.25 * step(0.05, light);
   light *= 1.0 - 0.68 * u_warp;
-  light *= exp(-pow(max(d - 6.0, 0.0) * u_fog, 1.3));
+  // Na letra a névoa pesa um terço: de longe, no celular, ela ficava cinza e difícil de ler.
+  light *= exp(-pow(max(d - 6.0, 0.0) * u_fog, 1.3) * mix(1.0, 0.33, text));
   light *= 1.0 - 0.22 * u_mirror;
   if (h <= 0.0) light = 0.0;
 #if defined(CAR) || defined(FLOW)
@@ -186,9 +187,11 @@ void main() {
   float loose = (1.0 - text) * max(step(0.4, a_dim.y), step(0.01, a_fx.y));
   light *= smoothstep(mix(0.8, 3.0, loose), mix(2.2, 7.0, loose), d);
 
-  // Largura mínima de 1 px: o que falta de largura vira menos brilho.
+  // Largura mínima de 1 px: o que falta de largura vira menos brilho. Na letra é o px
+  // do buffer: com o de CSS, na tela do celular os traços engrossavam e fechavam o miolo dela.
+  float fine = mix(u_px, 1.0, text);
   float wpx = a_dim.x * mix(u_size, 1.0, text) * u_focal / max(d, 0.01);
-  float wdraw = max(wpx, 1.05 * u_px);
+  float wdraw = max(wpx, 1.05 * fine);
   light *= mix(1.0, clamp(wpx / wdraw, 0.0, 1.0), 0.35);
 
   // Quanto esta barrinha já está no anel: cada uma sai na sua hora.
@@ -214,7 +217,7 @@ void main() {
 
   // Altura mínima, para a barrinha continuar em pé ao longe.
   float hpx = abs(hi.y / hi.w - lo.y / lo.w) * 0.5 * u_res.y;
-  float stretch = max(1.0, 1.7 * u_px / max(hpx, 0.05));
+  float stretch = max(1.0, mix(1.7, 1.2, text) * fine / max(hpx, 0.05));
   vec4 c = mix(lo, hi, position.y * min(stretch, 6.0));
   c.x += position.x * wdraw * 2.0 / u_res.x * c.w;
   gl_Position = c;

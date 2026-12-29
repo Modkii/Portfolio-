@@ -26,9 +26,9 @@ export const TIERS: readonly Tier[] = [
 /**
  * A tela do celular tem até 3 px por px de CSS, e é pequena: com os tetos do PC a
  * imagem seria esticada três vezes, e fotos e letras ficariam borradas. Aqui o que
- * se economiza são barrinhas; a nitidez só cai no último nível.
+ * se economiza são barrinhas: um px do buffer é um px da tela, menos no último nível.
  */
-const PHONE_DPR = [3, 3, 2.5, 1.5];
+const PHONE_DPR = [3, 3, 3, 2];
 export const tiersFor = (phone: boolean): readonly Tier[] =>
   phone ? TIERS.map((t, i) => ({ ...t, dpr: PHONE_DPR[i], mega: 3.2, photo: 1067 })) : TIERS;
 const [HIGH, MEDIUM, LOW] = [0, 1, 2];
