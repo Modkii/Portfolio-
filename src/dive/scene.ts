@@ -237,7 +237,7 @@ export class DiveScene {
 
   /** Começa a baixar as fotos; chamado já ao pé da escada. */
   loadPhotos(): void {
-    this.photos.load(this.renderer, this.tier.dpr > 1 ? 1333 : 800);
+    this.photos.load(this.renderer, this.tier.photo);
   }
 
   /** Começa a baixar o carro; chamado já no corredor. */

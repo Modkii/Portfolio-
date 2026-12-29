@@ -13,14 +13,24 @@ export interface Tier {
   mega: number;
   /** O brilho é tirado a 1/glow do tamanho da tela */
   glow: number;
+  /** Largura máxima das fotos na placa */
+  photo: number;
 }
 
 export const TIERS: readonly Tier[] = [
-  { name: 'alto', bars: Infinity, dpr: 1.5, mega: 8.3, glow: 2 },
-  { name: 'médio', bars: 220_000, dpr: 1.25, mega: 3.7, glow: 4 },
-  { name: 'baixo', bars: 120_000, dpr: 1, mega: 2.1, glow: 4 },
-  { name: 'mínimo', bars: 60_000, dpr: 1, mega: 1.3, glow: 4 },
+  { name: 'alto', bars: Infinity, dpr: 1.5, mega: 8.3, glow: 2, photo: 1333 },
+  { name: 'médio', bars: 220_000, dpr: 1.25, mega: 3.7, glow: 4, photo: 1333 },
+  { name: 'baixo', bars: 120_000, dpr: 1, mega: 2.1, glow: 4, photo: 800 },
+  { name: 'mínimo', bars: 60_000, dpr: 1, mega: 1.3, glow: 4, photo: 800 },
 ];
+/**
+ * A tela do celular tem até 3 px por px de CSS, e é pequena: com os tetos do PC a
+ * imagem seria esticada três vezes, e fotos e letras ficariam borradas. Aqui o que
+ * se economiza são barrinhas; a nitidez só cai no último nível.
+ */
+const PHONE_DPR = [3, 3, 2.5, 1.5];
+export const tiersFor = (phone: boolean): readonly Tier[] =>
+  phone ? TIERS.map((t, i) => ({ ...t, dpr: PHONE_DPR[i], mega: 3.2, photo: 1067 })) : TIERS;
 const [HIGH, MEDIUM, LOW] = [0, 1, 2];
 
 /** Placas que dividem a memória com o processador, e desenho feito sem placa */

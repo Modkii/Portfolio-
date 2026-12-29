@@ -3,7 +3,7 @@ import { Gate } from './gate';
 import { Hud } from './hud';
 import { FONT } from './inscription';
 import { LookControl } from './look';
-import { firstTier, Governor, TIERS } from './quality';
+import { firstTier, Governor, tiersFor } from './quality';
 import { bearing, exitsOf, Rig } from './rig';
 import { DiveScene } from './scene';
 import { Sound } from './sound';
@@ -32,10 +32,11 @@ await Promise.race([document.fonts.load(FONT, 'AÇ'), new Promise((done) => setT
 const phone = matchMedia('(pointer: coarse)').matches;
 const t0 = performance.now();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const fixed = TIERS[Number(params.get('q') ?? NaN)] ? Number(params.get('q')) : null;
-const governor = new Governor(fixed ?? firstTier(gl, phone), phone ? 29 : 50, (tier) => dive.setTier(TIERS[tier]));
+const tiers = tiersFor(phone);
+const fixed = tiers[Number(params.get('q') ?? NaN)] ? Number(params.get('q')) : null;
+const governor = new Governor(fixed ?? firstTier(gl, phone), phone ? 29 : 50, (tier) => dive.setTier(tiers[tier]));
 const dive = new DiveScene(canvas, {
-  tier: TIERS[governor.tier],
+  tier: tiers[governor.tier],
   reducedMotion,
   glow: params.has('cru') ? 0 : undefined,
 });
@@ -140,7 +141,7 @@ function frame(now: number): void {
     const fps = (frames * 1000) / (now - since);
     debug.textContent = [
       `${fps.toFixed(0)} fps`,
-      `qualidade ${governor.tier}: ${TIERS[governor.tier].name}${fixed === null ? '' : ' (fixa)'}`,
+      `qualidade ${governor.tier}: ${tiers[governor.tier].name}${fixed === null ? '' : ' (fixa)'}`,
       `${dive.drawn.toLocaleString('pt-BR')} de ${dive.total.toLocaleString('pt-BR')} barrinhas`,
       `${dive.renderer.info.render.calls} draw calls`,
       `montagem ${buildMs.toFixed(0)} ms`,
